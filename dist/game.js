@@ -15,7 +15,7 @@ export async function create(opts,load,ui,audio){
  load(90);await engine.ready
  load(94)
  const sea=fauna(land),zoo=wild(land)
- let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false,stance={crouch:false,run:false},fishing=null,lastLook=0
+ let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false,stance={crouch:false,run:false},fishing=null,lastLook=0,standing=null
  const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()
  const grid=new Map(),cell=(x,z)=>Math.floor(x/8)*4096+Math.floor(z/8)
  for(let b of solid)for(let x=Math.floor(b.x0/8)-1;x<=Math.floor(b.x1/8)+1;x++)for(let z=Math.floor(b.z0/8)-1;z<=Math.floor(b.z1/8)+1;z++){
@@ -24,6 +24,12 @@ export async function create(opts,load,ui,audio){
   grid.get(k).push(b)
  }
  const local=(x,z)=>grid.get(cell(x,z))||[]
+ // Scanned rocks are walked on as flattened domes that match the mesh: low edges can be stepped
+ // on, anything taller needs a jump, and the top is a real place to stand.
+ const domeGrid=new Map()
+ for(const d of land.domes||[]){const r=max(d.a,d.b);for(let x=Math.floor((d.x-r)/8);x<=Math.floor((d.x+r)/8);x++)for(let z=Math.floor((d.z-r)/8);z<=Math.floor((d.z+r)/8);z++){const k=x*4096+z;if(!domeGrid.has(k))domeGrid.set(k,[]);domeGrid.get(k).push(d)}}
+ const domesAt=(x,z)=>domeGrid.get(cell(x,z))||[]
+ function surf(d,x,z){const dx=x-d.x,dz=z-d.z,u=(dx*d.c-dz*d.s)/d.a,v=(dx*d.s+dz*d.c)/d.b,q=u*u+v*v;return q<1?d.lo+(d.top-d.lo)*Math.sqrt(1-q*q):-99}
  const canSee=(x,y,z)=>{
   const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z
   for(const b of local(cam.x,cam.z)){
@@ -140,7 +146,15 @@ export async function create(opts,load,ui,audio){
   const speed=hyp(speedX,speedZ),h=height
   function allowed(x,z){
    if(x< -112||x>245||z>329||z<-125)return false
+   for(const d of domesAt(x,z)){
+    const top=surf(d,x,z),rise=top-h;if(rise<=.005||surf(d,cam.x,cam.z)>h+.05)continue
+    // Walk up a gentle part, step onto a low edge, or pull up onto a top just reached in a jump.
+    const run=hyp(x-cam.x,z-cam.z)
+    if(rise<=.3&&(run>1e-4&&rise/run<=1||(grounded?top-terrain(x,z)<=.36:true)))continue
+    return false
+   }
    for(let b of local(x,z)){
+    if(b.rock)continue
     if(b.hi<=h+.018||b.lo>h+1.67||b.step&&b.hi-h<.24)continue
     if(x>b.x0-.235&&x<b.x1+.235&&z>b.z0-.235&&z<b.z1+.235)return false
    }
@@ -150,7 +164,10 @@ export async function create(opts,load,ui,audio){
   if(allowed(x,cam.z))cam.x=x
   if(allowed(cam.x,z))cam.z=z
   x=cam.x;z=cam.z;floor=terrain(x,z)
+  standing=null
+  for(const d of domesAt(x,z)){const top=surf(d,x,z);if(top<=height+(grounded||vy<1?.32:.06)&&top>floor){floor=top;standing=d}}
   for(const b of local(cam.x,cam.z)){
+   if(b.rock)continue
    if(x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22){
     if(b.hi<=height+(b.step?.24:.024))floor=max(floor,b.hi)
     if(b.lo>height+1.63&&b.lo<height+1.71&&vy>0)vy=0
@@ -172,6 +189,7 @@ export async function create(opts,load,ui,audio){
   }else{
    if(wet)vy=max(vy,-4)
    vy-=15.3*dt;height+=vy*dt
+   if(grounded&&vy<0&&!wet&&height>floor&&height-floor<.35)height=floor
   }
   if(height<=floor){
    if(vy<-3.6)audio.effect('step',.7)
@@ -191,7 +209,7 @@ export async function create(opts,load,ui,audio){
   cam.fov+=((zoom?baseFov*.5:baseFov+(speed>4?4:0))-cam.fov)*min(1,dt*10)
   orient()
  }
- function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
+ function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=5.6;grounded=false;audio.effect('step',.28)}}
  function release(toss){
   if(!held)return
   let it=held;held=null;it.skips=0;it.hunted=false
@@ -384,6 +402,7 @@ export async function create(opts,load,ui,audio){
    for(const b of zoo.list)if(b.seen)meet(b.type,b.name)
    if(cam.under)for(const f of land.swimmers)if(f.active&&hyp(f.pos.x-cam.x,f.pos.y-cam.y,f.pos.z-cam.z)<(f.type==='shark'?18:8))meet(f.type,f.name)
    if(Object.keys(s.flags).filter(k=>k.startsWith('seen:')).length>=5)mark('watch','Пять видов животных в атласе природы')
+   if(grounded&&standing?.peak)mark('ridge','Вершина каменной гряды. Отсюда видно лагерь')
   }
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')

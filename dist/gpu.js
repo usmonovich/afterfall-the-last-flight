@@ -353,7 +353,7 @@ export function graphics(g){
    const w=v.max[0]-v.min[0],d=v.max[2]-v.min[2]
    list.forEach((sc,j)=>{
     const k=model==='rock'?sc.s/max(w,d):sc.s
-    s3.set(k,sc.sy??k,sc.sz??k);if(model==='rock')s3.y*=.8+.4*((j*.618)%1)
+    s3.set(k,sc.sy??k,sc.sz??k);if(model==='rock'&&sc.sy==null)s3.y*=.8+.4*((j*.618)%1)
     m4.compose(p3.set(sc.x,sc.y,sc.z),qt.setFromAxisAngle(yAxis,sc.rot),s3);mesh.setMatrixAt(j,m4)
    })
    mesh.computeBoundingSphere();group.bounds=mesh.boundingSphere
