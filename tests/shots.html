@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<base href="../dist/"><title>AFTERFALL preview shots</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}#world{position:fixed;inset:0}</style>
+<div id="world"></div>
+<script type="module">
+// Renders fixed camera views with the WebGL renderer and posts JPEGs to the harness.
+import {textures,world} from '../dist/land.js'
+import {renderer} from '../dist/render.js'
+const send=(path,body)=>fetch(path,{method:'POST',body})
+try{
+ const noop=()=>{}
+ const map=world(await textures(noop),noop)
+ map.splashes=[]
+ const opts={q:3,rays:true,scale:1}
+ const r=renderer(map,document.querySelector('#world'),opts)
+ if(r.cpu)throw Error('Missing WebGL2')
+ const views=new URLSearchParams(location.search).get('views')
+ const list=JSON.parse(views||'null')||[
+  ['spawn',0,1.64,4,0,-.05,7.5],
+  ['coast',1,2.1,5,-.24,-.02,8.5],
+  ['spring',-1,1.7,8,2.9,-.12,9],
+  ['forest',4,1.7,30,.4,0,13],
+  ['sunset',-2,1.7,2,3.6,.02,18.6],
+  ['hangarA',-8.6,3.2,122,2.69,.14,7.5],
+  ['hangarB',153,1.77,81,2.58,-.06,7.5],
+  ['strip',201,3.6,11,Math.PI,-.01,8.5],
+  ['night',0,1.64,4,0,.05,23]
+ ]
+ const out=document.createElement('canvas')
+ for(const [name,x,y,z,yaw,pitch,hour] of list){
+  const cam={x,y,z,yaw,pitch,fov:68,fire:name==='night',lamp:false,hour,clear:()=>true}
+  for(let i=0;i<3;i++){r.draw(cam,1+i*.016);await new Promise(f=>setTimeout(f,30))}
+  r.draw(cam,1.05)
+  const fx=r.canvas.parentElement.children[1]
+  out.width=fx.width;out.height=fx.height
+  const c=out.getContext('2d');c.drawImage(r.canvas,0,0,out.width,out.height);c.drawImage(fx,0,0)
+  await send('/shot?'+name,out.toDataURL('image/jpeg',.82))
+ }
+ await send('/report','DONE')
+}catch(e){await send('/report','ERROR '+String(e&&e.stack||e).slice(0,1800))}
+</script></html>

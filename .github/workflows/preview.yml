@@ -1,0 +1,26 @@
+name: Preview frames
+on:
+  push:
+    branches: ['preview/**']
+  workflow_dispatch:
+    inputs:
+      views:
+        description: 'JSON list of [name,x,y,z,yaw,pitch,hour]'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render preview frames with SwiftShader
+        env:
+          VIEWS: ${{ github.event.inputs.views }}
+        run: python3 tests/shots-ci.py "$VIEWS"
