@@ -1,5 +1,5 @@
 {
- "textures":[["leafy_grass","meadow"],["forrest_ground_03","needles"],["rocky_trail","trail"],["brown_mud_leaves_01","mud"],["forest_leaves_02","moss"]],
+ "textures":[["leafy_grass","meadow"],["forrest_ground_03","needles"],["rocky_trail","trail"],["brown_mud_leaves_01","mud"]],
  "skies":[["evening_road_01_puresky","golden",4096],["kloofendal_38d_partly_cloudy_puresky","day",4096],["kloofendal_48d_partly_cloudy_puresky","noon",4096],["qwantani_moon_noon_puresky","night",2048]],
  "meshes":[
   {"name":"rock_moss_set_01","as":"rocks1","tris":1400},
