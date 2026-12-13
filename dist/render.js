@@ -265,7 +265,7 @@ export function renderer(land,host,settings){
  }
  function draw(cam,t,snap=false){
   camera.position.set(cam.x,cam.y,cam.z)
-  camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ')
+  camera.rotation.set(cam.pitch,-cam.yaw,cam.roll||0,'YXZ')
   if(camera.fov!==cam.fov){camera.fov=cam.fov;camera.updateProjectionMatrix()}
   camera.updateMatrixWorld()
   G.cam=cam;G.t=t;G.snap=snap;G.room=roomAt(cam)
@@ -481,9 +481,9 @@ function software(g){
   if(fast!==shouldLower){fast=shouldLower;resize()}
   // Reuse the opaque layer when the camera and props are still. Sky, water,
   // sparks, dust and light shafts continue animating independently.
-  let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour+'|'+(cam.revision||0)+'|'+(cam.spin||0)
+  let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.roll||0,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour+'|'+(cam.revision||0)+'|'+(cam.spin||0)
   const inRange=g.room?80:576
-  for(let it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<inRange)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
+  for(let it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<(it.craft?40000:inRange))pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot,it.tilt||0,it.roll||0].map(n=>Math.round(n*550)).join(',')
   if(lastImage===pose&&!g.snap){
     if(visibleSky.length&&start>=nextSky){background();blit();nextSky=start+110}
     return
@@ -494,7 +494,7 @@ function software(g){
   fogColor=[139+95*gold,170+32*gold,184-47*gold]
   native?.setup(w,h,focal,fast,fogColor)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  for(const it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<inRange)for(let b of it.map.values())batch(b,it)
+  for(const it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<(it.craft?40000:inRange))for(let b of it.map.values())if(visible(b,cam))batch(b,it)
   const groups=[]
   const near=[5,7,8,10,13,16][g.settings.q],far=[96,110,126,140,159,192][g.settings.q]
   // Inside the closed central section of the two-deck cabin, distant exterior

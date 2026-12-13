@@ -76,9 +76,43 @@ move(156,64);move(201,64);assert(Math.abs(cam.x-201)<.3)
 move(201,45);assert(cam.z>46);action();assert(game.state.flags.clear0)
 move(201,76);assert(cam.z<75);action();assert(game.state.flags.clear1)
 move(201,108);assert(cam.z<107);action();assert(game.state.flags.clear2)
-assert.equal(mission(game.state),-1)
+assert.equal(mission(game.state),25)
 assert(game.save('3'));game.restore(get('3'));move(201,111)
-assert(cam.z>110);assert.equal(mission(game.state),-1);assert(!previous.flags.engine)
+assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.engine)
+// Flight: taxi out of hangar B, take off along the runway, circle the island and land.
+{
+ const fly=game.flight(),F=fly.f,keysUsed=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space']
+ const wrap=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
+ const drive=(done,ctl,max=90)=>{let i=0;for(;i<max*60&&!done();i++){const k=ctl();for(const c of keysUsed)game.key(c,!!k[c]);cb(now+=1000/60)}for(const c of keysUsed)game.key(c,false);return i<max*60}
+ const head=(want,k={})=>{const e=wrap(want-F.rot);if(e>.02)k.KeyA=true;else if(e< -.02)k.KeyD=true;return k}
+ const pace=(v,k)=>{if(F.u<v-1&&F.throttle<.6)k.KeyW=true;if(F.u>v+1){k.KeyS=true;k.Space=true};return k}
+ warp(156,84);move(156,89.55);action();assert(game.seated());assert.match(tip,/вырулить/,tip)
+ action();assert(F.on,'engine started for taxi');assert.match(tip,/Газ/,tip)
+ assert(drive(()=>F.z<68,()=>pace(5,head(0)),40),'out of the hangar '+F.x.toFixed(1)+' '+F.z.toFixed(1))
+ assert(drive(()=>F.x>198,()=>pace(6,head(-Math.PI/2)),60),'to the runway '+F.x.toFixed(1)+' '+F.z.toFixed(1))
+ assert(game.state.flags.taxi,'taxi goal at the centre line')
+ assert(drive(()=>Math.abs(wrap(Math.PI-F.rot))<.03,()=>pace(3,head(Math.PI)),30),'lined up '+F.rot)
+ console.log('lined up at',F.x.toFixed(1),F.z.toFixed(1))
+ // Take-off: full throttle, rotate at 90 km/h, climb to 60 m.
+ assert(drive(()=>F.air&&fly.height()>40,()=>{const k=head(Math.PI);k.KeyW=true;if(F.u>25&&F.tilt<.17)k.ArrowDown=true;if(F.air&&F.tilt>.2)k.ArrowUp=true;return k},40),'took off '+F.u.toFixed(1)+' '+F.z.toFixed(1))
+ assert(game.state.flags.takeoff);console.log('airborne at',F.z.toFixed(1),'speed',(F.u*3.6).toFixed(0),'km/h')
+ // A full left turn at about 60 m.
+ assert(drive(()=>game.state.flags.circuit,()=>{const k={};if(F.roll<.4)k.ArrowLeft=true;if(F.roll>.5)k.ArrowRight=true;const alt=fly.height();if(alt<60&&F.tilt<.12||F.tilt< -.05)k.ArrowDown=true;if(alt>75&&F.tilt>-.05||F.tilt>.2)k.ArrowUp=true;if(F.throttle<.8)k.KeyW=true;return k},120),'circuit, turned '+F.turned.toFixed(2)+' alt '+fly.height().toFixed(0))
+ console.log('circuit done at',F.x.toFixed(0),F.z.toFixed(0),'alt',fly.height().toFixed(0))
+ assert(game.save('4')&&get('4').x===156.3&&get('4').ground===0,'mid-flight save puts the pilot at the stand')
+ // Landing: short final over the runway, idle power, wings level, then brakes.
+ Object.assign(F,{x:201,z:40,y:10,rot:Math.PI,tilt:-.07,roll:0,u:28,sink:0,throttle:.1,air:true})
+ assert(drive(()=>!F.air,()=>{const k={},want=fly.height()<2.5?.0:-.07;if(F.tilt<want-.01)k.ArrowDown=true;if(F.tilt>want+.01)k.ArrowUp=true;return k},20),'touchdown');console.log('touchdown at',F.z.toFixed(0));assert(F.on,'survived touchdown '+F.last)
+ assert(drive(()=>F.u<.5,()=>({Space:true,KeyS:true}),30));run(.3)
+ assert(game.state.flags.landing,'landing goal');assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),5)
+ action();assert(!game.seated()&&!F.on&&cam.x===156.3,'parked');assert(game.land.crafts[0].pos.equals(game.land.crafts[0].root))
+ // A dive into the ground ends the flight and returns the aircraft to the hangar.
+ move(156,89.55);action();action();Object.assign(F,{x:201,z:200,y:30,rot:Math.PI,tilt:-.5,u:40,air:true});const hp0=game.state.health
+ drive(()=>!F.on,()=>({}),10);assert(!game.seated()&&game.state.health<hp0&&game.land.crafts[0].pos.equals(game.land.crafts[0].root),'crash resets')
+ // Saves from before the flight chapter still load.
+ const old=JSON.parse(JSON.stringify(game.snapshot()));old.times=old.times.slice(0,5)
+ assert.equal(validate(old).times.length,6)
+}
 // Sea: wade in, float, dive, walk on the sea floor, run out of air, swim up.
 warp(0,-14);move(0,-26);assert(cam.z<-24,'wades in');warp(0,-38);run(2);console.log('swim',cam.y.toFixed(2),game.state.health)
 assert(cam.y>-.6&&cam.y<0,'floats at the surface')

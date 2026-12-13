@@ -6,6 +6,7 @@ import {renderer} from './render.js'
 import {fauna,WATER} from './fauna.js'
 import {wild,huntable} from './wild.js'
 import {species} from './story.js'
+import {flight,onRunway,RUNWAY} from './flight.js'
 export async function create(opts,load,ui,audio){
  const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
  const land=world(tex,load),{solid,items,places}=land
@@ -75,6 +76,13 @@ export async function create(opts,load,ui,audio){
  const quiver=items.filter(it=>it.type==='arrow'),bowView=items.find(it=>it.type==='bow')
  for(const it of [...quiver,bowView]){it.creature=it.gear=true;it.active=false}
  let bowOut=false,drawing=false,draw=0,lastPull=0
+ // The restored «Аврора»: one movable aircraft with its propeller and the refitted wing tip.
+ const aurora=land.crafts[0],tip=items.find(it=>it.fixture)
+ tip.offset=[tip.root.x-aurora.root.x,tip.root.y-aurora.root.y,tip.root.z-aurora.root.z];aurora.riders=[tip]
+ const fly=flight(aurora,{ground:(x,z)=>groundAt(x,z),local,water:WATER,boxes:aurora.boxes})
+ const look={yaw:0,pitch:0},seatAt=[-.31,1.98,-.35],at=V()
+ let edgeNote=-99,landed=false,crashNote=''
+ const allClear=()=>runway.every((z,i)=>state.flags['clear'+i])
  let seated=false
  const cockpit=()=>pages.seat+'<br><br>'+parts.map(([f,n])=>n[0].toUpperCase()+n.slice(1)+': '+(state.flags.repair?'установлен':state.flags[f]?'в рюкзаке':'нет')).join('<br>').replace('Законцовка крыла: установлен','Законцовка крыла: установлена').replace('Законцовка крыла: нет','Законцовка крыла: не найдена')
  for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
@@ -85,11 +93,11 @@ export async function create(opts,load,ui,audio){
   const {yaw,pitch,fire,lamp,hour}=cam,x=seated?156.3:cam.x,z=seated?89.4:cam.z
   let records={}
   for(let it of items){
-   if(it.creature||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
+   if(it.creature||it.craft||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
    records[id(it)]=[...it.pos.toArray(),it.rot,+it.active]
   }
   const arrows=min(8,(state.arrows||0)+quiver.filter(a=>a.flying||a.stuck).length)
-  return {...state,arrows,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,bike:[bikeAt.x,bikeAt.z,bikeAt.yaw],date:Date.now()}
+  return {...state,arrows,x,z,yaw,pitch,fire,lamp,hour,ground:seated?0:floor,items:records,bike:[bikeAt.x,bikeAt.z,bikeAt.yaw],date:Date.now()}
  }
  function save(slot='auto'){
   if(failed||opening)return false
@@ -107,14 +115,14 @@ export async function create(opts,load,ui,audio){
   held=focus=null;seated=false;riding=false;bikeV=0;diving=false;air=1;fishing=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
-   const a=state.items[id(it)]
+   const a=it.craft?null:state.items[id(it)]
    if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3];if(it!==shelter&&it.active)it.asleep=false}
    if(it.fixture){it.pos.copy(it.root);it.active=!!state.flags.repair;it.asleep=true}
    if(it.gear||it.creature)it.active=false
    it.flying=it.stuck=false
   }
   const b=state.bike;if(Array.isArray(b)&&b.length===3&&b.every(Number.isFinite))[bikeAt.x,bikeAt.z,bikeAt.yaw]=b;else [bikeAt.x,bikeAt.z,bikeAt.yaw]=bike.home
-  placeBike()
+  placeBike();fly.park();landed=false
   move(0);inspect();lastSave=t
  }
  function mark(flag,note){
@@ -124,7 +132,7 @@ export async function create(opts,load,ui,audio){
   if(note)ui.notice(note)
   if(was!==chapter(state)){
    audio.effect('card',.65)
-   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13]][chapter(state)])
+   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13],names[16]][chapter(state)])
   }
  }
  function sleep(){
@@ -149,6 +157,7 @@ export async function create(opts,load,ui,audio){
  }
  function turn(dx,dy){
   const scale=.0023*opts.sensitivity*(zoom?.54:1)
+  if(seated&&fly.f.on){look.yaw=clamp(look.yaw+dx*scale,-1.7,1.7);look.pitch=clamp(look.pitch-dy*scale,-.9,.6);return}
   cam.yaw+=dx*scale;cam.pitch=clamp(cam.pitch-dy*scale,-1.536,1.536)
  }
  function orient(){
@@ -156,6 +165,8 @@ export async function create(opts,load,ui,audio){
   eye.set(cam.x,cam.y,cam.z);dir.set(S*cos(cam.pitch),sin(cam.pitch),-C*cos(cam.pitch));right.set(C,0,S);up.crossVectors(right,dir)
  }
  function move(dt){
+  if(seated&&fly.f.on){pilot(dt);return}
+  cam.roll=0
   if(seated){
    cam.fov+=((zoom?38:68)-cam.fov)*min(1,dt*10)
    turn(670*dt*(!!keys.ArrowRight-!!keys.ArrowLeft),540*dt*(!!keys.ArrowDown-!!keys.ArrowUp))
@@ -316,6 +327,11 @@ export async function create(opts,load,ui,audio){
     if(!state.flags.repair)ui.read('Кабина «Авроры»',cockpit())
     return
    }
+   if(q==='unseat'&&fly.f.on){
+    if(fly.f.air||fly.speed()>.6)return ui.notice('Сначала останови самолёт: убери газ (S) и держи тормоз (Пробел)',2000)
+    stopFlight('«Аврору» откатили на стоянку в ангаре B');return
+   }
+   if(q==='unseat'&&!stash&&state.flags.engine&&allClear()&&!motorTime){startFlight();return}
    if(q==='unseat'&&!stash&&state.flags.repair&&!state.flags.engine&&!motorTime){
     testMotor();return
    }
@@ -520,8 +536,15 @@ export async function create(opts,load,ui,audio){
  }
  function inspect(){
   focus=null;let best=10
+  if(seated&&fly.f.on){
+   focus={task:'unseat',name:'Заглушить двигатель'}
+   const f=fly.f,kmh=Math.round(f.u*3.6),alt=Math.round(max(0,fly.height()))
+   ui.tip('Газ '+Math.round(f.throttle*100)+'%    ·    '+kmh+' км/ч    ·    Высота '+alt+' м'+(f.air?'    ·    '+(f.climb>=0?'+':'')+f.climb.toFixed(1)+' м/с':'')+'<br>W/S  Газ    ·    A/D  Руль    ·    ↑ ↓  Нос вниз / вверх    ·    ← →  Крен    ·    Пробел  Тормоз    ·    V  Вид    ·    '+(f.air||f.u>.6?'E  Заглушить после остановки':'E  Заглушить'),false)
+   return
+  }
   if(seated){
    focus={task:'unseat',name:'Встать с кресла'}
+   if(state.flags.engine){ui.tip(allClear()?'E  Запустить двигатель и вырулить    ·    F  Выйти':'Полоса ещё в завалах    ·    E  Выйти',false);return}
    const text=motorTime?'Идёт проверка    ·    E  Выйти':state.flags.repair&&!state.flags.engine?'E  Запустить двигатель    ·    F  Выйти':'E  Выйти    ·    '+(state.flags.repair?'R  Повторить запуск':'Осмотр кабины')
    ui.tip(text,false);return
   }
@@ -541,7 +564,7 @@ export async function create(opts,load,ui,audio){
   else if(!held&&hyp(cam.x-bikeAt.x,cam.z-bikeAt.z)<1.8&&height<bike.frame.pos.y+.6)focus={task:'ride',name:'Сесть на велосипед'}
   best=focus?.task ? .38 : 10
   for(const it of items){
-   if(it===held||!it.active||it===shelter||it.fixture||it.creature)continue
+   if(it===held||!it.active||it===shelter||it.fixture||it.creature||it.craft)continue
    const d=diff.subVectors(it.pos,eye),dist=d.length(),along=d.dot(dir)
    if(dist>2.9)continue
    const off=Math.sqrt(max(0,dist*dist-along*along))-it.r
@@ -592,14 +615,65 @@ export async function create(opts,load,ui,audio){
   if(cam.z>143&&cam.z<200&&abs(cam.x-8)<3.13&&floor>4.9)mark('airbus')
   if(abs(cam.x-201)<8&&cam.z>3&&cam.z<319)mark('strip','Старая полоса · Запись в дневнике')
  }
+ // Taxi, take-off, flight and landing. Physics is in flight.js; here are the controls, the
+ // cockpit camera, the chapter goals and what happens after a stop or a crash.
+ function startFlight(){
+  fly.start();landed=false;look.yaw=0;look.pitch=-.06;cam.fov=68
+  audio.effect('wood',.5)
+  ui.notice('Двигатель запущен. W  газ, A/D  руль. Выведи «Аврору» из ангара на полосу.',3600)
+  inspect()
+ }
+ function stopFlight(note){
+  fly.park();landed=false;seated=false;cam.roll=0
+  cam.x=156.3;cam.z=89.4;cam.yaw=-Math.PI/2;cam.pitch=-.05;floor=height=0;grounded=true
+  if(note)ui.notice(note,3200)
+  move(0);inspect();save()
+ }
+ function pilot(dt){
+  const f=fly.f
+  const input={throttle:(+!!keys.KeyW-!!keys.KeyS)-stick.y*(f.air?0:1),steer:(+!!keys.KeyA-!!keys.KeyD),
+   pitch:(+!!keys.ArrowDown-!!keys.ArrowUp)+(f.air?stick.y:0),bank:(+!!keys.ArrowLeft-!!keys.ArrowRight)-(f.air?stick.x:0),brake:!!keys.Space}
+  if(!f.air)input.steer-=stick.x
+  const was=f.air,event=fly.step(dt,input)
+  if(event==='crash'){
+   const why={hard:'Слишком жёсткое касание.',water:'«Аврора» ушла в воду.',ground:'Удар о землю.',solid:'Столкновение с препятствием.'}[f.last]||'Авария.'
+   state.health=max(5,state.health-30)
+   stopFlight(why+' Еле выбрался. «Аврору» пришлось долго чинить, она снова в ангаре B.')
+   audio.effect('wood',1);return
+  }
+  if(event==='blocked'&&t-edgeNote>3){edgeNote=t;ui.notice('Крыло упирается в препятствие. Поверни (A/D) с небольшим газом.',2200)}
+  if(event==='edge'&&t-edgeNote>6){edgeNote=t;ui.notice('Дальше только океан. «Аврора» поворачивает к острову.',2400)}
+  if(!f.air&&onRunway(f.x,f.z)&&abs(f.x-RUNWAY.x)<6)mark('taxi','На осевой линии полосы. Разверни нос вдоль неё и дай полный газ')
+  if(f.air&&fly.height()>15)mark('takeoff','Взлёт! ↓ поднимает нос, ← → дают крен')
+  if(f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
+  if(event==='touchdown'){
+   landed=onRunway(f.x,f.z,2)&&state.flags.takeoff
+   ui.notice(landed?'Касание! Тормози: пробел':'Посадка вне полосы. Осторожно на кочках',1800)
+  }
+  if(landed&&!f.air&&f.u<1){landed=false;mark('landing','«Аврора» на земле. Нажми E, чтобы заглушить двигатель');save()}
+  if(was&&!f.air)f.turned=0
+  // Cockpit eye: the pilot's seat moves with the aircraft; the head can look around with the mouse.
+  fly.toWorld(seatAt,at)
+  cam.x=at.x;cam.y=at.y+cam.motor*.004*sin(t*39);cam.z=at.z
+  cam.yaw=-f.rot+look.yaw;cam.pitch=f.tilt+look.pitch;cam.roll=f.roll*cos(look.yaw)
+  cam.fov+=((zoom?38:68)-cam.fov)*min(1,dt*10)
+  speedX=speedZ=vy=0;height=floor=f.y;grounded=!f.air
+  orient()
+ }
  function testMotor(){
+  if(fly.f.on)return
   if(!seated||!state.flags.repair||motorTime)return
   motorTime=12;audio.effect('wood',.52)
   ui.notice('Пробный запуск · 12 секунд. Можно выйти и посмотреть снаружи.')
   inspect()
  }
  function motor(dt){
-  if(!motorTime)return
+  if(fly.f.on){
+   const want=.32+.68*fly.f.throttle
+   cam.motor+=(want-cam.motor)*min(1,dt*2.5);cam.spin=(cam.spin+dt*(26+40*cam.motor))%TAU
+   return
+  }
+  if(!motorTime){if(cam.motor>0){cam.motor=max(0,cam.motor-dt*.8);cam.spin=(cam.spin+dt*cam.motor*30)%TAU}return}
   motorTime=max(0,motorTime-dt)
   const elapsed=12-motorTime
   cam.motor=clamp(min(elapsed*.6,motorTime*.57))
@@ -616,6 +690,13 @@ export async function create(opts,load,ui,audio){
  // skinned character (gpu.js) is posed from the same movement state the first-person view uses.
  const hasHero=()=>!engine.cpu&&(state.hero==='f'||state.hero==='m')
  function viewCam(dt){
+  if(seated&&fly.f.on&&view==='third'&&!opening){
+   // Chase camera behind and above the tail, rolling half as much as the aircraft.
+   const f=fly.f,yaw=-f.rot+look.yaw,pitch=clamp(f.tilt*.5-.12+look.pitch,-1.1,.6),d=16
+   const p={x:f.x-sin(yaw)*cos(pitch)*d,y:f.y+2.2-sin(pitch)*d,z:f.z+cos(yaw)*cos(pitch)*d}
+   const gy=groundAt(p.x,p.z)+.6;if(p.y<gy)p.y=gy
+   return {...cam,x:p.x,y:p.y,z:p.z,yaw,pitch,roll:f.roll*.4,under:false}
+  }
   if(view!=='third'||!hasHero()||seated||opening)return cam
   const yawNow=cam.yaw,dyaw=((yawNow-lastTurn+Math.PI)%TAU+TAU)%TAU-Math.PI;lastTurn=yawNow
   turnRate+=(clamp(dyaw/max(dt,1e-3),-4,4)-turnRate)*min(1,dt*6)
@@ -641,7 +722,7 @@ export async function create(opts,load,ui,audio){
   return out
  }
  function setView(v){
-  if(v==='third'&&!hasHero()){ui.notice(engine.cpu?'Вид от третьего лица доступен только с видеокартой (WebGL)':'Сначала выбери персонажа в меню паузы',2400);return}
+  if(v==='third'&&!hasHero()&&!(seated&&fly.f.on)){ui.notice(engine.cpu?'Вид от третьего лица доступен только с видеокартой (WebGL)':'Сначала выбери персонажа в меню паузы',2400);return}
   view=v;opts.view=v;back=.4;ui.notice(v==='third'?'Вид от третьего лица · V':'Вид от первого лица · V',1300)
  }
  function loop(now){
@@ -661,7 +742,7 @@ export async function create(opts,load,ui,audio){
    move(dt/N);flyArrows(dt/N);for(let it of items)if(!it.asleep){stepItem(it,dt/N);if(!it.hunted&&(it.type==='rock'||it.type==='log')&&it.vel.lengthSq()>9)hunt(it)}
   }
   if(bowOut&&height<WATER-.35){bowOut=drawing=false}
-  holdBow(dt);inspect();audio.mix(cam,t);engine.draw(viewCam(dt),t)
+  fly.pose(cam.spin);holdBow(dt);inspect();audio.mix(cam,t);engine.draw(viewCam(dt),t)
   frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
   ui.hud(state,cam,fps,engine.stats())
   if(t>lastSave+12)save()
@@ -689,10 +770,11 @@ export async function create(opts,load,ui,audio){
  }
  function skip(){if(!opening)return;opening=0;cam.pitch=-.09;cam.yaw=0;cam.y=1.64;ui.blink(1);ui.chapter('Пробуждение')}
  const preview=(index,time)=>{
+  fly.pose(index===5?time*14:cam.spin)
   const [x,y,z,yaw,pitch]=[[-8.6,3.2,122,2.69,.14],[153,1.77,81,2.58,-.06],[1,2.1,5,-.24,-.02],[9.14,6.95,156,Math.PI,-.14],[201,3.6,11,Math.PI,-.01],[157.69,1.98,89.65,.15,-.41]][index]
   engine.draw({...cam,flags:index===5?{repair:true}:cam.flags,spin:index===5?time*14:cam.spin,x:x+(index===5?.018:index===3?.074:.56)*sin(time*.21),y,z,yaw:yaw+.041*sin(time*.17),pitch,hour:index<2?7.5:8.5,lamp:false,fire:false,clear:()=>true},time)
  }
  function refresh(){engine.update();if(!active)engine.draw(viewCam(0),t)}
  move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
- return {zoo,riding:()=>riding,bikeAt,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(viewCam(0),t),view:()=>view,setView,bow:()=>bowOut,drawing:()=>drawing,pull,craft,setHero:k=>{state.hero=k;save()},cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+ return {zoo,flight:()=>fly,riding:()=>riding,bikeAt,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(viewCam(0),t),view:()=>view,setView,bow:()=>bowOut,drawing:()=>drawing,pull,craft,setHero:k=>{state.hero=k;save()},cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
 }

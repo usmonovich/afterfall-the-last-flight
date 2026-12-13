@@ -1,6 +1,6 @@
 // Metres, Y up. The two hangars share structural bays and corrugated roof panels.
 import {hull,rings,foil,lathe,skin,airlinerKeys,auroraKeys,flightDeck,onHull} from './craft.js'
-export function airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white}){
+export function airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white,craft}){
  const {sin,cos,PI}=Math, paint=[1.28,1.33,1.35],steel=[.56,.72,.79],black=0x161d20,amber=0xc09549
  const mul=(a,f)=>a.map(v=>v*f)
  const tube=(a,b,r=.085,mat='rust')=>beam(a,b,r,white,mat,5)
@@ -211,7 +211,9 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   set()
  }
  airliner()
- // Fictional high-wing aircraft. Damaged tip, open side, stripped instruments.
+ // Fictional high-wing aircraft. Damaged tip, open side, stripped instruments. Built as one
+ // movable craft (with its propeller as a second item) so she can taxi and fly.
+ craft('Аврора',158,90,[0,1.31,-4.12],()=>{
  set(158,90)
  const blue=[.36,.59,.66],cream=[.9,.87,.8],creamDark=[.74,.71,.65],belly=[.72,.72,.7]
  const glazing=(z,a)=>z>-1.41&&z<.44&&((a>195*PI/180&&a<345*PI/180)||(a>25*PI/180&&a<91*PI/180))||z> -2.25&&z<=-1.41&&cos(a)>0
@@ -291,6 +293,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
  for(let j=0;j<5;j++)tube([5.02,2.64,-1+j*.21],[5.34+rand()*.57,2.49,-.89+j*.23],.029)
  collide(0,1.41,-1.62,1.4,1.83,4.9);collide(0,1.47,2.41,.83,.68,3.54)
  set()
+ })
  // Removable runway hazards. All geometry is driven by the same save flags.
  for(const [i,z] of [45,76,108].entries()){
   variant('clear'+i)

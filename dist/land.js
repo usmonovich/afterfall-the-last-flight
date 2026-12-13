@@ -203,6 +203,22 @@ export function world(tex,progress){
   for(let i=0;i<a.count;i+=3)face(mat,P(i),P(i+1),P(i+2),null,col,.6,.6)
  }
  function label(text,x,y,z,w,h){face(text,pt(x-w/2,y-h/2,z),pt(x+w/2,y-h/2,z),pt(x+w/2,y+h/2,z),pt(x-w/2,y+h/2,z))}
+ // A building block that can later move as a whole: built in world space like the rest, then
+ // re-centred on its home spot and kept as an item. The propeller becomes its own item, centred
+ // on the hub, so it can spin and follow the airframe.
+ const crafts=[]
+ function craft(name,x,z,hub,build){
+  const m=new Map(),keep=map,n0=solid.length;map=m;build();map=keep;set()
+  const rotor=new Map()
+  for(const [k,g] of m){
+   if(g.rotor){g.rotor=false;g.dynamic='';for(let j=0;j<g.xyz.length;j+=3){g.xyz[j]-=x;g.xyz[j+1]-=hub[1];g.xyz[j+2]-=z+hub[2]}rotor.set(k,g);m.delete(k);continue}
+   for(let j=0;j<g.xyz.length;j+=3){g.xyz[j]-=x;g.xyz[j+2]-=z}
+  }
+  const base={type:'craft',r:5,rot:0,tilt:0,roll:0,vel:V(),asleep:true,active:true,craft:true}
+  const it={...base,name,root:V(x,0,z),pos:V(x,0,z),map:m,boxes:solid.slice(n0)}
+  const prop={...base,name:name+': винт',r:1,root:V(x,hub[1],z+hub[2]),pos:V(x,hub[1],z+hub[2]),map:rotor,hub}
+  it.rotor=prop;items.push(it,prop);crafts.push(it);return it
+ }
  function prop(name,x,y,z,type='ball',tint=0xe9a536){
   const root=pt(x,y,z),s0=s,c0=c,X=ox,Z=oz;map=new Map();set()
   let radius=.12
@@ -422,7 +438,7 @@ export function world(tex,progress){
   let it={type:'shelter',name:'Укрытие',active:false,pos:V(),root:V(),vel:V(),r:1,asleep:true,rot:0,map:group}
   map=batches;items.push(it);return it
  }
- airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white})
+ airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white,craft})
  progress(71)
  const sprout=(mat,x,y,z,w,h,a,col,tilt=0)=>{
   const dx=cos(a)*w/2,dz=sin(a)*w/2
@@ -795,7 +811,7 @@ export function world(tex,progress){
   }
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
- return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,splat:splat(trees)}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

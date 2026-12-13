@@ -7,6 +7,7 @@
 import {textures,world,terrain} from '../dist/land.js'
 import {renderer} from '../dist/render.js'
 import {wild} from '../dist/wild.js'
+import {flight} from '../dist/flight.js'
 const send=(path,body)=>fetch(path,{method:'POST',body})
 for(const k of ['error','warn'])console[k]=(...a)=>send('/log',k+': '+a.map(String).join(' ').slice(0,6000))
 addEventListener('error',e=>send('/log','page: '+e.message))
@@ -32,6 +33,10 @@ try{
   ['night',0,1.64,4,0,.05,23]
  ]
  const zoo=wild(map),out=document.createElement('canvas')
+ // o.plane=[x,y,z,rot,tilt,roll]: «Аврора» posed away from its stand (taxi and flight views).
+ const craft=map.crafts[0],tip=map.items.find(it=>it.name==='Законцовка «Авроры»')
+ tip.offset=[tip.root.x-craft.root.x,tip.root.y,tip.root.z-craft.root.z];craft.riders=[tip]
+ const fl=flight(craft,{ground:terrain,local:()=>[],water:-.48,boxes:[]})
  map.zoo=zoo.list
  await new Promise(f=>setTimeout(f,1500))
  {const b=map.bike,[x,z,yaw]=b.home,r=-yaw,y=terrain(x,z);Object.assign(b.frame,{rot:r,tilt:0,roll:0,active:true});b.frame.pos.set(x,y,z)
@@ -47,7 +52,10 @@ try{
    x=it.pos.x+Math.sin(a)*d;z=it.pos.z-Math.cos(a)*d;y=it.pos.y+(o.up??.9)
    yaw=Math.atan2(it.pos.x-x,-(it.pos.z-z));pitch=Math.atan2(it.pos.y+(o.aimY??.5)-y,Math.hypot(it.pos.x-x,it.pos.z-z))
   }
-  const cam={x,y,z,yaw,pitch,fov:o.fov??68,fire:name==='night',lamp:false,hour,clear:()=>true,under:y<-.48}
+  fl.park()
+  if(o.plane){const [px,py,pz,rot,tilt,roll]=o.plane;Object.assign(fl.f,{x:px,y:py,z:pz,rot,tilt,roll});fl.pose(o.spin??0)}
+  if(o.seat){const e=fl.toWorld([-.31,1.98,-.35]);x=e.x;y=e.y;z=e.z;yaw=-fl.f.rot+(o.lookYaw||0);pitch=fl.f.tilt+(o.lookPitch||0)}
+  const cam={x,y,z,yaw,pitch,roll:o.seat?fl.f.roll:o.roll||0,fov:o.fov??68,fire:name==='night',lamp:false,hour,clear:()=>true,under:y<-.48,flags:o.plane?{repair:true,engine:true,clear0:true,clear1:true,clear2:true}:undefined}
   if(o.hero){const [hx,hz,hy]=o.at,gy=terrain(hx,hz);cam.hero={key:o.hero,show:true,x:hx,y:gy,z:hz,yaw:hy,speed:o.speed||0,ground:1,swim:0,under:0,ride:0,pedal:0,crouch:0,aim:o.aim?1:0,bow:o.bow?1:0,pitch:0,turn:0,run:o.speed>4?1:0}}
   if(!o.look)for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
   if(o.hero){r.draw(cam,.9);await new Promise(f=>setTimeout(f,2500))}

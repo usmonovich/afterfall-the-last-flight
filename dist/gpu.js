@@ -566,7 +566,7 @@ export function graphics(g){
    const it=m.userData.item
    m.material=m.userData.depth
    const group=m.userData.group
-   m.visible=it?it.active&&!it.skinned:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
+   m.visible=it?it.active&&!it.skinned&&!group.dynamic:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
    if(it){m.position.copy(it.pos);m.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')}
   }
   for(const m of heroParts())m.material=m.userData.depth
@@ -693,7 +693,7 @@ export function graphics(g){
   const nearRange=[9,13,19,25,31,42][q],farRange=[110,140,170,210,260,340][q]
   for(const m of meshes){
    const {item,group}=m.userData
-   if(item){m.visible=item.active&&!item.skinned;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
+   if(item){m.visible=item.active&&!item.skinned&&(!group.dynamic||!!cam.flags?.[group.dynamic]===group.powered);m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
    if(g.room&&group.room!==g.room){m.visible=false;continue}
    if(group.rotor){m.visible=true;m.rotation.z=cam.spin||0;continue}
    if(group.hide||group.interior&&!(deck&group.interior)||group.dynamic&&!!cam.flags?.[group.dynamic]!==group.powered){m.visible=false;continue}
