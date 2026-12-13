@@ -8,7 +8,14 @@ export const shore=x=>-18-3.2*sin(x*.128)-1.4*sin(x*.38)
 export const waters=-.48,cabins=[[10,7,-1],[-21,33,1],[10,53,-1]]
 export const paths=[[0,-12,0,25,1.35],[0,21,0,96,2.9],[0,7,9,7,1.1],[0,33,-19,33,1],[0,53,10,53,1],[0,64,202,64,3.25],[158,64,158,87,3],[-6,-2,-3,-4,.95]]
 const airportArea=(x,z)=>x>-66&&x<82&&z>90&&z<260||x>140&&x<224&&z>0&&z<324
+// The sea floor: a sandy shelf you can walk on under water, then a drop-off into deep water.
+export const reef=-30
+export function seabed(x,z){
+ const d=z-shore(x),y=-1.5+(d+6)*.1-max(0,reef-d)*.42
+ return max(-15,y+(.13*sin(x*.9+z*.35)+.07*sin(x*2.3-z*1.7))*clamp(-(d+6)/6)+.6*sin(x*.07)*sin(z*.11)*clamp(-(d+10)/10))
+}
 export function terrain(x,z){
+ if(z-shore(x)<-6)return seabed(x,z)
  const sand=max(-1.5,min(0,(z-shore(x)-1.6)*.28))
  if(airportArea(x,z))return 0
  let hill=clamp(min(abs(x)-24,abs(z-64)-6,max(86-z,-x-68,x-85,z-265),max(137-x,x-226))/18)
@@ -205,12 +212,12 @@ export function world(tex,progress){
   for(const [a,b] of cabins)if(abs(a-x)<5.5&&abs(b-z)<4.4)v*=.62
   return mul(blend([1.29,1.22,1.04],[.76,1.03,.53],f),v)
  }
- for(let z=-28;z<360;){
-  const d=z<24?1:z<96?3:6
+ for(let z=-130;z<360;){
+  const d=z<-28?3:z<24?1:z<96?3:6
   for(let x=-150;x<270;){
-   const w=abs(x)<27&&z<24?1:z<96?3:6
+   const w=z<-28?3:abs(x)<27&&z<24?1:z<96?3:6
    const pts=[[x,z+d],[x+w,z+d],[x+w,z],[x,z]]
-   if(z+d>=shore(x)-6){
+   {
     const sand=z<shore(x)+4
     proxy=sand?'':'ground'
     const g=face(sand?'sand':'soil',...pts.map(([a,b])=>[a,terrain(a,b),b]),pts.map(a=>sand?white:terrainColor(...a)),w/4,d/4,[0,1,0])
@@ -517,6 +524,40 @@ export function world(tex,progress){
    geo.computeBoundingSphere();g.geo=geo;g.bounds=geo.boundingSphere
   }
  }
+ // The sea: rocks and kelp on the shelf, fish and sharks. Own random stream, so the land stays the same.
+ seed=52817
+ for(let j=0;j<160;j++){
+  const x=range(-120,240),z=shore(x)+range(-58,-7),y=terrain(x,z),r=range(.35,1.9)
+  proxy='scan';stone(x,y-.1,z,r,r*.7,r*range(.8,1.2),[.62,.7,.66]);proxy=''
+  rock(x,y-.15,z,r,r)
+  if(r>.6)collide(x,y+r*.2,z,1.45*r,r*.5,1.4*r)
+ }
+ for(let j=0;j<900;j++){
+  const x=range(-80,200),z=shore(x)+range(-40,-6.5),y=terrain(x,z)-.05,h=range(.7,2.6),col=mul(pick([[.42,.46,.2],[.36,.4,.17],[.5,.44,.22]]),range(.75,1.1)),a=rand()*TAU
+  for(let i=0;i<3;i++)sprout('grass',x+range(-.2,.2),y,z+range(-.2,.2),range(.25,.45),h*range(.7,1),a+i*1.05,col,range(-.3,.3))
+ }
+ const swimmers=[]
+ for(let k=0;k<8;k++){
+  const cx=range(-70,190),cz=shore(cx)+range(-34,-10),n=6+Math.floor(rand()*7),big=rand()<.4
+  for(let i=0;i<n;i++){const x=cx+range(-3,3),z=cz+range(-3,3);swimmers.push(creature(big?'Окунь':'Сельдь',big?'fish':'herring',x,max(terrain(x,z)+.6,-1.4)-rand()*.5,z))}
+ }
+ for(let k=0;k<4;k++){const x=range(-60,180),z=shore(x)-range(48,80);swimmers.push(creature('Акула','shark',x,-6-rand()*4,z))}
+ function creature(name,type,x,y,z){
+  const s0=s,c0=c,X=ox,Z=oz;map=new Map();set()
+  // Bodies point along -z. Vertex colours: dark back, pale belly.
+  const body=(L,W,H,back,belly,tail)=>{
+   const ring=t=>{const k=Math.sin(Math.PI*min(1,t*1.08))**.8,zz=-L/2+t*L;return [...Array(8)].map((_,i)=>{const a=i*TAU/8;return [cos(a)*W*k,sin(a)*H*k,zz]})}
+   const col=p=>p[1]>0?back:p[1]<-H*.3?belly:blend(back,belly,.5)
+   for(let t=0;t<6;t++){const A=ring(t/6),B=ring((t+1)/6);for(let i=0;i<8;i++){const j=(i+1)%8;face('white',A[i],A[j],B[j],B[i],[col(A[i]),col(A[j]),col(B[j]),col(B[i])])}}
+   face('white',[0,0,L*.47],[0,tail,L*.5+tail*.9],[0,-tail,L*.5+tail*.9],null,back)
+  }
+  let r=.1
+  if(type==='herring'){r=.08;body(.26,.03,.045,[.26,.36,.4],[.85,.88,.86],.05)}
+  else if(type==='fish'){r=.14;body(.46,.06,.1,[.3,.34,.18],[.78,.74,.55],.09);face('white',[0,.08,-.05],[0,.16,.04],[0,.09,.12],null,[.25,.28,.15])}
+  else{r=1.1;body(2.9,.32,.38,[.34,.38,.42],[.86,.86,.84],.5);face('white',[0,.3,-.25],[0,.95,.25],[0,.33,.45],null,[.3,.34,.38]);for(const k of [-1,1])face('white',[k*.28,-.15,-.55],[k*1.05,-.42,-.05],[k*.26,-.18,-.05],null,[.32,.36,.4])}
+  const it={name,type,r,root:V(x,y,z),pos:V(x,y,z),rot:0,vel:V(),map,asleep:true,active:true,creature:true}
+  items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
+ }
  // Parts for the repair of the Aurora, and her new wing tip (shown once fitted).
  set()
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
@@ -530,7 +571,7 @@ export function world(tex,progress){
   }
  }
  finish(batches);items.forEach(v=>finish(v.map))
- return {tex,batches,solid,items,places,trees,lights,shelter,scans,splat:splat(trees)}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

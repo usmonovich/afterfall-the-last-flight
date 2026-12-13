@@ -62,6 +62,20 @@ move(155.6,84);move(161,84);move(163.3,88.6);assert.match(tip,/детали/,tip
 warp(196,40);move(196.6,31.9);aim(part('Законцовка крыла').pos);assert.match(tip,/Законцовка/,tip);action();assert(game.state.flags.wingtip)
 warp(161,84);move(163.3,88.6);action();assert(game.state.flags.repair&&part('Законцовка «Авроры»').active)
 assert.equal(mission(game.state),-1)
+// Sea: wade in, float, dive, walk on the sea floor, run out of air, swim up.
+warp(0,-14);move(0,-26);assert(cam.z<-24,'wades in');warp(0,-38);run(2);console.log('swim',cam.y.toFixed(2),game.state.health)
+assert(cam.y>-.6&&cam.y<0,'floats at the surface')
+const h0=game.state.health
+game.key('KeyX',true);run(2.5);game.key('KeyX',false);run(3);console.log('dive',cam.y.toFixed(2),cam.air.toFixed(2))
+assert(cam.under&&cam.y<-1,'dived')
+const z0=cam.z;cam.yaw=0;cam.pitch=0;hold('KeyW',2);console.log('walk',z0.toFixed(1),cam.z.toFixed(1),cam.y.toFixed(2));assert(cam.z<z0-2.5&&cam.under,'walks under water')
+run(17);console.log('air',cam.air,game.state.health.toFixed(1));assert(cam.air===0&&game.state.health<h0,'drowning')
+game.key('Space',true);run(3);game.key('Space',false);run(1);assert(!cam.under&&cam.air>0,'surfaced')
+game.restore({...game.snapshot(),health:100});run(.2)
+const shark=game.land.items.filter(a=>a.type==='shark').sort((a,b)=>a.pos.distanceTo(cam)-b.pos.distanceTo(cam))[0]
+warp(shark.pos.x,shark.pos.z+12);run(.1);const hp=game.state.health;run(14);console.log('shark',hp,game.state.health)
+assert(game.state.health<hp,'shark attacks offshore')
+assert(game.save('1')&&get('1').z<-40,'save at sea')
 warp(0,-11);const stone=game.land.items.find(a=>a.type==='rock'&&a.pos.x===0)
 aim(stone.pos);action();assert(game.held());cam.pitch=.3;run();game.release(true);assert(!game.held());run(4)
 assert(stone.asleep)

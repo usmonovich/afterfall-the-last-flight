@@ -95,3 +95,9 @@ kbd{font:inherit;font-size:.87em;background:#1118186b;border:1px solid #ebe8db7d
 #touch button{min-width:48px;height:48px;border-radius:24px;padding:0 10px;background:#10161799;border:1px solid #fff7}
 .touch #stats{bottom:158px;font-size:10px;min-width:150px}.touch #tip{font-size:12px;top:57%}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#air{bottom:calc(var(--gap) + 92px);left:var(--pad);display:flex;gap:4px}
+#air i{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#bfe9f7 30%,#3c9cc3 75%,#1f6f93);box-shadow:0 0 4px #0006;border:1px solid #e8fbff}
+#air i.pop{opacity:.12;transform:scale(.6)}
+.touch #air{bottom:226px}
+#world.under{filter:hue-rotate(-12deg) saturate(.7) brightness(.62) sepia(.2) contrast(.9)}

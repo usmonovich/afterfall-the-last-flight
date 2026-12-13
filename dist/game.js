@@ -3,6 +3,7 @@ import {chapter,names,pages} from './story.js'
 import * as T from './three.js'
 import {textures,world,terrain,shore,paths,cabins,clamp,sin,cos,hyp,max,min,abs,TAU} from './land.js'
 import {renderer} from './render.js'
+import {fauna,WATER} from './fauna.js'
 export async function create(opts,load,ui,audio){
  const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
  const land=world(tex,load),{solid,items,places}=land
@@ -11,7 +12,8 @@ export async function create(opts,load,ui,audio){
  const engine=renderer(land,document.getElementById('world'),opts)
  load(90);await engine.ready
  load(94)
- let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false
+ const sea=fauna(land)
+ let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false
  const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()
  const grid=new Map(),cell=(x,z)=>Math.floor(x/8)*4096+Math.floor(z/8)
  for(let b of solid)for(let x=Math.floor(b.x0/8)-1;x<=Math.floor(b.x1/8)+1;x++)for(let z=Math.floor(b.z0/8)-1;z<=Math.floor(b.z1/8)+1;z++){
@@ -51,7 +53,7 @@ export async function create(opts,load,ui,audio){
   const {yaw,pitch,fire,lamp,hour}=cam,x=seated?156.3:cam.x,z=seated?89.4:cam.z
   let records={}
   for(let it of items){
-   if(it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
+   if(it.creature||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
    records[id(it)]=[...it.pos.toArray(),it.rot,+it.active]
   }
   return {...state,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,date:Date.now()}
@@ -66,7 +68,7 @@ export async function create(opts,load,ui,audio){
   state=structuredClone(data)
   const {x,z,yaw,pitch,ground,hour,fire,lamp}=state
   Object.assign(cam,{x,z,y:ground+1.64,yaw,pitch,hour,fire,lamp})
-  held=focus=null;seated=false;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
+  held=focus=null;seated=false;diving=false;air=1;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=state.items[id(it)]
@@ -120,15 +122,19 @@ export async function create(opts,load,ui,audio){
   }
   let f=(+!!keys.KeyW-!!keys.KeyS)-stick.y,s=(+!!keys.KeyD-!!keys.KeyA)+stick.x
   turn(670*dt*(!!keys.ArrowRight-!!keys.ArrowLeft),540*dt*(!!keys.ArrowDown-!!keys.ArrowUp))
+  const crouch=keys.ControlLeft||keys.ControlRight||keys.KeyX
+  // In the sea: wading, swimming at the surface, or diving and walking on the sea floor.
+  const wet=height<WATER-.35,deep=terrain(cam.x,cam.z)<WATER-1.45,swimming=wet&&deep&&(!grounded||diving)
   let run=keys.ShiftLeft||keys.ShiftRight||hyp(stick.x,stick.y)>.95
-  run=run&&state.stamina>4&&!keys.ControlLeft&&!keys.ControlRight
-  let rate=(keys.ControlLeft||keys.ControlRight?1.45:run?6.25:3.15)/max(1,hyp(f,s)),k=1-Math.exp(-dt*14)
-  state.stamina=clamp(state.stamina+dt*(run&&(f||s)?-6.5:10),0,100)
-  const S=sin(cam.yaw),C=cos(cam.yaw)
-  speedX+=((C*s+S*f)*rate-speedX)*k;speedZ+=((S*s-C*f)*rate-speedZ)*k
+  run=run&&state.stamina>4&&!crouch
+  let rate=(swimming?(run?3.7:2.3):wet?(run?3.3:2.2):crouch?1.45:run?8.4:3.15)/max(1,hyp(f,s)),k=1-Math.exp(-dt*14)
+  state.stamina=clamp(state.stamina+dt*(run&&(f||s)?-6.5:swimming?1:10),0,100)
+  const S=sin(cam.yaw),C=cos(cam.yaw),under=cam.y<WATER-.05
+  const lean=swimming&&under?cos(cam.pitch):1
+  speedX+=((C*s+S*f*lean)*rate-speedX)*k;speedZ+=((S*s-C*f*lean)*rate-speedZ)*k
   const speed=hyp(speedX,speedZ),h=height
   function allowed(x,z){
-   if(x< -112||x>245||z>329||z<shore(x)-.57)return false
+   if(x< -112||x>245||z>329||z<-125)return false
    for(let b of local(x,z)){
     if(b.hi<=h+.018||b.lo>h+1.67||b.step&&b.hi-h<.24)continue
     if(x>b.x0-.235&&x<b.x1+.235&&z>b.z0-.235&&z<b.z1+.235)return false
@@ -145,9 +151,23 @@ export async function create(opts,load,ui,audio){
     if(b.lo>height+1.63&&b.lo<height+1.71&&vy>0)vy=0
    }
   }
-  if(!nearLake&&z<shore(x)-.21){ui.notice('Океан закрыт. Дальше слишком глубоко.');nearLake=true}
-  if(z>shore(x)+2)nearLake=false
-  vy-=15.3*dt;height+=vy*dt
+  if(!nearLake&&z<-118){ui.notice('Дальше открытый океан');nearLake=true}
+  if(z>-110)nearLake=false
+  if(wet&&deep){
+   // Space swims up, C or Ctrl dives, looking down while swimming forward dives too.
+   if(crouch||under&&f>0&&cam.pitch<-.3)diving=true
+   if(keys.Space&&cam.y>WATER-.25||!under&&!crouch&&f>=0&&cam.pitch>-.3)diving=false
+   const rest=WATER+.14-1.64
+   let target=keys.Space?2.6:crouch?-2.4:under&&f?f*sin(cam.pitch)*rate:diving?-.5:clamp((rest-height)*5,-1.5,1.5)
+   if(!diving&&!keys.Space&&height<rest-.05)target=max(target,1.8)
+   vy+=(target-vy)*(1-Math.exp(-dt*4))
+   height+=vy*dt
+   const top=rest+(keys.Space?.3:.05)+max(0,floor-rest)
+   if(height>top){height=top;vy=min(vy,0)}
+  }else{
+   if(wet)vy=max(vy,-4)
+   vy-=15.3*dt;height+=vy*dt
+  }
   if(height<=floor){
    if(vy<-3.6)audio.effect('step',.7)
    height=floor;vy=0;grounded=true
@@ -156,13 +176,17 @@ export async function create(opts,load,ui,audio){
   if(speed>.6&&grounded&&pace-lastSound>Math.PI){
    lastSound=pace;audio.effect(floor>.06?'wood':floor<-.31?'splash':'step',.4+speed*.086)
   }
-  cam.y+=(height+(keys.ControlLeft||keys.ControlRight?1.02:1.64)-cam.y)*(1-Math.exp(-dt*27))
-  if(opts.bob&&grounded)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
+  const bob=wet&&deep&&!diving&&height>WATER-1.8?sin(t*1.7)*.04:0
+  cam.y+=(height+(crouch&&!wet?1.02:1.64)+bob-cam.y)*(1-Math.exp(-dt*27))
+  if(wet&&!splashed){splashed=true;audio.effect('splash',.5+min(.5,abs(vy)*.1))}
+  if(height>WATER-.15)splashed=false
+  cam.under=cam.y<WATER-.02;cam.air=air
+  if(opts.bob&&grounded&&!wet)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
   const baseFov=typeof innerWidth==='number'&&innerWidth<innerHeight*.85?84:68
   cam.fov+=((zoom?baseFov*.5:baseFov+(speed>4?4:0))-cam.fov)*min(1,dt*10)
   orient()
  }
- function jump(){if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
+ function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
  function release(toss){
   if(!held)return
   let it=held;held=null;it.skips=0
@@ -264,7 +288,7 @@ export async function create(opts,load,ui,audio){
   if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
   best=focus?.task ? .38 : 10
   for(const it of items){
-   if(it===held||!it.active||it===shelter||it.fixture)continue
+   if(it===held||!it.active||it===shelter||it.fixture||it.creature)continue
    const d=diff.subVectors(it.pos,eye),dist=d.length(),along=d.dot(dir)
    if(dist>2.9)continue
    const off=Math.sqrt(max(0,dist*dist-along*along))-it.r
@@ -289,6 +313,13 @@ export async function create(opts,load,ui,audio){
   if(cam.hour>=24){cam.hour-=24;s.day++}
   s.water=max(0,s.water-dt*.108*effort);s.food=max(0,s.food-dt*.071*effort)
   if(s.water===0||s.food===0)s.health=max(0,s.health-dt*effort*1.34)
+  if(cam.y<WATER-.05){air=max(0,air-dt/20);if(!air)s.health=max(0,s.health-dt*9)}
+  else air=min(1,air+dt/2.5)
+  if(!air&&t-breath>6){breath=t;ui.notice('Нечем дышать! Всплывай · Пробел')}
+  for(const e of sea(dt,cam,t)){
+   if(e==='bite'){s.health=max(0,s.health-26);audio.effect('splash',1);ui.notice('Акула укусила! Плыви к берегу')}
+   if(e==='shark')ui.notice('Акула рядом. На мелководье она не заплывёт')
+  }
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
   if(cam.z>21&&cam.z<96&&abs(cam.x)<3.5)mark('road')

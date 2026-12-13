@@ -37,6 +37,10 @@ const ui={
   let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
   if($('compass').textContent!==txt)$('compass').textContent=txt
   for(const k of ['health','water','food','stamina']){let n=Math.ceil(s[k]);if($(k).style.width!==n+'%'){$(k).style.width=n+'%';$(k+'N').textContent=n}}
+  const air=cam.air??1,show=cam.under||air<1,el=$('air')
+  if(el.hidden===show)el.hidden=!show
+  if(show){const n=Math.ceil(air*10),txt='<i></i>'.repeat(n)+'<i class="pop"></i>'.repeat(10-n);if(el.dataset.n!==String(n)){el.dataset.n=n;el.innerHTML=txt}}
+  if(game.cpu)world.classList.toggle('under',!!cam.under)
   if(!$('debug').hidden)$('debug').textContent=(game.cpu?'Canvas':'WebGL 2')+'  '+fps+' FPS\n'+stats[0]+' × '+stats[1]+'   '+stats[2]+' вызовов\n'+loc(cam.x,cam.z)+'\n'+[cam.x,cam.y,cam.z].map(x=>x.toFixed(2)).join('  ')
  },
  read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},

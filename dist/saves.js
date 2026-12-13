@@ -7,7 +7,7 @@ export function validate(data){
   if(typeof value==='boolean'&&typeof data[key]!=='boolean')return null
  }
  if(!Array.isArray(data.times)||data.times.length!==5||!data.times.every(Number.isFinite)||!data.flags||!data.items||typeof data.flags!=='object'||typeof data.items!=='object')return null
- if(data.x< -112||data.x>245||data.z< -25||data.z>329||data.ground< -2||data.ground>48||data.hour<0||data.hour>=24||data.health<=0||data.health>100)return null
+ if(data.x< -112||data.x>245||data.z< -125||data.z>329||data.ground< -16||data.ground>48||data.hour<0||data.hour>=24||data.health<=0||data.health>100)return null
  if(data.flags.shelter&&!data.items.shelter)return null
  for(const a of Object.values(data.items))if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a.some(v=>Math.abs(v)>1e5))return null
  return {...initial(),...data}
