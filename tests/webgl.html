@@ -26,4 +26,5 @@ try{
  if(errors.length)throw Error(errors.join(' / '))
  out.textContent='WEBGL_PASS'
 }catch(e){out.textContent=String(e).slice(0,1600)+' '+errors.join(' ').slice(0,1200)}
+await fetch("/report",{method:"POST",body:out.textContent})
 </script></html>

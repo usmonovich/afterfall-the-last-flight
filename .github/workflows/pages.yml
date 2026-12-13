@@ -2,7 +2,7 @@ name: Publish AFTERFALL
 on:
   push:
     branches: [main]
-    paths: ['dist/**', 'tests/**', 'package.json', '.github/workflows/pages.yml']
+    paths: ['scripts/**', 'dist/**', 'tests/**', 'package.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,11 +29,13 @@ jobs:
           node-version: 22
       - name: Run game checks
         run: npm test
+      - name: Stamp module and asset versions
+        run: npm run build
       - name: Prepare GitHub Pages
         uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: build
       - id: release
         uses: actions/deploy-pages@v4
       - name: Check public game
@@ -41,7 +43,7 @@ jobs:
           curl -fsSL --retry 8 --retry-all-errors "${{ steps.release.outputs.page_url }}?release=${{ github.sha }}" -o /tmp/live.html
           grep -q 'AFTERFALL' /tmp/live.html
           curl -fsSL --retry 5 --retry-all-errors "${{ steps.release.outputs.page_url }}game.js?release=${{ github.sha }}" -o /tmp/live.js
-          cmp /tmp/live.js dist/game.js
+          cmp /tmp/live.js build/game.js
 
   graphics:
     runs-on: ubuntu-latest
@@ -54,10 +56,4 @@ jobs:
           persist-credentials: false
       - name: Draw the coast and both hangars in Chrome with SwiftShader
         run: |
-          python3 -m http.server 8123 --bind 127.0.0.1 >/tmp/world-http.log 2>&1 &
-          server=$!
-          trap 'kill "$server"' EXIT
-          curl -sf --retry 4 --retry-all-errors http://127.0.0.1:8123/tests/webgl.html >/dev/null
-          google-chrome --headless --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=800,600 --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8123/tests/webgl.html > /tmp/graphics-report.html
-          grep '<output' /tmp/graphics-report.html
-          grep -q '>WEBGL_PASS</output>' /tmp/graphics-report.html
+          python3 tests/graphics-ci.py

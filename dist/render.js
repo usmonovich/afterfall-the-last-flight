@@ -531,7 +531,8 @@ function software(g){
   for(const b of land.batches.values()){
    if(!frustum.intersectsSphere(b.bounds))continue
    let d=camera.position.distanceTo(b.bounds.center)
-   if(d>b.bounds.radius+(b.fine?[5,7,8,10,13,16]:[64,78,92,115,132,163])[g.settings.q])continue
+   if(d>b.bounds.radius+(b.fine?[5,7,8,10,13,16]:[96,110,126,140,159,192])[g.settings.q])continue
+   if(b.mat==="tin"&&d>199)continue
    if(fast&&b.mat==='spray'&&d>43)continue
    if(fast&&b.fine&&d>10+b.bounds.radius*.54)continue
    b.order=d+(b.leaves?1:0);groups.push(b)
