@@ -234,4 +234,24 @@ console.log('atlas',Object.keys(game.state.flags).filter(k=>k.startsWith('seen:'
 const old={...game.snapshot()};delete old.fish;delete old.meat;assert(validate(old)?.fish===0,'older saves still load')
 assert(game.save('1'));game.restore(get('1'));assert(game.land.shelter.active&&part('Законцовка «Авроры»').active&&!part('Аккумулятор').active)
 assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',game.snapshot()));files.set('afterfall.the-last-flight.auto','{');assert(latest())
+// Side episodes: the glade and its herbs, tracks and the herd, the mended cabin, the case on the sea floor, three letters.
+{
+ const sideOf=k=>game.state.flags[k]
+ game.restore({...game.snapshot(),health:60,hour:10},false);run(.3)
+ warp(-38,44);move(-43,44.4);assert(sideOf('glade'),'glade '+cam.x.toFixed(1)+' '+cam.z.toFixed(1))
+ for(const h of game.land.items.filter(a=>a.type==='herb')){warp(h.pos.x+1.2,h.pos.z,0);aim(h.pos);assert.match(tip,/Зверобой/,tip);action()}
+ assert(sideOf('herbs')&&game.state.herbs===3&&game.state.health>=80,'herbs '+game.state.health)
+ warp(.6,2.6);move(.6,-.4);assert.match(tip,/следы/,tip);action();assert(sideOf('tracks'))
+ const deer=game.zoo.list.find(b=>b.type==='deer'&&!b.down);assert(deer,'a deer to find');deer.seen=true;run(.7);assert(sideOf('herd'),'herd')
+ game.state.wood=2;warp(-17.6,33,.45);move(-19.4,33);assert.match(tip,/щели/,tip);action();assert(!sideOf('mend'),'needs three branches')
+ game.state.wood=3;action();assert(sideOf('mend')&&game.state.wood===0)
+ move(-20.6,31);move(-21.6,29.7);assert.match(tip,/Спать/,tip);action();assert(sideOf('rest'),'rest')
+ const box=game.land.items.find(a=>a.type==='case');warp(6.1,-38.6);run(1);game.key('KeyX',true);run(2);game.key('KeyX',false)
+ aim(box.pos);console.log('case',cam.y.toFixed(2),box.pos.y.toFixed(2),tip);assert.match(tip,/Ящик/,tip);action();assert(sideOf('sunken')&&!box.active)
+ for(const l of game.land.items.filter(a=>a.type==='letter')){
+  const book=game.land.items.filter(a=>a.type==='book').sort((a,b)=>a.pos.distanceTo(l.pos)-b.pos.distanceTo(l.pos))[0],dx=l.pos.x-book.pos.x,dz=l.pos.z-book.pos.z,d=Math.hypot(dx,dz)
+  warp(l.pos.x+dx/d*.9,l.pos.z+dz/d*.9,.45);aim(l.pos);assert.match(tip,/Письмо/,tip+' letter at '+l.pos.toArray().map(v=>v.toFixed(1)));action()}
+ assert(['letter0','letter1','letter2'].every(sideOf),'letters')
+ assert.equal(mission(game.state),-1,'side goals leave the route alone')
+}
 console.log('All routes, physics and persistence passed')

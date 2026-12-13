@@ -261,6 +261,17 @@ export function world(tex,progress){
    for(const k of [-.07,0,.07])rod([0,.226,k-.012],[0,.226,k+.012],.018,red)
    rod([0,.23,-.11],[0,.23,.11],.012,red);rod([0,.225,.13],[0,.29,.16],.024,0x5a5f5c);rod([0,.29,.16],[0,.31,.17],.028,0x2c3033)
   }
+  else if(type==='herb'){
+   // A clump of St John's wort: thin stems with small yellow flower heads.
+   radius=.16
+   for(let i=0;i<7;i++){const a=i*2.4,r=.03+.05*(i%3),x=cos(a)*r,z=sin(a)*r,h=.26+.07*((i*5)%3);rod([x*.4,-.14,z*.4],[x,h-.14,z],.006,0x4f6a33);plain(x,h-.13,z,.05,.03,.05,0xe2b62a);plain(x*.7,h*.6-.14,z*.7,.07,.008,.025,0x5d7a3a)}
+  }
+  else if(type==='case'){
+   // A waterproof orange case with two black latches, grown over a little on the sea floor.
+   radius=.2;plain(0,0,0,.46,.18,.3,0xc8621f);plain(0,.092,0,.4,.012,.24,0xa9541c)
+   for(const k of [-.12,.12])plain(k,.03,.152,.05,.07,.012,0x23262a);rod([-.08,.1,0],[.08,.1,0],.012,0x23262a)
+  }
+  else if(type==='letter'){radius=.03;plain(0,0,0,.21,.006,.15,0xe8dcc0);plain(.03,.004,.01,.12,.001,.006,0x6b6a66);plain(.02,.004,-.02,.14,.001,.006,0x6b6a66)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}
   items.push(item);if(type==='card')places.push(item)
@@ -379,6 +390,7 @@ export function world(tex,progress){
   }
   box(0,.916,-1.14,.71,.088,.48,trim,'wood',true);box(0,1.215,-1.016,.7,.138,.075,trim,'wood',true)
   prop('Эмалированная кружка',-.75,1.343,-2.25,'mug',0xffeeca);prop('Дневник',.63,1.305,-2.22,'book')
+  prop('Письмо',-.55,.463,-.9,'letter')
   for(let j=0;j<5;j++)plain(.15*j-2.3,1.04,1.7,.13,.5,.36,[0xb37855,0xb6ab83,0x465e53,0x885345,0xbf7832][j])
   box(-2,.624,1.7,1.2,.36,.53,dark,'wood',true)
   for(let j of [-1,1])box(2.59+j*.53,1.46,1.38,.067,2,.62,timber)
@@ -809,6 +821,17 @@ export function world(tex,progress){
  prop('Законцовка «Авроры»',163.46,2.62,89.55,'tip')
  // Fuel for the last flight: by the old road, in hangar A's store room and in the western cabin.
  for(const [x,y,z] of [[-1.3,.225,39.5],[-26,.225,104.5],[-20.5,.625,31.5]])prop('Канистра с бензином',x,y,z,'can')
+ // Side episodes: St John's wort on the hidden glade, hoof prints on the path by the spring, and the
+ // pilings of the old pier off the beach with a case on the sea floor between them.
+ for(const [x,z] of [[-43,42.6],[-45.4,45.1],[-42.2,46.3]])prop('Зверобой',x,terrain(x,z)+.15,z,'herb')
+ for(let i=0;i<9;i++){
+  const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
+  for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
+ }
+ for(const [x,z,h] of [[3.5,-35,.5],[8.5,-35.4,.9],[3.3,-40.6,.2],[8.8,-41,.7],[3.6,-46,-.4],[8.6,-46.3,.4]]){
+  const y=terrain(x,z);beam([x,y,z],[x,h,z],.17,[.38,.31,.25],'wood',7);collide(x,(y+h)/2,z,.34,h-y,.34)
+ }
+ prop('Ящик',6.1,terrain(6.1,-40.8)+.09,-40.8,'case')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
