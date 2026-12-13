@@ -1,0 +1,361 @@
+import {soundscape} from './audio.js'
+const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
+import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
+import {goals,chapter,mission,names,pages,scenes,intro,boundaries} from './story.js'
+let touch=matchMedia('(pointer:coarse)').matches
+const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1})
+const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
+let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
+const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
+const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':'Свободное исследование'
+const loc=(x,z)=>x>182?'Взлётная полоса':x>141&&z>71&&z<115?'Ангар B':z>=96&&z<=256&&x<78&&x> -62?'Ангар A':z<16?'Побережье':z<64?'Посёлок':'Сосновый лес'
+const levels=['Исследователь','Выживший','Реализм']
+const choice=(cmd,label,sub='')=>'<button class="choice" data-go="'+cmd+'"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><b>›</b></button>'
+const line=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>'
+function settings(){
+ $('sound').innerHTML=icon(opts.sound&&opts.volume?'volume':'mute')
+ $('sound').setAttribute('aria-pressed',String(opts.sound));prefs(opts);sound.volume()
+}
+settings()
+const ui={
+ tip(msg,held){
+  if(msg!==lastMessage){lastMessage=msg;$('tip').textContent=msg;$('tip').hidden=!msg}
+  $('toss').hidden=!held
+ },
+ notice(msg,ms=3700){clearTimeout(tipTimer);$('notice').textContent=msg;$('notice').hidden=false;tipTimer=setTimeout(()=>$('notice').hidden=true,ms)},
+ chapter(title){
+  const i=names.indexOf(title)
+  $('chapter').innerHTML='<small>'+(i>=0?'ЭПИЗОД '+['I','II','III'][i]:'ИССЛЕДОВАНИЕ')+'</small>'+title
+  $('chapter').style.opacity=1;clearTimeout(chapterTimer);chapterTimer=setTimeout(()=>$('chapter').style.opacity=0,3200)
+ },
+ hud(s,cam,fps,stats){
+  const h=mission(s),i=chapter(s),code=i+'-'+h
+  if(previousChapter!==code){
+   previousChapter=code
+   $('goal').innerHTML='<strong>'+(i<3?'Эпизод '+pad(i+1)+' · ':'')+chapterName(i)+'</strong>'+(h===0?'Осмотритесь и найдите источник пресной воды.':h<0?'Все доступные цели выполнены':goals[h][1])
+  }
+  let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
+  if($('compass').textContent!==txt)$('compass').textContent=txt
+  for(const k of ['health','water','food','stamina']){let n=Math.ceil(s[k]);if($(k).style.width!==n+'%'){$(k).style.width=n+'%';$(k+'N').textContent=n}}
+  if(!$('debug').hidden)$('debug').textContent=(game.cpu?'Canvas':'WebGL 2')+'  '+fps+' FPS\n'+stats[0]+' × '+stats[1]+'   '+stats[2]+' вызовов\n'+loc(cam.x,cam.z)+'\n'+[cam.x,cam.y,cam.z].map(x=>x.toFixed(2)).join('  ')
+ },
+ read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
+ dead(){pause('death','Силы на исходе','<p>Ты не пережил этот день.</p>'+choice('rebirth','Вернуться на берег','Сохранятся все находки и записи')+choice('load','Загрузить игру'))},
+ blink(f){
+  let a=Math.max(0,1-f*3.9,.94-Math.abs(f-.32)*18,.8-Math.abs(f-.49)*19)
+  film.style.background='rgba(0,0,0,'+a+')';world.style.filter=f>=1?'':'blur('+(1-f)**2*10+'px)'
+  if(f>=1){film.hidden=true;playingIntro=false;hud.hidden=hide;hint()}
+ }
+}
+$('stats').innerHTML=[['health','Здоровье','#f5aa89'],['water','Вода','#8dd7f3'],['food','Еда','#ffd598'],['stamina','Силы','#c1d497']].map(([k,t,c])=>'<label><div>'+t+' <em id="'+k+'N"></em></div><span><b id="'+k+'" style="background:'+c+'"></b></span></label>').join('')
+
+function menuDust(){
+ const canvas=$('dust'),c=canvas.getContext('2d')
+ const points=Array.from({length:93},()=>[Math.random(),Math.random(),.25+Math.random(),Math.random()*6.29])
+ function tick(t){
+  if(home.hidden||document.hidden){setTimeout(()=>requestAnimationFrame(tick),450);return}
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+   if(canvas.width!==innerWidth||canvas.height!==innerHeight){canvas.width=innerWidth;canvas.height=innerHeight}
+   c.clearRect(0,0,innerWidth,innerHeight);const u=t*.0004
+   for(const [x,y,r,a] of points){
+    c.fillStyle='rgba(255,222,143,'+(.3+.26*Math.sin(u*2+a))+')'
+    c.beginPath();c.arc((x+.021*Math.sin(a+u))*innerWidth,((y+500-u*r*.018)%1)*innerHeight,r*1.14,0,6.29);c.fill()
+   }
+  }
+  requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
+}
+menuDust()
+function pointer(){
+ if(touch||!active||!world.requestPointerLock||document.pointerLockElement||locking)return
+ try{
+  locking=true
+  const result=world.requestPointerLock()
+  result?.catch(()=>{locking=false;hint()})
+  setTimeout(()=>locking=false,650)
+ }catch{locking=false}
+}
+function hint(){
+ $('guide').innerHTML=touch?'Слева — ходьба · Справа — обзор':'<kbd>WASD</kbd> Идти　 '+(document.pointerLockElement?'Мышь — обзор':'Нажми на сцену для обзора мышью')+'　 <kbd>E</kbd> Действие　 <kbd>J</kbd> Подсказка　 <kbd>Esc</kbd> Пауза'
+ $('guide').style.opacity=1;clearTimeout(guideTimer);guideTimer=setTimeout(()=>$('guide').style.opacity=0,11000)
+}
+function front(){
+ if(active)freeze()
+ token++;started=false;tab='';menuContext=true;playingIntro=false;film.hidden=modal.hidden=gallery.hidden=hud.hidden=true;home.hidden=$('tools').hidden=false;world.style.filter=''
+ sound.suspend()
+ const data=latest()
+ const actions=[...(data?[['continue','Продолжить']]:[]),['new','Новая игра'],['load','Загрузить игру'],['episodes','Эпизоды'],['journal','Дневник'],['achieve','Достижения'],['settings','Настройки'],['about','Об игре'],['exit','Выход']]
+ $('nav').innerHTML=actions.map(([k,label],i)=>'<button data-go="'+k+'" class="'+(i?'':'hi')+'">'+label+'</button>').join('')
+ const nav=$('nav')
+ function mark(el){for(const b of nav.children)b.classList.toggle('hi',b===el)}
+ nav.onpointerover=nav.onfocusin=e=>{if(e.target.tagName==='BUTTON')mark(e.target)}
+ nav.onpointerleave=()=>mark(nav.firstChild)
+}
+function freeze(){
+ if(!active)return
+ active=false;game.pause();hud.hidden=true;drag=null;stickID=null;locking=false;wasLock=false
+ $('stick').firstElementChild.style.transform=''
+ if(document.pointerLockElement)document.exitPointerLock()
+}
+function resume(){
+ if(!game)return
+ modal.hidden=home.hidden=$('tools').hidden=true;tab='';active=true;lastMessage=null
+ hud.classList.toggle('touch',touch);hud.hidden=playingIntro||hide
+ if(changed){game.refresh();changed=false}
+ sound.start();game.play();document.activeElement?.blur()
+ if(!playingIntro){pointer();hint()}
+}
+function pause(where='pause',title,html){freeze();menuContext=false;if(title)panel(where,title,html);else open(where)}
+async function prepare(){
+ if(loading)return false
+ if(game){game.refresh();return true}
+ loading=true;$('loading').hidden=false;modal.hidden=true
+ try{
+  const {create}=await import('./game.js')
+  game=await create(opts,p=>$('loading').querySelector('progress').value=p,ui,sound)
+  return true
+ }catch(e){
+  console.error(e);panel('error','Не удалось загрузить мир','<p>Проверь соединение и обнови страницу.</p>'+choice('reload','Обновить'))
+  return false
+ }finally{loading=false;$('loading').hidden=true}
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+async function begin(data,newGame=false){
+ sound.start()
+ if(!await prepare())return
+ home.hidden=modal.hidden=$('tools').hidden=gallery.hidden=true;started=true;menuContext=false;hide=false;previousChapter='';$('chapter').style.opacity=0;$('notice').hidden=true;tab=''
+ game.restore(data,newGame);playingIntro=newGame
+ if(!newGame){resume();return}
+ film.hidden=false;film.style.background='#000';const text=film.querySelector('p')
+ const ticket=++token
+ for(let sentence of intro){
+  if(token!==ticket)return
+  text.textContent=sentence;text.style.opacity=1;sound.effect('pulse',1);sound.mix(game.cam,performance.now()/1000)
+  await wait(2200);if(token!==ticket)return
+  text.style.opacity=0;await wait(510)
+ }
+ if(token!==ticket)return
+ text.textContent='';resume();film.style.background='#000';sound.effect('pulse',1)
+ await wait(4100);if(token!==ticket||!playingIntro)return
+ text.innerHTML='<span style="font:700 6vw Oswald">AFTERFALL</span><br>THE LAST FLIGHT';text.style.opacity=1
+}
+function skip(){
+ if(!playingIntro)return
+ token++;game.skip();film.querySelector('p').innerHTML='';if(!active)resume();else pointer()
+}
+function panel(where,title,html,wide=false){
+ tab=where;modal.hidden=false;modal.scrollTop=0;$('title').textContent=title
+ modal.firstElementChild.classList.toggle('wide',wide)
+ content.innerHTML=html;$('back').hidden=tab==='death'
+}
+function back(){
+ if(tab==='death')return
+ if(tab==='pause'||tab==='read'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'){if(started){resume();return}}
+ if(menuContext||!started)front()
+ else open('pause')
+}
+const actions=[['resume','Вернуться в игру'],['save','Сохранить игру'],['load','Загрузить игру'],['journal','Дневник'],['map','Карта'],['inventory','Рюкзак'],['build','Поставить укрытие'],['episodes','Эпизоды'],['settings','Настройки'],['controls','Управление'],['home','Главное меню']]
+function open(k){
+ const s=started?game.snapshot():latest()||initial(),i=chapter(s),h=mission(s)
+ const p=(title,text,wide)=>panel(k,title,text,wide)
+ if(k==='pause')p('Пауза','<p>День '+s.day+' · '+clock(s.hour)+'　 '+loc(s.x,s.z)+'</p>'+actions.map(a=>choice(...a)).join(''))
+ if(k==='new')p('Новая игра','<p>Выбери сложность. '+(latest()?'Предыдущее автосохранение будет скопировано в отдельную ячейку.':'Сложность влияет на скорость голода, жажды и потери здоровья.')+'</p>'+levels.map((n,j)=>choice('start'+j,n,['Больше времени на исследование','Обычный расход воды и еды','Нехватка припасов быстрее отнимает здоровье'][j])).join(''))
+ if(k==='load'||k==='save'){
+  let slots=k==='load'?['auto','1','2','3','prev','bak1','bak2']:['1','2','3']
+  let rows=''
+  for(let slot of slots){
+   let a=get(slot);if(!a&&k==='load')continue
+   rows+=choice((k==='load'?'read-':'write-')+slot,({auto:'Автосохранение',prev:'Прошлая игра',bak1:'Копия 1',bak2:'Копия 2'})[slot]||'Ячейка '+slot,a?'День '+a.day+' · '+chapterName(chapter(a))+' · '+new Date(a.date).toLocaleString('ru-RU'):'Пусто')
+  }
+  p(k==='load'?'Загрузить игру':'Сохранить игру',(rows||'<p>Сохранений пока нет.</p>')+((latest()||started)?choice('export','Скачать сохранение'):'')+choice('import','Импортировать из файла'))
+ }
+ if(k==='episodes'){
+  p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам.</p><div class="episodes">'+names.map((n,j)=>{
+   const list=j<3?goals.slice(boundaries[j],boundaries[j+1]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=j>=3||j>i
+   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(j>=3?'В разработке':j>i?'Закрыт':j<i?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(j<3?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor(s.times[j]/60)+' мин</small>':'')+'</div></article>'
+  }).join('')+'</div>',true)
+ }
+ if(k==='journal'||k==='achieve'){
+  let list=k==='journal'?goals.slice(boundaries[Math.min(i,3)],boundaries[Math.min(i+1,4)]):goals
+  let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
+  txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
+  if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.keys(pages).filter(q=>s.flags[q]).map(q=>'<p>'+pages[q]+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
+  p(k==='journal'?'Дневник':'Достижения',txt)
+ }
+ if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
+ if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
+ if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join(''))
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='settings'){
+  const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
+  const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
+  const check=(n,id)=>'<label class="option">'+n+'<input data-opt="'+id+'" type="checkbox" '+(opts[id]?'checked':'')+'></label>'
+  p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
+ }
+ if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. Новые отметки появляются после открытий.</p>');chart(s)}
+ if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.1.0</p><p>Доступны три эпизода и исследование двух аэродромов. Восстановление «Авроры» и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
+ if(k==='exit')p('AFTERFALL','<p>Можно закрыть вкладку. До встречи на побережье.</p>'+choice('home','В главное меню'))
+}
+
+function chart(s){
+ const c=$('chart').getContext('2d'),X=x=>169+x*2.15,Y=z=>98+z*2.15
+ c.fillStyle='#d9c8a2';c.fillRect(0,0,740,620)
+ c.fillStyle='#8ba2a2';c.beginPath();c.moveTo(0,0)
+ for(let i=0;i<=740;i+=2)c.lineTo(i,58+Math.sin(i*.082)*6)
+ c.lineTo(740,0);c.fill()
+ c.lineWidth=1;c.strokeStyle='#594e3b27'
+ for(let i=0;i<750;i+=36){c.beginPath();c.moveTo(i,0);c.lineTo(i,620);c.moveTo(0,i);c.lineTo(740,i);c.stroke()}
+ c.fillStyle='#223c43';c.font='bold 17px Arial';c.fillText('О К Е А Н',340,34);c.fillText('С ↑',673,40)
+ c.lineWidth=5;c.strokeStyle='#816a4b';c.beginPath();c.moveTo(X(0),Y(4));c.lineTo(X(0),Y(s.flags.road?96:24))
+ if(s.flags.van){c.moveTo(X(0),Y(64));c.lineTo(X(201),Y(64))}
+ c.stroke()
+ const point=(x,z,title,dx=11,dy=6)=>{c.fillStyle='#3c4236';c.beginPath();c.arc(X(x),Y(z),5,0,7);c.fill();c.fillText(title,X(x)+dx,Y(z)+dy)}
+ point(10,7,'Метеостанция')
+ if(s.flags.water)point(0,-4,'Родник',-92,-4)
+ if(s.flags.food)point(-6,-2,'Костёр',-92,20)
+ if(s.flags.van||s.flags.road){point(2,37,'Фургон',-86,0);point(10,53,'Архив')}
+ if(s.flags.shelter)point(s.items.shelter[0],s.items.shelter[2],'Укрытие',12,27)
+ if(s.flags.van||s.flags.airbus||s.z>94){c.strokeRect(X(-62),Y(96),301,344);point(-30,108,'Книги');point(-7,149,'Трап A380')}
+ if(s.flags.van||s.flags.aurora||s.x>130){point(158,89,'Ангар B',-75,21);c.fillRect(X(201),Y(8),13,513);point(201,141,'Полоса',21,3)}
+ c.translate(X(s.x),Y(s.z));c.rotate(s.yaw);c.beginPath();c.moveTo(0,-14);c.lineTo(-10,10);c.lineTo(0,5);c.lineTo(10,10);c.closePath();c.fillStyle='#af331f';c.fill()
+}
+async function tour(){
+ if(!await prepare())return
+ preview=0;home.hidden=modal.hidden=true;gallery.hidden=false
+ const v=++token
+ let last=-100
+ function tick(t){
+  if(v!==token||gallery.hidden)return
+  if(t-last>40){
+   last=t;game.preview(preview,t/1000)
+   $('caption').textContent=['Ангар A  /  Airbus A380','Ангар B  /  Аврора S-2','Побережье','Пассажирский салон','Старая полоса'][preview]
+  }
+  requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
+}
+$('next').onclick=()=>preview=(preview+1)%5;$('prev').onclick=()=>preview=(preview+4)%5
+const full=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{ui.notice('Браузер не разрешил полноэкранный режим')}}
+$('expand').onclick=full
+document.onfullscreenchange=()=>$('expand').innerHTML=icon(document.fullscreenElement?'small':'full')
+$('sound').onclick=()=>{opts.sound=!opts.sound;if(opts.sound)sound.start();settings()}
+$('back').onclick=back;$('skip').onclick=skip
+content.oninput=e=>{
+ let id=e.target.dataset.opt;if(!id)return
+ opts[id]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value);settings();changed=true
+}
+document.addEventListener('click',e=>{
+ const k=e.target.closest('[data-go]')?.dataset.go;if(!k||loading)return
+ if(k==='home')return front()
+ if(k==='reload')return location.reload()
+ if(k==='preview')return tour()
+ if(k==='resume')return resume()
+ if(k==='full')return full()
+ if(k==='rebirth'){const s=game.snapshot();return begin({...s,...{x:0,z:4,ground:0,health:90,water:55,food:55,hour:7,day:s.day+1}})}
+ if(k==='continue')return begin(latest())
+ if(k.startsWith('start')){
+  if(latest())put('prev',latest())
+  return begin(initial(+k.at(-1)),true)
+ }
+ if(k.startsWith('read-'))return begin(get(k.split('-')[1]))
+ if(k.startsWith('write-')){
+  const slot=k.at(-1)
+  if(get(slot))return panel('overwrite','Заменить сохранение?',choice('confirm'+slot,'Сохранить в ячейку '+slot)+choice('save','Отмена'))
+  game.save(slot);open('load');return
+ }
+ if(k.startsWith('confirm')){game.save(k.at(-1));open('load');return}
+ if(k==='export'){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(started?game.snapshot():latest())],{type:'application/json'}));a.download='Afterfall-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2500);return
+ }
+ if(k==='import')return $('import').click()
+ if(k==='eat'){game.eat();open('inventory');return}
+ if(k==='build'){resume();game.key('KeyB',true);game.key('KeyB',false);return}
+ open(k)
+})
+$('import').onchange=async e=>{
+ try{
+  const f=e.target.files[0];if(!f||f.size>500000)throw Error()
+  const a=validate(JSON.parse(await f.text()));if(!a)throw Error()
+  if(latest())put('prev',latest());put('auto',a);begin(a)
+ }catch{panel('error','Файл не распознан',choice('load','К сохранениям'))}
+ e.target.value=''
+}
+
+$('pauseBtn').onclick=()=>pause();$('atlas').onclick=()=>pause('map')
+$('use').onclick=()=>game.interact();$('toss').onclick=()=>game.release(true);$('leap').onclick=()=>game.jump()
+document.addEventListener('pointerlockchange',()=>{
+ locking=false
+ if(document.pointerLockElement){wasLock=true;if(active)hint();else document.exitPointerLock()}
+ else if(wasLock){wasLock=false;if(active)pause()}
+})
+document.addEventListener('pointerlockerror',()=>{locking=false;if(active)hint()})
+document.addEventListener('mousemove',e=>{if(active&&document.pointerLockElement&&!touch)game.turn(e.movementX,e.movementY)})
+world.oncontextmenu=e=>e.preventDefault()
+let zoomFinger=null
+world.onpointerdown=e=>{
+ if(!active)return
+ if(e.pointerType==='touch'){touch=true;hud.classList.add('touch');if(drag){zoomFinger=e.pointerId;game.aim(true);return}}
+ if(e.button===2){game.aim(true);return}
+ if(e.button!==0)return
+ if(document.pointerLockElement){if(game.held())game.release(true);else game.interact();return}
+ world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
+}
+world.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId||!active||document.pointerLockElement)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,k=touch?2.14:1.4
+ game.turn(dx*k,dy*k);drag.total+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY
+}
+window.addEventListener('pointerup',e=>{
+ if(!active)return
+ if(e.button===2||e.pointerId===zoomFinger){game.aim(false);zoomFinger=null}
+ if(drag?.id===e.pointerId){
+  if(drag.total<6&&!touch){if(game.held())game.release(true);else game.interact();pointer()}
+  drag=null
+ }
+})
+world.onpointercancel=()=>{drag=null;game?.aim(false)}
+const stick=$('stick')
+stick.onpointerdown=e=>{stickID=e.pointerId;stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
+stick.onpointermove=e=>{
+ if(stickID!==e.pointerId)return
+ const r=stick.getBoundingClientRect(),x=e.clientX-r.left-61,y=e.clientY-r.top-61,m=Math.max(41,Math.hypot(x,y))
+ game.stick.x=x/m;game.stick.y=y/m;stick.firstElementChild.style.transform='translate('+x*36/m+'px,'+y*36/m+'px)'
+}
+stick.onpointerup=stick.onpointercancel=()=>{stickID=null;game.stick.x=game.stick.y=0;stick.firstElementChild.style.transform=''}
+$('pack').onclick=()=>game.interact(true)
+world.onwheel=e=>{if(active)game.wheel(e.deltaY)}
+window.onkeydown=e=>{
+ if(e.metaKey||e.altKey||loading||e.repeat)return
+ const key=e.code
+ if(playingIntro){if(['Escape','Space','Enter'].includes(key)){e.preventDefault();skip()}return}
+ if(!gallery.hidden){
+  if(key==='Escape')front()
+  if(key==='ArrowLeft')$('prev').click()
+  if(key==='ArrowRight')$('next').click()
+  return
+ }
+ const tabs={KeyM:'map',KeyJ:'journal',KeyH:'health',KeyK:'skills',Tab:'inventory',KeyP:'episodes'}
+ if(!active){
+  if(tab&&(key==='Escape'||tabs[key]===tab)){e.preventDefault();back();return}
+  if(!tab&&['ArrowDown','ArrowUp'].includes(key)){
+   const list=[...$('nav').children],cur=list.indexOf(document.activeElement)
+   list[(cur+(key==='ArrowDown'?1:-1)+list.length)%list.length].focus()
+  }
+  return
+ }
+ e.preventDefault()
+ if(key==='Escape')return pause()
+ if(tabs[key])return pause(tabs[key])
+ if(key==='F3')$('debug').hidden=!$('debug').hidden
+ if(key==='KeyV')hud.hidden=hide=!hide
+ if(key==='KeyC')game.photo()
+ game.key(key,true)
+}
+window.onkeyup=e=>{if(active)game.key(e.code,false)}
+window.onresize=()=>game?.refresh()
+window.onblur=()=>{if(active&&!playingIntro)pause()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!playingIntro)pause()})
+window.onpagehide=()=>{if(active)game.save()}
+front()

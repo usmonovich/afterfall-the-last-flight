@@ -1,0 +1,62 @@
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
+const code=readFileSync('dist/game.js','utf8').replace("import {renderer} from './render.js'",'const renderer=()=>({draw(){},update(){},cpu:true,stats:()=>[1,1,0,0]})').replace("const tex=await textures(load)","const tex={}").replaceAll("from './","from '"+pathToFileURL(process.cwd()+'/dist/'))
+let cb,now=0,tip='',notice=''
+globalThis.requestAnimationFrame=f=>{cb=f;return 1}
+globalThis.cancelAnimationFrame=()=>{}
+globalThis.document={getElementById(){}}
+const {create}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+const game=await create({sensitivity:1,bob:true},()=>{},{tip:t=>tip=t,notice:t=>notice=t,hud(){},guide(){},read(title){console.log(title)},chapter(v){console.log(v)},blink(){},dead(){}},{effect(){},mix(){}})
+game.play()
+now=performance.now()
+let run=(sec=.05)=>{let t=now;while(now<t+sec*1000)cb(now+=1000/60)}
+let hold=(key,sec)=>{game.key(key,true);run(sec);game.key(key,false);run(.55)}
+let cam=game.cam
+function aim(target){let dx=target.x-cam.x,dz=target.z-cam.z;cam.yaw=Math.atan2(dx,-dz);cam.pitch=Math.atan2(target.y-cam.y,Math.hypot(dx,dz));run(.12)}
+function move(x,z){let d=Math.hypot(x-cam.x,z-cam.z);cam.yaw=Math.atan2(x-cam.x,cam.z-z);hold('KeyW',d/3.15);console.log('destination',x,z,'reached',cam.x.toFixed(2),cam.z.toFixed(2),'height',cam.y.toFixed(2))}
+run()
+import {initial,get,put,latest,validate} from '../dist/saves.js'
+import {chapter,mission} from '../dist/story.js'
+const files=new Map()
+globalThis.localStorage={setItem:(k,v)=>files.set(k,v),getItem:k=>files.get(k)}
+const warp=(x,z,ground=0)=>{game.restore({...game.snapshot(),x,z,ground});run(.22)}
+const action=(key='KeyE')=>{game.key(key,true);game.key(key,false);run(.15)}
+game.restore(initial(1),true);run(.55);game.skip();run(.35)
+assert(game.cam.y>1.5)
+move(0,-3.2);assert.match(tip,/Напиться/);action()
+move(-2.85,-3.86);assert.match(tip,/ягоды/);action()
+move(0,-3.8);move(0,7);move(9.9,7);move(10.35,5.23)
+assert.match(tip,/Спать/);action();assert.equal(chapter(game.state),1)
+move(10,7);move(0,7)
+for(let [i,x] of [[0,-1.53],[1,1.7],[2,-1.53]]){
+ const it=game.land.items.filter(a=>a.type==='log'&&a.name==='Сухая ветка')[i]
+ move(0,it.pos.z);aim(it.pos);assert.match(tip,/ветка/);action('KeyF')
+}
+assert.equal(game.state.wood,3);cam.yaw=Math.PI;action('KeyB')
+assert(game.land.shelter.active,notice)
+move(0,-3.9);move(-4.72,-3.48);action();action();action()
+assert.equal(chapter(game.state),2)
+move(0,-4);move(0,35.65);move(1.36,35.89);action()
+assert(game.state.flags.van)
+move(0,35);move(0,53);move(10.32,53)
+const book=game.land.items.find(a=>a.record==='archive');aim(book.pos)
+assert.match(tip,/Читать/);action();assert.equal(chapter(game.state),3)
+move(0,53);move(0,97);move(-30,98);move(-30,107)
+aim(game.land.items.find(a=>a.record==='guide').pos);action();assert(game.state.flags.guide)
+move(-30,99);move(-8,99);move(-8,149);move(8,149)
+assert(game.state.flags.airbus&&cam.y>6.8)
+move(8,142);aim(game.land.items.find(a=>a.record==='flight').pos);action();assert(game.state.flags.flight)
+move(8,158.4);assert(cam.y>9.4)
+assert(game.save('1'));assert(get('1').flags.airbus)
+warp(158,72);move(158,84.21);action();assert(game.state.flags.aurora)
+move(163.7,84);aim(game.land.items.find(a=>a.record==='form').pos);action();assert(game.state.flags.form)
+move(161,72);move(201,72);assert.equal(mission(game.state),-1)
+warp(0,-11);const stone=game.land.items.find(a=>a.type==='rock'&&a.pos.x===0)
+aim(stone.pos);action();assert(game.held());cam.pitch=.3;run();game.release(true);assert(!game.held());run(4)
+assert(stone.asleep)
+warp(0,4);move(-6,4);assert(cam.x> -1.7)
+warp(0,4);action('Space');assert(cam.y>1.85);run(1)
+assert(game.save('1'));game.restore(get('1'));assert(game.land.shelter.active)
+assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',game.snapshot()));files.set('afterfall.the-last-flight.auto','{');assert(latest())
+console.log('All routes, physics and persistence passed')

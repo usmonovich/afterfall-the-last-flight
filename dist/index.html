@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>AFTERFALL — The Last Flight</title>
+<meta name="theme-color" content="#0b1011"><meta name="description" content="Игра от первого лица. Найди воду, переживи ночь и открой тайну заброшенных аэродромов."><link rel="preload" href="afterfall.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg">
+</head>
+<body>
+<svg id="defs" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="keys" viewBox="0 0 24 24"><rect x="1.4" y="4.7" width="21.2" height="14.6" rx="2.2"/><path d="M5 9h.2M8.4 9h.2M12 9h.2M15.5 9h.2M19 9h.2M5 12.3h.2M8.4 12.3h.2M12 12.3h.2M15.5 12.3h.2M19 12.3h.2M8 15.6h8"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3ZM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3ZM16 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+<symbol id="small" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3M17.7 17.7 20 20M4 20l2.3-2.3M17.7 6.3 20 4"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2Zm6-2v15m8-12v15"/></symbol>
+<symbol id="hand" viewBox="0 0 24 24"><path d="M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 5l-5-7q-1-3 2-2l3 3Z"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="M5 10l7-7 7 7M12 3v14M4 21h16"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M4 7h4l1.5-3h5L16 7h4q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 18l6-7 4 4 3-3 5 6"/><circle cx="15.5" cy="8.5" r="1.1"/></symbol>
+</defs></svg>
+<main id="world"></main>
+<section id="home">
+ <div class="art"></div><div class="shade"></div><canvas id="dust"></canvas>
+ <div class="stack"><div class="logo"><h1>AFTERFALL</h1><div><i></i>THE LAST FLIGHT<i></i></div></div>
+ <nav id="nav" aria-label="Главное меню"></nav></div>
+ <div class="footer"><button data-go="controls"><svg><use href="#keys"/></svg>Управление</button><span>v0.1.0</span></div>
+ <button class="tour" data-go="preview"><b><svg><use href="#play"/></svg></b>Обзор мира</button>
+</section>
+<div id="tools"><button id="sound" title="Звук" aria-label="Звук"></button><button id="expand" title="Полный экран" aria-label="Полный экран"><svg><use href="#full"/></svg></button></div>
+<section id="hud" hidden>
+ <div id="compass"></div><div id="goal"></div><div id="stats"></div><div id="dot"></div><div id="tip" hidden></div>
+ <div id="guide"></div><div id="notice" hidden></div><div id="chapter"></div><div id="debug" hidden></div>
+ <div class="hudNav"><button id="atlas" aria-label="Карта"><svg><use href="#map"/></svg></button><button id="pauseBtn" aria-label="Пауза"><svg><use href="#pause"/></svg></button></div>
+ <div id="stick"><span></span></div><div id="touch"><button id="pack">F</button><button id="use">E</button><button id="leap"><svg><use href="#jump"/></svg></button><button id="toss">Бросок</button></div>
+</section>
+<div id="gallery" hidden><div id="caption"></div><div><button id="prev" aria-label="Назад">‹</button><button id="next" aria-label="Далее">›</button><button data-go="home">В меню</button></div></div>
+<div id="loading" hidden><span>AFTERFALL</span><progress value="0" max="100"></progress><p>Загрузка побережья</p></div>
+<div id="film" hidden><p></p><button id="skip">Пропустить <kbd>Пробел</kbd></button></div>
+<div id="dialog" hidden><div class="pane"><button id="back"><svg><use href="#close"/></svg>Назад</button><h2 id="title"></h2><div id="content"></div></div></div>
+<input type="file" id="import" accept="application/json,.json" hidden>
+<script type="module" src="app.js"></script></body></html>

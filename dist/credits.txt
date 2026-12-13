@@ -1,0 +1,25 @@
+AFTERFALL — THE LAST FLIGHT
+
+Оригинальная браузерная игра. Мир и объекты построены программно.
+Визуализация на Three.js, дополнительный программный рендерер для Canvas 2D.
+Лицензия Three.js в three-license.txt.
+Шрифты Manrope и Oswald распространяются на условиях SIL Open Font License.
+Тексты лицензий в manrope-license.txt и oswald-license.txt.
+
+Материалы Poly Haven, CC0
+https://polyhaven.com/a/lago_disola
+https://polyhaven.com/a/pine_bark
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/brown_planks_03
+https://polyhaven.com/a/grey_roof_01
+https://polyhaven.com/a/mossy_rock
+https://polyhaven.com/a/rough_wood
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/fir_tree_01
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_floor_02
+https://polyhaven.com/a/coast_sand_01
+https://polyhaven.com/a/rusty_metal_sheet
+https://polyhaven.com/a/metal_plate_02
+Оригинальные иллюстрации меню и эпизодов созданы с помощью OpenAI.

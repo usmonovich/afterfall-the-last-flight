@@ -1,0 +1,314 @@
+import {initial,put} from './saves.js'
+import {chapter,names,pages} from './story.js'
+import * as T from './three.js'
+import {textures,world,terrain,shore,paths,cabins,clamp,sin,cos,hyp,max,min,abs,TAU} from './land.js'
+import {renderer} from './render.js'
+export async function create(opts,load,ui,audio){
+ const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
+ const land=world(tex,load),{solid,items,places}=land
+ await new Promise(r=>setTimeout(r,10))
+ land.splashes=[]
+ const engine=renderer(land,document.getElementById('world'),opts)
+ load(94)
+ let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false
+ const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()
+ const grid=new Map(),cell=(x,z)=>Math.floor(x/8)*4096+Math.floor(z/8)
+ for(let b of solid)for(let x=Math.floor(b.x0/8)-1;x<=Math.floor(b.x1/8)+1;x++)for(let z=Math.floor(b.z0/8)-1;z<=Math.floor(b.z1/8)+1;z++){
+  const k=x*4096+z
+  if(!grid.has(k))grid.set(k,[])
+  grid.get(k).push(b)
+ }
+ const local=(x,z)=>grid.get(cell(x,z))||[]
+ const canSee=(x,y,z)=>{
+  const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z
+  for(const b of local(cam.x,cam.z)){
+   if(b.hi<min(y,cam.y)||b.lo>max(y,cam.y))continue
+   const x1=(b.x0-cam.x)/(dx||1e-10),x2=(b.x1-cam.x)/(dx||1e-10),z1=(b.z0-cam.z)/(dz||1e-10),z2=(b.z1-cam.z)/(dz||1e-10),y1=(b.lo-cam.y)/(dy||1e-10),y2=(b.hi-cam.y)/(dy||1e-10)
+   if(max(.002,min(x1,x2),min(z1,z2),min(y1,y2))<min(.96,max(x1,x2),max(z1,z2),max(y1,y2)))return false
+  }
+  return true
+ }
+ let state=initial(),reach=.74,roll=0,opening=0,failed=false,lastWarn=-99,frames=0,fps=0,lastFrame=0
+ const cam={x:0,y:1.64,z:4,pitch:-.09,yaw:0,fov:68,fire:false,lamp:false,hour:7.5,clear:canSee}
+ const {shelter}=land
+ const targets=[
+ ['water','Напиться из родника',0,-4,2.6],['food','Собрать ягоды',-4.3,-4,2.56],
+ ['fire','Развести огонь',-6,-2,2.57],['van','Обыскать фургон',2.85,36.52,2.65],
+ ['aurora','Осмотреть «Аврору»',158,85.83,2.88]
+ ]
+ for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
+ const books=['meteo','warehouse','archive','guide','form','flight']
+ items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
+ const id=it=>it===shelter?'shelter':it.type+'@'+it.root.toArray().map(n=>n.toFixed(2)).join(',')
+ function snapshot(){
+  const {x,z,yaw,pitch,fire,lamp,hour}=cam
+  let records={}
+  for(let it of items){
+   if(it===held||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
+   records[id(it)]=[...it.pos.toArray(),it.rot,+it.active]
+  }
+  return {...state,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,date:Date.now()}
+ }
+ function save(slot='auto'){
+  if(failed||opening)return false
+  const result=put(slot,snapshot())
+  if(!result&&t-lastWarn>25){lastWarn=t;ui.notice('Не удалось записать сохранение. Экспортируй игру через меню.')}
+  lastSave=t;return result
+ }
+ function restore(data=initial(),intro=false){
+  state=structuredClone(data)
+  const {x,z,yaw,pitch,ground,hour,fire,lamp}=state
+  Object.assign(cam,{x,z,y:ground+1.64,yaw,pitch,hour,fire,lamp})
+  held=focus=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
+  for(let it of items){
+   it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
+   const a=state.items[id(it)]
+   if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3]}
+  }
+  move(0);inspect();lastSave=t
+ }
+ function mark(flag,note){
+  if(state.flags[flag])return
+  const was=chapter(state)
+  state.flags[flag]=true
+  if(note)ui.notice(note)
+  if(was!==chapter(state)){
+   audio.effect('card',.65)
+   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы','Побережье исследовано'][chapter(state)])
+  }
+ }
+ function sleep(){
+  if(!state.flags.water||!state.flags.food){ui.notice('Сначала найди воду и еду. Подсказки в дневнике · J');return}
+  cam.hour=6.62;state.day++;state.stamina=100;state.water=max(8,state.water-18);state.food=max(7,state.food-16)
+  state.health=min(100,state.health+24);mark('night');ui.notice('Рассвет · День '+state.day);save()
+ }
+ function build(){
+  if(opening)return
+  if(shelter.active)return ui.notice('Укрытие уже стоит. Его положение отмечено на карте.')
+  if(state.wood<3)return ui.notice('Собери три ветки клавишей F · '+state.wood+' / 3')
+  let x=cam.x+sin(cam.yaw)*2.9,z=cam.z-cos(cam.yaw)*2.9
+  if(z<shore(x)+4||abs(terrain(x,z))>.02||z>87||height>.1||hyp(x,z+4)<3||local(x,z).some(b=>x>b.x0-1.84&&x<b.x1+1.84&&z>b.z0-1.84&&z<b.z1+1.84)){
+   ui.notice('Нужна ровная свободная поляна. Попробуй на тропе к югу от камня.');return
+  }
+  state.wood-=3;shelter.active=true;shelter.pos.set(x,.02,z);shelter.rot=-cam.yaw
+  mark('shelter','Укрытие готово. Внутри можно переночевать.');audio.effect('wood',.81);save()
+ }
+ function eat(){
+  if(!state.berries)return ui.notice('В рюкзаке нет еды')
+  state.berries--;state.food=min(100,state.food+28);ui.notice('Съедена порция ягод');save()
+ }
+ function turn(dx,dy){
+  const scale=.0023*opts.sensitivity*(zoom?.54:1)
+  cam.yaw+=dx*scale;cam.pitch=clamp(cam.pitch-dy*scale,-1.536,1.536)
+ }
+ function move(dt){
+  let f=(+!!keys.KeyW-!!keys.KeyS)-stick.y,s=(+!!keys.KeyD-!!keys.KeyA)+stick.x
+  turn(670*dt*(!!keys.ArrowRight-!!keys.ArrowLeft),540*dt*(!!keys.ArrowDown-!!keys.ArrowUp))
+  let run=keys.ShiftLeft||keys.ShiftRight||hyp(stick.x,stick.y)>.95
+  run=run&&state.stamina>4&&!keys.ControlLeft&&!keys.ControlRight
+  let rate=(keys.ControlLeft||keys.ControlRight?1.45:run?6.25:3.15)/max(1,hyp(f,s)),k=1-Math.exp(-dt*14)
+  state.stamina=clamp(state.stamina+dt*(run&&(f||s)?-6.5:10),0,100)
+  const S=sin(cam.yaw),C=cos(cam.yaw)
+  speedX+=((C*s+S*f)*rate-speedX)*k;speedZ+=((S*s-C*f)*rate-speedZ)*k
+  const speed=hyp(speedX,speedZ),h=height
+  function allowed(x,z){
+   if(x< -112||x>245||z>329||z<shore(x)-.57)return false
+   for(let b of local(x,z)){
+    if(b.hi<=h+.018||b.lo>h+1.67||b.step&&b.hi-h<.24)continue
+    if(x>b.x0-.235&&x<b.x1+.235&&z>b.z0-.235&&z<b.z1+.235)return false
+   }
+   return true
+  }
+  let x=cam.x+speedX*dt,z=cam.z+speedZ*dt
+  if(allowed(x,cam.z))cam.x=x
+  if(allowed(cam.x,z))cam.z=z
+  x=cam.x;z=cam.z;floor=terrain(x,z)
+  for(const b of local(cam.x,cam.z)){
+   if(x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22){
+    if(b.hi<=height+(b.step?.24:.024))floor=max(floor,b.hi)
+    if(b.lo>height+1.63&&b.lo<height+1.71&&vy>0)vy=0
+   }
+  }
+  if(!nearLake&&z<shore(x)-.21){ui.notice('Океан закрыт. Дальше слишком глубоко.');nearLake=true}
+  if(z>shore(x)+2)nearLake=false
+  vy-=15.3*dt;height+=vy*dt
+  if(height<=floor){
+   if(vy<-3.6)audio.effect('step',.7)
+   height=floor;vy=0;grounded=true
+  }else grounded=false
+  if(grounded)pace+=speed*dt*2.38
+  if(speed>.6&&grounded&&pace-lastSound>Math.PI){
+   lastSound=pace;audio.effect(floor>.06?'wood':floor<-.31?'splash':'step',.4+speed*.086)
+  }
+  cam.y+=(height+(keys.ControlLeft||keys.ControlRight?1.02:1.64)-cam.y)*(1-Math.exp(-dt*27))
+  if(opts.bob&&grounded)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
+  const baseFov=typeof innerWidth==='number'&&innerWidth<innerHeight*.85?84:68
+  cam.fov+=((zoom?baseFov*.5:baseFov+(speed>4?4:0))-cam.fov)*min(1,dt*10)
+  eye.set(x,cam.y,z);dir.set(S*cos(cam.pitch),sin(cam.pitch),-C*cos(cam.pitch));right.set(C,0,S);up.crossVectors(right,dir)
+ }
+ function jump(){if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
+ function release(toss){
+  if(!held)return
+  let it=held;held=null;it.skips=0
+  it.asleep=false;it.vel.copy(dir).multiplyScalar(toss?(it.type==='log'?8.4:12.2):1.08);it.vel.y+=toss?1.42:0
+  it.vel.x+=speedX*.72;it.vel.z+=speedZ*.72
+  it.pos.copy(eye).addScaledVector(dir,.19).addScaledVector(up,-.12)
+  it.tilt=0;audio.effect('release',toss?.46:.22)
+ }
+ function interact(stash=false){
+  if(opening||failed)return
+  const it=held||focus
+  if(!it)return
+  if(stash&&it.type==='log'){
+   held=focus=null;it.active=false;state.wood++;audio.effect('wood',.62)
+   ui.notice('Ветки в рюкзаке · '+state.wood)
+   if(state.wood>=3)mark('timber')
+  }else if(held)release(false)
+  else if(it.record){
+   const code=it.record;mark(code);save();ui.read(it.name,pages[code]);return
+  }else if(it.task){
+   const q=it.task
+   if(q==='water'){state.water=100;mark(q);audio.effect('splash',.52);ui.notice('Жажда утолена')}
+   if(q==='food'){
+    if(state.harvest===state.day)return ui.notice('Здесь снова будут ягоды завтра')
+    state.harvest=state.day;state.berries+=2;state.food=min(100,state.food+36);mark(q);ui.notice('Две порции ягод в рюкзаке')
+   }
+   if(q==='bed')sleep()
+   if(q==='van'||q==='aurora'){mark(q);save();ui.read(it.name,pages[q]);return}
+   if(q==='fire'){
+    if(!cam.fire){
+     if(!state.flags.timber&&state.wood<1)return ui.notice('Нужна сухая ветка. Собери её клавишей F.')
+     cam.fire=true;mark('fire','Костёр разгорелся')
+    }else if(state.berries>0){
+     state.berries--;state.food=min(100,state.food+48);mark('cook');ui.notice('Горячие ягоды готовы. Сытость восстановлена.')
+    }else{cam.fire=false;ui.notice('Костёр погас')}
+   }
+  }else{
+   held=it;held.asleep=true;held.vel.set(0,0,0);roll=0;audio.effect('wood',.32)
+  }
+  focus=null;save();inspect()
+ }
+ function stepItem(it,dt){
+  let p=it.pos,r=it.r,v=it.vel,hit=0
+  v.y-=13*dt
+  const spring=it.type==='ball'?.66:.26
+  if(it.type==='ball')it.roll+=hyp(v.x,v.z)*dt/r
+  else it.rot+=hyp(v.x,v.z)*dt*.36
+  for(let axis of ['x','z','y']){
+   const sign=Math.sign(v[axis]);p[axis]+=v[axis]*dt
+   for(const b of local(p.x,p.z)){
+    if(p.x<=b.x0-r||p.x>=b.x1+r||p.z<=b.z0-r||p.z>=b.z1+r||p.y<=b.lo-r||p.y>=b.hi+r)continue
+    const edge=axis==='y'?(sign>0?b.lo-r:b.hi+r):b[axis+(sign>0?'0':'1')]-sign*r
+    if(abs(edge-p[axis])>abs(v[axis]*dt)+.004)continue
+    p[axis]=edge;hit=max(hit,abs(v[axis]));v[axis]*=-spring
+    if(axis==='y'){v.x*=.78;v.z*=.78}
+   }
+  }
+  let h=terrain(p.x,p.z)
+  if(p.y-r<=-.48&&h<-.49){
+   land.splashes.push({x:p.x,z:p.z,born:t})
+   if(it.type==='rock'&&it.skips<3&&v.y<0&&hyp(v.x,v.z)>6&&abs(v.y)<hyp(v.x,v.z)*.77){
+    it.skips++;p.y=-.479+r;v.y=2.88-it.skips*.46;v.x*=.86;v.z*=.86
+    audio.effect('splash',.4);return
+   }
+   audio.effect('splash',.92)
+   ui.notice(it.skips?'Отскоков от воды · '+it.skips:'Всплеск! Предмет вернулся на место.',1900)
+   it.pos.copy(it.root);v.set(0,0,0);it.roll=it.rot=0;it.asleep=true;return
+  }
+  if(p.y<h+r){
+   p.y=h+r;hit=max(hit,abs(v.y));v.y=abs(v.y)*spring;v.x*=.785;v.z*=.785
+  }
+  if(hit>1.03)audio.effect(it.type==='ball'?'ball':'wood',clamp(hit*.09,.15,.94))
+  if(hit&&v.lengthSq()<.115){it.asleep=true;v.set(0,0,0)}
+  if(p.x< -112||p.x>245||p.z>329||p.z<-32||p.y<-2){it.asleep=true;it.pos.copy(it.root);v.set(0,0,0);it.rot=it.roll=0}
+ }
+ function inspect(){
+  focus=null;let best=10
+  for(let [task,name,x,z,r] of targets){
+   const d=hyp(cam.x-x,cam.z-z)
+   if(d>r||d>=best||height>1.6)continue
+   if(task==='food'&&state.harvest===state.day)continue
+   if(task==='fire'&&cam.fire)name=state.berries?'Приготовить ужин':'Потушить костёр'
+   focus={task,name};best=d
+  }
+  if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
+  best=focus?.task?.38:10
+  for(const it of items){
+   if(it===held||!it.active||it===shelter)continue
+   const d=diff.subVectors(it.pos,eye),dist=d.length(),along=d.dot(dir)
+   if(dist>2.9)continue
+   const off=Math.sqrt(max(0,dist*dist-along*along))-it.r
+   let rank=off+dist*.062
+   if(it.record&&dist<2.15&&along>-.7)rank=-1
+   if(it.type==='log'&&dist<1.93&&along>-.18&&cam.pitch<-.09)rank=min(.22,rank)
+   if((rank<.27+dist*.075&&along>0||rank===-1)&&rank<best&&canSee(it.pos.x,it.pos.y,it.pos.z)){focus=it;best=rank}
+  }
+  if(held){
+   held.pos.copy(eye).addScaledVector(dir,reach).addScaledVector(right,.246).addScaledVector(up,-.212+.013*sin(t*2.1))
+   if(!canSee(held.pos.x,held.pos.y,held.pos.z))held.pos.lerp(eye,.42)
+   held.rot=-cam.yaw+.35+roll;held.tilt=cam.pitch;held.roll=0
+  }
+  const msg=held?'G  Положить    ·    ЛКМ  Бросить    ·    R  Повернуть'+(held.type==='log'?'    ·    F  В рюкзак':''):!focus?'':focus.task?'E  '+focus.name:focus.record?'E  Читать · '+focus.name:'E  Взять · '+focus.name+(focus.type==='log'?'    ·    F  В рюкзак':'')
+  ui.tip(msg,!!held)
+ }
+ function survive(dt){
+  const s=state,effort=[.51,1,1.6][s.mode]*(1+hyp(speedX,speedZ)*.071)
+  s.time+=dt;s.times[chapter(s)]+=dt
+  cam.hour+=dt*(opts.timeScale||1)/148
+  if(cam.hour>=24){cam.hour-=24;s.day++}
+  s.water=max(0,s.water-dt*.108*effort);s.food=max(0,s.food-dt*.071*effort)
+  if(s.water===0||s.food===0)s.health=max(0,s.health-dt*effort*1.34)
+  if(s.health<=0){failed=true;ui.dead();return}
+  if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
+  if(cam.z>21&&cam.z<96&&abs(cam.x)<3.5)mark('road')
+  if(cam.z>143&&cam.z<200&&abs(cam.x-8)<3.13&&floor>4.9)mark('airbus')
+  if(abs(cam.x-201)<8&&cam.z>3&&cam.z<319)mark('strip','Старая полоса · Запись в дневнике')
+ }
+ function loop(now){
+  if(!active)return
+  let dt=clamp((now-then)*.001,0,.18);then=now;t+=dt
+  if(opening){
+   opening=max(0,opening-dt)
+   const f=1-opening/6.5,r=f*f*(3-2*f)
+   cam.y=.19+r*1.45+sin(f*Math.PI*4)*.057;cam.pitch=-.09+(1-r)*(.27+.18*sin(f*8.1));cam.yaw=(1-r)*(-1.14+.19*sin(f*5))
+   ui.blink(f);audio.mix(cam,t);engine.draw(cam,t)
+   if(!opening)ui.chapter('Пробуждение')
+   frame=requestAnimationFrame(loop);return
+  }
+  survive(dt);if(failed)return
+  for(let i=0,N=max(1,Math.ceil(dt*85));i<N;i++){
+   move(dt/N);for(let it of items)if(!it.asleep)stepItem(it,dt/N)
+  }
+  inspect();audio.mix(cam,t);engine.draw(cam,t)
+  frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
+  ui.hud(state,cam,fps,engine.stats())
+  if(t>lastSave+12)save()
+  frame=requestAnimationFrame(loop)
+ }
+ function pause(){active=false;cancelAnimationFrame(frame);keys={};stick.x=stick.y=0;zoom=false;save()}
+ function play(){if(active)return;active=true;then=lastFrame=performance.now();frames=0;frame=requestAnimationFrame(loop)}
+ function key(code,val){
+  keys[code]=val
+  if(code==='KeyZ')zoom=val
+  if(!val)return
+  if(opening){if(code==='Space'||code==='Escape')skip();return}
+  if(code==='Space')jump()
+  if(code==='KeyE'||code==='KeyF')interact(code==='KeyF')
+  if(code==='KeyQ')release(true)
+  if(code==='KeyG')release(false)
+  if(code==='KeyR')roll+=.55
+  if(code==='KeyB')build()
+  if(code==='KeyL'){
+   if(!state.flags.van)return ui.notice('Фонарь остался в фургоне у южной дороги')
+   cam.lamp=!cam.lamp;audio.effect('wood',.25);ui.notice(cam.lamp?'Фонарь включён':'Фонарь выключен',1500)
+  }
+ }
+ function skip(){if(!opening)return;opening=0;cam.pitch=-.09;cam.yaw=0;cam.y=1.64;ui.blink(1);ui.chapter('Пробуждение')}
+ const preview=(index,time)=>{
+  const [x,y,z,yaw,pitch]=[[-8.6,3.2,122,2.69,.14],[153,1.77,81,2.58,-.06],[1,2.1,5,-.24,-.02],[9.14,6.95,156,Math.PI,-.14],[201,3.6,11,Math.PI,-.01]][index]
+  engine.draw({...cam,x:x+(index===3?.074:.56)*sin(time*.21),y,z,yaw:yaw+.041*sin(time*.17),pitch,hour:index<2?7.5:8.5,lamp:false,fire:false,clear:()=>true},time)
+ }
+ function refresh(){engine.update();if(!active)engine.draw(cam,t)}
+ move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
+ return {restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+}

@@ -1,0 +1,38 @@
+const key='afterfall.the-last-flight.'
+export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,harvest:0,time:0,times:[0,0,0,0,0]})
+export function validate(data){
+ if(!data||data.version!==1||![0,1,2].includes(data.mode))return null
+ for(let [key,value] of Object.entries(initial())){
+  if(typeof value==='number'&&!Number.isFinite(data[key]))return null
+  if(typeof value==='boolean'&&typeof data[key]!=='boolean')return null
+ }
+ if(!Array.isArray(data.times)||data.times.length!==5||!data.times.every(Number.isFinite)||!data.flags||!data.items||typeof data.flags!=='object'||typeof data.items!=='object')return null
+ if(data.x< -112||data.x>245||data.z< -25||data.z>329||data.ground< -2||data.ground>48||data.hour<0||data.hour>=24||data.health<=0||data.health>100)return null
+ if(data.flags.shelter&&!data.items.shelter)return null
+ for(const a of Object.values(data.items))if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a.some(v=>Math.abs(v)>1e5))return null
+ return {...initial(),...data}
+}
+export function get(slot='auto'){
+ try{return validate(JSON.parse(localStorage.getItem(key+slot)))}catch{return null}
+}
+export const latest=()=>get()||get('bak1')||get('bak2')
+export function put(slot,data){
+ if(!validate(data))return false
+ try{
+  const old=get(slot)
+  if(old&&(slot!=='auto'||Date.now()-Number(get('bak1')?.date||0)>30000)){
+   const last=get('bak1')
+   if(last)localStorage.setItem(key+'bak2',JSON.stringify(last))
+   localStorage.setItem(key+'bak1',JSON.stringify(old))
+  }
+  localStorage.setItem(key+slot,JSON.stringify({...data,date:Date.now()}));return true
+ }catch{return false}
+}
+export function readPrefs(defaults){
+ try{const s=JSON.parse(localStorage.getItem(key+'options')||'{}')
+  for(let k in defaults)if(typeof defaults[k]===typeof s[k])defaults[k]=s[k]
+ }catch{}
+ return defaults
+}
+export function prefs(opts){try{localStorage.setItem(key+'options',JSON.stringify(opts))}catch{}}
+
