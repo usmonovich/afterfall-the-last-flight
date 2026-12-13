@@ -80,7 +80,7 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
     stone(x,.05,z+range(-2,3),.8,range(.1,.34),.52,white,'rock')
    }
   }
-  for(let j=0;j<6;j++)stripe(201+s*(2.2+j*2.2),14,1.26,14,0xbabab0)
+  for(let j=0;j<6;j++)for(let k=0;k<5;k++){const v=sin(j*12.9+k*7.3+s*3.1),w=sin(j*4.1+k*9.7+s);stripe(201+s*(2.2+j*2.2),7.7+k*2.8+v*.25,1.26*(.9+.1*w),2.05+.65*v,color(0x8f8c83,.9+.14*w))}
  }
  for(let j=0;j<24;j++){stripe(201,30+j*12,.39,6,0xd1ccbb)
   let x=range(188,214),z=range(27,312)

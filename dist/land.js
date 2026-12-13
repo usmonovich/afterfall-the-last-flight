@@ -88,10 +88,44 @@ export async function textures(progress){
   c.fillStyle='#ff923b';c.fillRect(0,0,256,256)
   for(let i=0;i<256;i+=8)for(let j=0;j<256;j+=8){c.fillStyle='#b15021';c.beginPath();c.arc(i+j%16/2,j,3.3,0,7);c.fill();c.fillStyle='#ffb068';c.beginPath();c.arc(i+j%16/2,j+1,2.4,0,7);c.fill()}
  })
+ // Wall charts in the three huts: a contour map of the pass, a weather log and an airfield plan.
  for(let k=0;k<3;k++)tex['poster'+k]=canvas(512,320,(c,w,h)=>{
-  c.fillStyle='#f7e7bb';c.fillRect(0,0,w,h)
-  c.drawImage(tex.sky,[2570,3170,35][k],614,712,392,14,14,484,236)
-  c.fillStyle='#384946';c.font='bold 29px Arial';c.textAlign='center';c.fillText(['Г О Р Н Ы Й   П Е Р Е В А Л','Т И Х О Е   О З Е Р О','С О С Н О В Ы Й   Б О Р'][k],256,294)
+  c.fillStyle='#e9dcb8';c.fillRect(0,0,w,h)
+  for(let i=0;i<900;i++){c.fillStyle=`rgba(${90+rand()*60|0},${70+rand()*40|0},40,${rand()*.08})`;c.fillRect(rand()*w,rand()*h,range(1,9),range(1,9))}
+  c.strokeStyle='#5e5a48';c.lineWidth=1
+  if(k===0){
+   for(let r=0;r<11;r++){c.strokeStyle=r%5?'#8b7653':'#5a4630';c.lineWidth=r%5?1:2;c.beginPath()
+    for(let a=0;a<=64;a++){const t=a/64*TAU,q=150-r*12+9*sin(t*3+r*.7)+6*cos(t*5);c[a?'lineTo':'moveTo'](300+cos(t)*q*1.25,130+sin(t)*q*.72)}c.stroke()}
+   c.strokeStyle='#4f7f9e';c.lineWidth=5;c.beginPath();c.moveTo(0,250);c.bezierCurveTo(140,230,260,290,512,262);c.stroke()
+   c.setLineDash([7,6]);c.strokeStyle='#a33a2a';c.lineWidth=2.5;c.beginPath();c.moveTo(60,236);c.bezierCurveTo(150,170,250,190,300,130);c.stroke();c.setLineDash([])
+   c.fillStyle='#a33a2a';c.beginPath();c.arc(300,130,6,0,TAU);c.fill()
+  }else if(k===1){
+   c.strokeStyle='#7d755d';for(let i=0;i<9;i++){c.beginPath();c.moveTo(24,40+i*26);c.lineTo(488,40+i*26);c.stroke()}
+   for(let j=0;j<8;j++){c.beginPath();c.moveTo(24+j*58,40);c.lineTo(24+j*58,248);c.stroke()}
+   c.strokeStyle='#2f4d6b';c.lineWidth=2.5;c.beginPath();for(let j=0;j<=24;j++)c[j?'lineTo':'moveTo'](24+j*19.3,150+40*sin(j*.5)+range(-9,9));c.stroke()
+   c.strokeStyle='#9b3d2c';c.beginPath();for(let j=0;j<=24;j++)c[j?'lineTo':'moveTo'](24+j*19.3,110-30*sin(j*.4+1)+range(-6,6));c.stroke()
+  }else{
+   c.fillStyle='#bdb39a';c.fillRect(60,120,400,36);c.fillStyle='#e9dcb8';for(let j=0;j<12;j++)c.fillRect(80+j*32,136,16,4)
+   c.strokeStyle='#4a4537';c.lineWidth=2;c.strokeRect(120,40,90,60);c.strokeRect(300,46,64,46);c.beginPath();c.moveTo(165,100);c.lineTo(165,120);c.moveTo(332,92);c.lineTo(332,120);c.stroke()
+   c.fillStyle='#4a4537';c.font='bold 18px Arial';c.fillText('A',158,77);c.fillText('B',326,76);c.fillText('18',70,144);c.fillText('36',430,144)
+  }
+  c.fillStyle='#3a3a30';c.font='bold 27px Arial';c.textAlign='center';c.fillText(['К А Р Т А   П Е Р Е В А Л А','М Е Т Е О Ж У Р Н А Л','С Х Е М А   А Э Р О Д Р О М А'][k],256,298)
+ })
+ // Broadleaf clusters for birches and undergrowth, and birch bark.
+ tex.leaf=canvas(256,256,c=>{
+  c.strokeStyle='#4b3a26';c.lineWidth=3;c.lineCap='round'
+  for(let i=0;i<5;i++){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(128+range(-40,40),170,range(30,226),range(30,120));c.stroke()}
+  for(let i=0;i<260;i++){
+   const a=rand()*TAU,r=Math.sqrt(rand())*108,x=128+cos(a)*r,y=118+sin(a)*r*.9
+   const g=range(.75,1.15);c.fillStyle=`rgb(${(150*g)|0},${(196*g)|0},${(96*g)|0})`
+   c.save();c.translate(x,y);c.rotate(rand()*TAU);c.beginPath();c.ellipse(0,0,range(5,9),range(3,5),0,0,TAU);c.fill()
+   c.fillStyle='rgba(255,255,220,.25)';c.beginPath();c.ellipse(-1,-1,3,1.6,0,0,TAU);c.fill();c.restore()
+  }
+ })
+ tex.birch=canvas(128,256,c=>{
+  c.fillStyle='#ece8dc';c.fillRect(0,0,128,256)
+  for(let i=0;i<70;i++){c.fillStyle=`rgba(${20+rand()*30|0},${20+rand()*25|0},20,${range(.55,.95)})`;c.fillRect(range(-10,120),range(0,256),range(8,40),range(1.5,5))}
+  for(let i=0;i<300;i++){c.fillStyle='rgba(120,110,90,.15)';c.fillRect(rand()*128,rand()*256,1,range(2,8))}
  })
  tex.book=canvas(128,192,c=>{c.fillStyle='#33635e';c.fillRect(0,0,128,192);c.strokeStyle='#ffe6ae';c.strokeRect(8,8,112,176);c.font='bold 21px Arial';c.fillStyle='#ffe6ae';c.fillText('ДНЕВНИК',10,64,108)})
  return tex
@@ -112,7 +146,7 @@ export function world(tex,progress){
   let id=mat
   if(map===batches)id+='/'+Math.floor(p[0]/18)+'/'+Math.floor(p[2]/18)
   let g=map.get(id)
-  if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower/.test(mat),fine:/grass|fern|flower/.test(mat)};map.set(id,g)}
+  if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf/.test(mat),fine:/grass|fern|flower/.test(mat)};map.set(id,g)}
   if(typeof col==='number')col=color(col)
   const n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
   const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...n)}
@@ -386,6 +420,49 @@ export function world(tex,progress){
   for(let i=0;i<2;i++)sprout('pine'+(j%3),x,y-.4,z,h*.49,h,a+i*1.57,color(pick([0x8db28c,0x9bada1,0x7c997e]),1.14))
   if(x>-112&&x<245&&z<329)collide(x,y+h*.5,z,.44,h,.44)
  }
+ // Birches, undergrowth, fallen trunks and stumps. A separate random stream keeps
+ // every later stone, grass tuft and collectible exactly where it was.
+ const keep=seed;seed=40213
+ const clear=(x,z,d)=>grassAt(x,z)>d&&!trees.some(t=>hyp(x-t[0],z-t[1])<2.6)
+ function birch(x,z,h){
+  const y=terrain(x,z),lean=[range(-.5,.5),range(-.5,.5)],top=[x+lean[0],y+h,z+lean[1]]
+  beam([x,y-.2,z],top,.17,[1,1,1],'birch',7,.07)
+  collide(x,y+h*.4,z,.45,h*.8,.45);trees.push([x,z,.17])
+  const leaves=color(pick([0xb9d27a,0xa6c86c,0xd2d47e]),1.25)
+  for(let i=0;i<30;i++){
+   const f=range(.45,1),a=i*2.4,r=(1.15-f)*range(1.6,2.8)+.5,cx=x+lean[0]*f+cos(a)*r*.7,cz=z+lean[1]*f+sin(a)*r*.7,cy=y+f*h
+   const s=range(1.3,2.1),col=mul(leaves,.7+.45*f)
+   if(i<10)beam([x+lean[0]*f,cy-.3,z+lean[1]*f],[cx,cy,cz],.035,[.85,.8,.74],'birch',3,.012)
+   for(let j=0;j<2;j++)sprout('leaf',cx,cy-s*.45,cz,s,s,a+j*1.57,col,range(-.3,.3))
+  }
+ }
+ function bush(x,z){
+  const y=terrain(x,z),col=color(pick([0x8fb062,0x7fa25a,0xa3b86b]),range(1,1.35)),n=3+(rand()*3|0)
+  for(let i=0;i<n;i++){const s=range(.8,1.5),dx=range(-.5,.5),dz=range(-.5,.5);for(let j=0;j<2;j++)sprout('leaf',x+dx,y-.1,z+dz,s*1.3,s,rand()*TAU+j*1.57,col,range(-.2,.2))}
+ }
+ for(let j=0;j<240;j++){
+  const x=range(-46,46),z=range(-10,124)
+  if(!clear(x,z,1.8)||terrain(x,z)<.05)continue
+  if(j%3===0)birch(x,z,range(8,13));else bush(x,z)
+ }
+ for(let j=0;j<70;j++){
+  const x=range(-40,40),z=range(-6,110)
+  if(!clear(x,z,2.4))continue
+  const y=terrain(x,z)
+  if(j%2){
+   const a=rand()*TAU,l=range(3.5,7.5),r=range(.18,.32),b=[x+cos(a)*l,terrain(x+cos(a)*l,z+sin(a)*l)+r*.6,z+sin(a)*l]
+   if(grassAt(b[0],b[2])<2)continue
+   beam([x,y+r*.6,z],b,r,color(0xb89a7c,1.05),'log',7,r*.8)
+   stone(x+cos(a)*l*.5,y+r*1.2,z+sin(a)*l*.5,r*1.4,r*.5,r*1.6,[.5,.75,.38],'soil')
+   collide((x+b[0])/2,y+r*.6,(z+b[2])/2,abs(b[0]-x)+r*2,r*1.6,abs(b[2]-z)+r*2,true)
+  }else{
+   const r=range(.25,.42),h=range(.3,.6)
+   beam([x,y-.1,z],[x,y+h,z],r,color(0xd9b590,1.1),'log',8,r*.92)
+   stone(x,y+h,z,r*.9,.02,r*.9,color(0xd9b58a,1.2),'wood')
+   collide(x,y+h/2,z,r*2,h,r*2,true)
+  }
+ }
+ seed=keep
  progress(76)
  for(let i=0;i<275;i++){
   let x=range(-23,23),z=range(-15,25),y=terrain(x,z)
