@@ -7,6 +7,8 @@
 import {textures,world} from '../dist/land.js'
 import {renderer} from '../dist/render.js'
 const send=(path,body)=>fetch(path,{method:'POST',body})
+for(const k of ['error','warn'])console[k]=(...a)=>send('/log',k+': '+a.map(String).join(' ').slice(0,6000))
+addEventListener('error',e=>send('/log','page: '+e.message))
 try{
  const noop=()=>{}
  const map=world(await textures(noop),noop)

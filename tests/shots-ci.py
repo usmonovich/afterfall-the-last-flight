@@ -20,6 +20,8 @@ class Fixture(SimpleHTTPRequestHandler):
             for i in range(0, len(data), 4000):
                 print("SHOT-DATA " + data[i:i+4000])
             print("SHOT-END " + path.query, flush=True)
+        elif path.path == "/log":
+            print("PAGE-LOG " + body, flush=True)
         elif path.path == "/report":
             verdict = body
             finished.set()
