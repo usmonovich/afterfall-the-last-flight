@@ -1,5 +1,5 @@
 // Metres, Y up. The two hangars share structural bays and corrugated roof panels.
-import {hull,rings,foil,lathe,skin,airlinerKeys,auroraKeys} from './craft.js'
+import {hull,rings,foil,lathe,skin,airlinerKeys,auroraKeys,flightDeck,onHull} from './craft.js'
 export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white}){
  const {sin,cos,PI}=Math, paint=[1.28,1.33,1.35],steel=[.56,.72,.79],black=0x161d20,amber=0xc09549
  const mul=(a,f)=>a.map(v=>v*f)
@@ -110,6 +110,13 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   const sky=[.86,.88,.9],flap=[.7,.72,.74],edge=[.8,.81,.83],under=[.75,.77,.79],navy=[.1,.21,.36]
   // Smooth painted hull: the livery carries the windows, doors, cheatline and titles.
   hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180})
+  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'white',col:[.82,.8,.74],inset:.05,cut:(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180})
+  // Glass seen from the flight deck, just inside the lining.
+  const AR=rings(airlinerKeys,4)
+  for(const s of [-1,1])for(const [z0,z1,b0,t0,b1,t1] of flightDeck){
+   const q=(z,y)=>pt(...onHull(AR,z,y,s,.07))
+   face('white',q(z0,b0),q(z1,b1),q(z1-.08,t1),q(z0+.12,t0),[.42,.52,.58])
+  }
   const wingCol=(x,up)=>up?(x<.05?edge:x>.8?flap:sky):under
   foil(face,pt,[{o:[0,8.7,16.3],c:16.9,t:.9},{o:[0,24.1,29],c:5.9,t:.26}],{up:[1,0,0],low:1,col:x=>x>.7?mul(navy,1.25):navy})
   for(let s of [-1,1]){
@@ -204,6 +211,7 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
  set(158,90)
  const blue=[.36,.59,.66],cream=[.9,.87,.8],creamDark=[.74,.71,.65],belly=[.72,.72,.7]
  hull(face,pt,rings(auroraKeys,5),{N:48,mat:'livery2',cut:(z,a)=>z>-1.41&&z<.44&&a>195*PI/180&&a<345*PI/180})
+ hull(face,pt,rings(auroraKeys,5),{N:48,mat:'white',col:[.5,.48,.44],inset:.025,cut:(z,a)=>z>-1.41&&z<.44&&a>195*PI/180&&a<345*PI/180})
  const lit=(x,up)=>up?(x>.76?creamDark:cream):belly
  for(let s of [-1,1]){
   const sec=(x,y,z,c,t)=>({o:[s*x,y,z],c,t})

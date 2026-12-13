@@ -49,14 +49,17 @@ export function hullUV(R,z,y,s){
 // The same with the angle from the top given directly, for marks placed by angle.
 export const angleUV=(R,z,a,s)=>[(z-R[0][0])/(R[R.length-1][0]-R[0][0]),s>0?a/TAU:1-a/TAU]
 
-export function hull(face,pt,R,{N=64,mat='paint',col=[1,1,1],cut=()=>false}={}){
+export function hull(face,pt,R,{N=64,mat='paint',col=[1,1,1],cut=()=>false,inset=0}={}){
+ // An inset hull is the cabin lining: drawn a few centimetres inside and facing inwards.
+ if(inset)R=R.map(r=>[r[0],r[1],max(0,r[2]-inset),max(0,r[3]-inset)])
+ const flip=inset?-1:1
  const Z0=R[0][0],L=R[R.length-1][0]-Z0
  const D=R.map((r,j)=>{const p=R[max(0,j-1)],q=R[min(R.length-1,j+1)],dz=q[0]-p[0]||1;return [(q[1]-p[1])/dz,(q[2]-p[2])/dz,(q[3]-p[3])/dz]})
  const P=(j,i)=>{const r=R[j],a=i*TAU/N;return [r[2]*sin(a),r[1]+r[3]*cos(a),r[0]]}
  const nrm=(j,i)=>{
   const r=R[j],[dy,dw,dh]=D[j],a=i*TAU/N
-  if(r[2]<.02&&r[3]<.02)return [0,0,j?1:-1]
-  return unit([r[3]*sin(a),r[2]*cos(a),-(r[2]*cos(a)*(dy+dh*cos(a))+r[3]*sin(a)*dw*sin(a))])
+  if(r[2]<.02&&r[3]<.02)return [0,0,(j?1:-1)*flip]
+  return unit([flip*r[3]*sin(a),flip*r[2]*cos(a),-flip*(r[2]*cos(a)*(dy+dh*cos(a))+r[3]*sin(a)*dw*sin(a))])
  }
  const tone=typeof col==='function'?col:()=>col
  for(let j=1;j<R.length;j++)for(let i=0;i<N;i++){
@@ -114,6 +117,10 @@ export function foil(face,pt,S,{up=[0,1,0],low=.5,n=12,mat='paint',col=()=>[.8,.
 const noise=seed=>{let s=seed>>>0;return()=>{s=s+0x6d2b79f5>>>0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
 export const airlinerKeys=[[-36.42,5.42,.02,.02],[-36.3,5.4,.55,.5],[-35.95,5.39,1.05,.98],[-35,5.38,1.96,1.67],[-34,5.69,2.5,2.44],[-32,5.96,3.16,3.56],[-30,6.21,3.47,4],[-28.15,6.31,3.57,4.16],[-25.85,6.31,3.57,4.16],
  ...[-24,-20,-16,-12,-8,-4,0,4,8,12,16,20].map(z=>[z,6.31,3.57,4.16]),[24,6.5,3.34,3.89],[28,6.89,2.73,3.26],[31,7.38,1.96,2.27],[34,7.77,1.05,1.21],[36.35,7.95,.22,.28]]
+// Flight deck panes: [front z, back z, bottom y and top y at the front, then at the back].
+export const flightDeck=[[-35.4,-34.82,6.14,6.78,6.12,6.86],[-34.74,-34.14,6.1,6.86,6.1,6.84],[-34.06,-33.52,6.1,6.8,6.12,6.74],[-33.44,-33.02,6.16,6.68,6.2,6.62]]
+// Point on a hull at length z and height y, on side s, pulled in by `inset`.
+export function onHull(R,z,y,s,inset=0){const r=ringAt(R,z),w=max(0,r[2]-inset),h=max(.01,r[3]-inset),q=max(-1,min(1,(y-r[1])/h));return [s*w*sqrt(1-q*q),y,z]}
 export const auroraKeys=[[-3.98,1.31,.3,.31],[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.45,.67,.67],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]]
 
 function weather(c,W,H,rnd,{streaks=260,belly=.6,soot=0}){
@@ -178,7 +185,7 @@ export function airlinerLivery(canvas){
    }
   }
   // Flight deck windows, four panes a side, with dark frames.
-  for(const s of [1,-1])for(const [z0,z1,b0,t0,b1,t1] of [[-35.4,-34.82,6.14,6.78,6.12,6.86],[-34.74,-34.14,6.1,6.86,6.1,6.84],[-34.06,-33.52,6.1,6.8,6.12,6.74],[-33.44,-33.02,6.16,6.68,6.2,6.62]]){
+  for(const s of [1,-1])for(const [z0,z1,b0,t0,b1,t1] of flightDeck){
    const q=(z,y)=>hullUV(R,z,y,s)
    poly(c,[q(z0,b0),q(z1,b1),q(z1-.08,t1),q(z0+.12,t0)],W,H,'#111a20','#454d51')
   }
