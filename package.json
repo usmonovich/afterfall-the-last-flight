@@ -1,7 +1,7 @@
 {
   "name":"afterfall-the-last-flight",
-  "version":"0.7.0",
+  "version":"0.8.0",
   "private":true,
   "type":"module",
-  "scripts":{"build":"node scripts/release.mjs","test":"node tests/check.mjs && node tests/playtest.mjs"}
+  "scripts":{"build":"node scripts/release.mjs","test":"node tests/check.mjs && node tests/kernel.mjs && node tests/playtest.mjs"}
 }

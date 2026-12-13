@@ -14,15 +14,28 @@ try{
  const opts={q:0,rays:true,scale:.65}
  const r=renderer(map,document.querySelector('#world'),opts)
  if(r.cpu)throw Error('Missing WebGL2')
+ await r.ready
  const context=r.canvas.getContext('webgl2')
+ const original=r.canvas.width
+ for(let i=0;i<40;i++)r.timing(35)
+ if(r.canvas.width>=original)throw Error('Resolution did not respond to load')
+ for(let i=0;i<700;i++)r.timing(16)
+ if(r.canvas.width!==original)throw Error('Resolution did not recover')
+ opts.adaptive=false
+ for(let i=0;i<40;i++)r.timing(35)
+ if(r.canvas.width!==original)throw Error('Manual resolution changed')
  const cam={x:0,y:1.64,z:4,yaw:0,pitch:-.09,fov:68,fire:false,lamp:false,hour:7.5,clear:()=>true}
- for(const [x,z,yaw,hour] of [[0,4,0,7.5],[-8,122,2.69,8],[155,81,2.8,23]]){
-   r.draw({...cam,x,z,yaw,hour},1)
+ for(const [x,z,yaw,hour,y=1.64,pitch=-.09] of [[0,4,0,7.5],[-8,122,2.69,8],[9.14,156,3.14159,8,6.95,-.14],[155,81,2.8,23],[157.736,89.65,.13,8,2.015,-.41]]){
+   r.draw({...cam,x,y,z,yaw,pitch,hour,flags:{repair:true},spin:1.3},1)
    if(context.getError()!==context.NO_ERROR||r.stats()[3]<100)throw Error('Invalid geometry pass')
    const pixels=new Uint8Array(16*16*4)
    context.readPixels(Math.floor(r.canvas.width/2),Math.floor(r.canvas.height/2),16,16,context.RGBA,context.UNSIGNED_BYTE,pixels)
    if(!pixels.some((v,i)=>i%4!==3&&v>0))throw Error('Empty frame')
  }
+ opts.q=2
+ r.update()
+ r.draw({...cam,x:201,z:41,yaw:Math.PI,flags:{clear1:true}},3)
+ if(context.getError()!==context.NO_ERROR)throw Error('Changed preset failed')
  if(errors.length)throw Error(errors.join(' / '))
  out.textContent='WEBGL_PASS'
 }catch(e){out.textContent=String(e).slice(0,1600)+' '+errors.join(' ').slice(0,1200)}

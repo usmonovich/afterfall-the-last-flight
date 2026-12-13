@@ -121,7 +121,7 @@ export const airlinerKeys=[[-36.42,5.42,.02,.02],[-36.3,5.4,.55,.5],[-35.95,5.39
 export const flightDeck=[[-35.4,-34.82,6.14,6.78,6.12,6.86],[-34.74,-34.14,6.1,6.86,6.1,6.84],[-34.06,-33.52,6.1,6.8,6.12,6.74],[-33.44,-33.02,6.16,6.68,6.2,6.62]]
 // Point on a hull at length z and height y, on side s, pulled in by `inset`.
 export function onHull(R,z,y,s,inset=0){const r=ringAt(R,z),w=max(0,r[2]-inset),h=max(.01,r[3]-inset),q=max(-1,min(1,(y-r[1])/h));return [s*w*sqrt(1-q*q),y,z]}
-export const auroraKeys=[[-3.98,1.31,.3,.31],[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.45,.67,.67],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]]
+export const auroraKeys=[[-3.98,1.31,.3,.31],[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.39,.67,.42],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]]
 
 function weather(c,W,H,rnd,{streaks=260,belly=.6,soot=0}){
  // Rain streaks under every edge, a dusty belly and darker grime toward the lower sides.

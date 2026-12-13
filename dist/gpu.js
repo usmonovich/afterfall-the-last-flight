@@ -130,7 +130,7 @@ export function graphics(g){
  const scene=new T.Scene(),water=new T.Scene()
  const loader=new T.TextureLoader(),maps={},normalMaps={},materials={},depthMats={},meshes=[]
  gl.autoClear=true;gl.info.autoReset=false
- for(let [name,path] of Object.entries({log:'pine_bark',soil:'forest_ground_04',rock:'mossy_rock',sand:'coast_sand_01'})){
+ for(let [name,path] of Object.entries({log:'pine_bark',soil:'forest_ground_04',rock:'mossy_rock',sand:'coast_sand_01',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',asphalt:'asphalt_02',planks:'brown_planks_03'})){
   const t=loader.load('art/'+path+'-n.webp');t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;normalMaps[name]=t
  }
  for(const [name,img] of Object.entries(land.tex)){
@@ -152,7 +152,8 @@ export function graphics(g){
   k.tex=image('art/sky/'+k.name+'.webp',t=>{t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter});skies[k.name]=k
  }}).catch(e=>console.warn('skies',e))
  const depthTarget=size=>{const d=new T.DepthTexture(size,size);d.type=T.UnsignedIntType;return new T.WebGLRenderTarget(size,size,{depthTexture:d,depthBuffer:true,generateMipmaps:false})}
- const q=settings.q,shadowSize=[1024,1536,2048,2048,3072,4096][q]||2048
+ const sizes=[1024,1536,2048,2048,3072,4096]
+ let q=settings.q,shadowSize=sizes[q]||2048
  const near=depthTarget(shadowSize),far=depthTarget(shadowSize),top=depthTarget(2048)
  const uni={lightDir:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},lightColor:{value:new T.Vector3()},skyAmb:{value:new T.Vector3()},groundAmb:{value:new T.Vector3()},front:{value:new T.Vector3()},
   tick:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
@@ -186,7 +187,7 @@ export function graphics(g){
 
  const surface=(group,o={})=>{
   const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint|livery/.test(mat)?1:0,coat=/paint|livery/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
-  const defines={...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
+  const defines={...(/slab|asphalt/.test(mat)?{PAVEMENT:1}:{}),...(mat==='dashOn'?{PANEL:1}:{}),...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
   return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},coat:{value:coat},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
@@ -264,6 +265,13 @@ export function graphics(g){
    float sky=skyVis(pos);
    float occl=max(step(31.9,max(abs(pos.x),abs(pos.z))),texture2D(aoMap,pos.xz/64.+.5).r);
    occl=mix(occl,1.,smoothstep(.46,1.15,pos.y));
+   if(pos.y<.24&&pos.z>70.){
+    vec2 p=pos.xz-vec2(8.,176.);
+    float contact=.42*exp(-dot(p*p,vec2(.018,.001)))+.2*exp(-dot(p*p,vec2(.001,.027)));
+    p=pos.xz-vec2(158.,90.);
+    contact+=.51*exp(-dot(p*p,vec2(.28,.12)))+.21*exp(-dot(p*p,vec2(.04,.96)));
+    occl*=1.-contact;
+   }
    float ndl=leaf>.5?.35+.65*abs(dot(n,lightDir)):fur>.5?max(0.,(dot(lightDir,n)+.4)/1.4):max(0.,dot(lightDir,n));
    vec3 amb=mix(groundAmb,skyAmb,n.y*.5+.5)*(.36+.64*sky)*occl;
    amb+=(groundAmb*.55+skyAmb*.25)*(1.-sky)*occl;
@@ -276,6 +284,22 @@ export function graphics(g){
    float gloss=metal>.5?60.:soil>.5?18.+70.*smoothstep(.2,-.4,pos.y):24.;
    col+=lightColor*pow(max(dot(n,hv),0.),gloss)*vis*(metal>.5?.5:.12)*(1.-leaf)*(1.-fur);
    // Clear coat on painted skins: a sharp highlight and the sky reflected at grazing angles.
+   #ifdef PANEL
+   col+=base*vec3(.45,.91,.73);
+   #endif
+   #ifdef PAVEMENT
+   if(pos.y<.14&&abs(n.y)>.69&&depth<55.){
+    vec2 uv=pos.xz*.14;
+    float patchiness=texture2D(albedo,uv).r*.72+texture2D(albedo,uv*.41).g*.28;
+    vec2 pt=pos.xz;
+    float pools=sin(pt.x*.49+sin(pt.y*1.27)*.87)+sin(pt.y*.75+sin(pt.x*1.82)*.42);
+    float wet=smoothstep(1.26,1.66,pools+.92*(patchiness-.4))*(1.-smoothstep(33.,55.,depth));
+    vec3 lake=reflect(dir,normalize(mix(n,vec3(0.,1.,0.),.9)));
+    float fres=.036+.96*pow(1.-clamp(-dir.y,0.,1.),5.);
+    vec3 glint=lightColor*pow(max(0.,dot(lake,lightDir)),128.)*vis;
+    col=mix(col,col*.67+(fogTint(lake)*(.15+.72*sky)+glint)*fres,wet);
+   }
+   #endif
    if(coat>.5){
     vec3 r=reflect(dir,n);float f=.04+.96*pow(1.-max(dot(-dir,n),0.),5.);
     vec3 env=mix(groundAmb*.7,fogTint(r),smoothstep(-.15,.2,r.y))*mix(.22,1.,sky)*mix(.5,1.,occl);
@@ -313,6 +337,8 @@ export function graphics(g){
   const key=group.mat+(group.fine?'/fine':'')+(group.ground?'/ground':'')
   if(!materials[key]){materials[key]=surface(group);depthMats[key]=depthMat(group)}
   const mesh=new T.Mesh(group.geo,materials[key]);mesh.userData={group,item,depth:depthMats[key],main:materials[key]}
+  if(group.rotor)mesh.position.set(158,1.31,85.88)
+  else if(!item){mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false}
   group.mesh=mesh;scene.add(mesh);meshes.push(mesh)
  }
  land.batches.forEach(group=>add(group));land.items.forEach(it=>it.map.forEach(group=>add(group,it)))
@@ -438,7 +464,8 @@ export function graphics(g){
   for(const m of meshes){
    const it=m.userData.item
    m.material=m.userData.depth
-   m.visible=it?it.active:!m.userData.group.hide&&filter(m.userData.group)
+   const group=m.userData.group
+   m.visible=it?it.active:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
    if(it){m.position.copy(it.pos);m.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')}
   }
   gl.setRenderTarget(target);gl.clear();gl.render(scene,cam);gl.setRenderTarget(null)
@@ -493,6 +520,14 @@ export function graphics(g){
   gl.setRenderTarget(target);gl.render(post,flat)
  }
  function resize(){
+  const next=settings.q
+  if(q!==next){
+   q=next;shadowSize=sizes[q]||2048
+   near.setSize(shadowSize,shadowSize);far.setSize(shadowSize,shadowSize)
+   uni.shadowInfo.value.x=uni.shadowInfo.value.y=1/shadowSize
+   farCenter=null
+  }
+  if(hdr&&hdr.width===g.w&&hdr.height===g.h&&hdr.samples===(q>=2?4:0))return
   gl.setSize(g.w,g.h,false)
   for(const t of [hdr,bloomA,bloomB,bloomC,bloomD])t?.dispose()
   const samples=q>=2?4:0
@@ -515,8 +550,12 @@ export function graphics(g){
   const lit=smooth(-.12,.28,e),bright=.0045+.3*lit*lit+.06*smooth(.3,.74,e)
   uni.skyTint.value.set(...mix3([.55,.72,1.25],[1,1,1],smooth(-.1,.1,e)).map(v=>v*bright))
  }
- let farCenter=null,farSun=null,frame=0
+ let farCenter=null,farSun=null,farFront=null,frame=0
  const center=new T.Vector3()
+ function absDeck(cam){
+  if(Math.abs(cam.x-8)>5||cam.z<140||cam.z>206||cam.y<4.4)return 0
+  return cam.y<7.62?1:cam.y>8.25?2:3
+ }
  function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
@@ -526,33 +565,43 @@ export function graphics(g){
   const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub
   uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
   camera.getWorldDirection(uni.front.value)
-  center.set(cam.x,cam.y,cam.z).addScaledVector(uni.front.value.clone().setY(0).normalize(),12)
+  const ahead=uni.front.value.clone().setY(0)
+  if(ahead.lengthSq()<1e-6)ahead.set(0,0,-1)
+  ahead.normalize()
+  center.set(cam.x,cam.y,cam.z).addScaledVector(ahead,12)
   // Distant cascade follows the player in steps; near cascade every frame.
-  if(!farCenter||farCenter.distanceTo(camera.position)>14||farSun.angleTo(L.key)>.004||g.snap){
-   farCenter=camera.position.clone();farSun=L.key.clone()
-   const c2=camera.position.clone().addScaledVector(uni.front.value.clone().setY(0).normalize(),70)
+  if(!farCenter||farFront.dot(ahead)<.48||farCenter.distanceToSquared(camera.position)>196||farSun.angleTo(L.key)>.004||g.snap){
+   farCenter=camera.position.clone();farSun=L.key.clone();farFront=ahead.clone()
+   const c2=camera.position.clone().addScaledVector(ahead,70)
    uni.farMatrix.value.copy(aim(c2,130,shadowSize))
    renderDepth(far,lightCam,gr=>!gr.fine)
   }
   const reach=q<2?22:30
   uni.nearMatrix.value.copy(aim(center,reach,shadowSize))
   renderDepth(near,lightCam,gr=>gr.bounds.center.distanceTo(center)<gr.bounds.radius+reach*1.5&&(!gr.fine||gr.bounds.center.distanceTo(camera.position)<gr.bounds.radius+14))
+  const deck=absDeck(cam)
+  const nearRange=[9,13,19,25,31,42][q],farRange=[110,140,170,210,260,340][q]
   for(const m of meshes){
    const {item,group}=m.userData
    if(item){m.visible=item.active;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
-   m.visible=!group.hide&&group.bounds.center.distanceTo(camera.position)<group.bounds.radius+min(sub?60:1e9,(group.range||(group.fine?[9,13,19,25,31,42]:[110,140,170,210,260,340]))[q])
+   if(group.rotor){m.visible=true;m.rotation.z=cam.spin||0;continue}
+   if(group.hide||group.interior&&!(deck&group.interior)||group.dynamic&&!!cam.flags?.[group.dynamic]!==group.powered){m.visible=false;continue}
+   const limit=group.bounds.radius+min(sub?60:1e9,group.range?.[q]??(group.fine?nearRange:farRange))
+   m.visible=group.bounds.center.distanceToSquared(camera.position)<limit*limit
   }
   // Centre the sea ahead of the camera: an object exactly under a level camera projects to w=0.
-  const ahead=uni.front.value.clone().setY(0);if(ahead.lengthSq()<1e-6)ahead.set(0,0,-1);ahead.normalize()
+
   sea.position.x=camera.position.x+ahead.x*40;sea.position.z=camera.position.z+ahead.z*40
   gl.setRenderTarget(hdr);gl.clear();gl.render(scene,camera)
   const w4=bloomA.width,h4=bloomA.height
+  if(q>0){
   run(bright,hdr.texture,bloomA,g.w,g.h)
   run(blur,bloomA.texture,bloomB,w4,h4,u=>u.axis.value.set(1,0))
   run(blur,bloomB.texture,bloomA,w4,h4,u=>u.axis.value.set(0,1))
   run(copy,bloomA.texture,bloomC,w4,h4)
   run(blur,bloomC.texture,bloomD,bloomC.width,bloomC.height,u=>u.axis.value.set(1.6,0))
   run(blur,bloomD.texture,bloomC,bloomC.width,bloomC.height,u=>u.axis.value.set(0,1.6))
+  }
   run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=bloomA.texture;u.glowB.value=bloomC.texture;u.glow.value=q>0?1:0;u.tick.value=frame++%97;u.night.value=1-L.day;u.under.value=+sub;u.clock.value=g.t})
  }
  return {resize,draw,ready}

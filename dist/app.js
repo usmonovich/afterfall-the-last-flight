@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
 import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
-const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1})
+const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
 let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
 const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
@@ -186,6 +186,10 @@ function open(k){
   let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
   txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
   txt+='<h3>Природа острова</h3>'+nature.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
+  if(k==='journal'&&(s.flags.aurora||s.flags.seat||s.flags.strip)){
+   const f=s.flags
+   txt+='<h3>Аврора S-2</h3>'+line('Детали',[f.battery,f.altimeter,f.wingtip].filter(Boolean).length+' / 3')+line('Правое крыло',f.repair?'Восстановлено':f.aurora?'Повреждено':'Не осмотрено')+line('Приборная панель',f.repair?'Есть питание':'Отключена')+line('Двигатель',f.engine?'Проверен':'Не проверен')+line('Завалы на полосе',[f.clear0,f.clear1,f.clear2].filter(Boolean).length+' / 3 убрано')
+  }
   if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.keys(pages).filter(q=>s.flags[q]).map(q=>'<p>'+pages[q]+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
   p(k==='journal'?'Дневник':'Достижения',txt)
  }
@@ -193,15 +197,15 @@ function open(k){
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
  if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join(''),true)
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
   const check=(n,id)=>'<label class="option">'+n+'<input data-opt="'+id+'" type="checkbox" '+(opts[id]?'checked':'')+'></label>'
-  p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
+  p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Автоподбор разрешения','adaptive')+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
  }
  if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. За границей схемы она остаётся у края.</p>');chart(s)}
- if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.7.0</p><p>Доступны три эпизода, исследование двух аэродромов и море: можно плавать, нырять и ходить по дну. На острове живут косули, зайцы, белки и птицы, есть рыбалка, охота и атлас природы. У лагеря стоит горный велосипед, к востоку тянется каменная гряда. A380 и «Аврора» получили новые гладкие модели с покраской, окнами и двигателями. Начат ремонт «Авроры»: кабина, поиск деталей и их установка. Расчистка полосы и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
+ if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.8.0</p><p>Доступны три эпизода, исследование двух аэродромов и море: можно плавать, нырять и ходить по дну. На острове живут косули, зайцы, белки и птицы, есть рыбалка, охота и атлас природы. У лагеря стоит горный велосипед, к востоку тянется каменная гряда. A380 и «Аврора» получили новые гладкие модели с покраской, окнами и двигателями. После установки деталей «Авроры» можно запустить двигатель и расчистить три участка полосы. Полёт пока недоступен. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
  if(k==='exit')p('AFTERFALL','<p>Можно закрыть вкладку. До встречи на побережье.</p>'+choice('home','В главное меню'))
 }
 
@@ -225,6 +229,7 @@ function chart(s){
  if(s.flags.shelter)point(s.items.shelter[0],s.items.shelter[2],'Укрытие',12,27)
  if(s.flags.van||s.flags.airbus||s.z>94){c.strokeRect(X(-62),Y(96),301,344);point(-30,108,'Книги');point(-7,149,'Трап A380')}
  if(s.flags.van||s.flags.aurora||s.x>130){point(158,89,'Ангар B',-75,21);c.fillRect(X(201),Y(8),13,513);point(201,141,'Полоса',21,3)}
+ if(s.flags.repair||s.flags.strip)for(const [j,z] of [45,76,108].entries())if(!s.flags['clear'+j])point(201,z,'Завал '+(j+1),21,5)
  c.translate(Math.max(15,Math.min(725,X(s.x))),Math.max(15,Math.min(605,Y(s.z))));c.rotate(s.yaw);c.beginPath();c.moveTo(0,-14);c.lineTo(-10,10);c.lineTo(0,5);c.lineTo(10,10);c.closePath();c.fillStyle='#af331f';c.fill()
 }
 async function tour(){
@@ -236,13 +241,13 @@ async function tour(){
   if(v!==token||gallery.hidden)return
   if(t-last>40){
    last=t;game.preview(preview,t/1000)
-   $('caption').textContent=['Ангар A  /  Airbus A380','Ангар B  /  Аврора S-2','Побережье','Пассажирский салон','Старая полоса'][preview]
+   $('caption').textContent=['Ангар A  /  Airbus A380','Ангар B  /  Аврора S-2','Побережье','Пассажирский салон','Старая полоса','Кабина  /  Аврора S-2'][preview]
   }
   requestAnimationFrame(tick)
  }
  requestAnimationFrame(tick)
 }
-$('next').onclick=()=>preview=(preview+1)%5;$('prev').onclick=()=>preview=(preview+4)%5
+$('next').onclick=()=>preview=(preview+1)%6;$('prev').onclick=()=>preview=(preview+5)%6
 const full=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{ui.notice('Браузер не разрешил полноэкранный режим')}}
 $('expand').onclick=full
 document.onfullscreenchange=()=>$('expand').innerHTML=icon(document.fullscreenElement?'small':'full')

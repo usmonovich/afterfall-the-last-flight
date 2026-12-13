@@ -1,44 +1,70 @@
-import * as T from './three.js'
 import {graphics,sunlight} from './gpu.js'
+import {kernel} from './software.js'
+import * as T from './three.js'
 import {clamp,sin,cos,hyp,abs,min,max,TAU} from './land.js'
 const vec=(...v)=>new T.Vector3(...v)
 function pixels(img,w=img.width,h=img.height){
  const can=document.createElement('canvas');can.width=w;can.height=h
- const ctx=can.getContext('2d')
+ const ctx=can.getContext('2d',{willReadFrequently:true})
  ctx.drawImage(img,0,0,w,h)
- return {w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}
+ const data=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
+ can.width=can.height=1
+ return {w,h,data}
 }
-function levels(img){
+function levels(img,compact=false){
  let w=img.width,h=img.height
- const list=[pixels(img)]
+ if(compact&&w>=1024&&h>=1024){w>>=1;h>>=1}
+ const list=[pixels(img,w,h)]
  while(w>2&&h>2){w>>=1;h>>=1;list.push(pixels(img,w,h))}
  return list
 }
 const sz=2048,rate=sz/128
-function bake(groups,light,textures,ox,oz){
- const map=new Float32Array(sz*sz).fill(-12),dx=light.x/light.y,dz=light.z/light.y
- const project=(x,y,z)=>[(x-y*dx+ox)*rate,(z-y*dz+oz)*rate]
+function* bake(groups,light,textures,ox,oz,map){
+ for(let i=0;i<map.length;i+=262144){map.fill(-12,i,i+262144);yield}
+ const dx=light.x/light.y,dz=light.z/light.y
+ // The hot inner loop stays out of the generator. Clip each scanline to the
+ // three half spaces before stamping, particularly for long hangar trusses.
+ function stamp(at,length,e,f,v,t,a,b,i,j,m){
+  let left=0,right=length
+  if(length>22){
+   if(v>0)left=max(left,-e/v);else if(v<0)right=min(right,-e/v);else if(e<0)return
+   if(t<0)left=max(left,f/t);else if(t>0)right=min(right,f/t);else if(f<0)return
+   if(t>v)left=max(left,(e+f-1)/(t-v));else if(t<v)right=min(right,(e+f-1)/(t-v));else if(e+f>1)return
+   left=Math.ceil(left);right=Math.floor(right)
+   e+=left*v;f-=left*t
+  }
+  if(left>right)return
+  const a0=a[i+1],a1=a[i+4]-a0,a2=a[i+7]-a0
+  let y=a0+a1*e+a2*f,step=a1*v-a2*t
+  for(let h=left;h<=right;h++,e+=v,f-=t,y+=step){
+   const d=1-e-f
+   if(e<-.000001||f<-.000001||d<-.000001||y<=map[at+h])continue
+   if(m){
+    const xx=Math.floor((b[j]*d+b[j+2]*e+b[j+4]*f)*m.w)&(m.w-1),yy=Math.floor((b[j+1]*d+b[j+3]*e+b[j+5]*f)*m.h)&(m.h-1)
+    if(m.data[yy*m.w+xx]>>>24<99)continue
+   }
+   map[at+h]=y
+  }
+ }
  for(let g of groups.values()){
-  if(g.fine||g.mat==='sand'||g.mat==='soil'||g.mat.startsWith('pine'))continue
+  if(g.rotor||g.fine||g.interior||g.dynamic||g.mat==='sand'||g.mat==='soil'||g.mat==='asphalt'||g.mat.startsWith('pine'))continue
+  const {center:p,radius:r0}=g.bounds
+  if(abs(p.x-p.y*dx+ox-64)>64+r0*Math.sqrt(1+dx*dx)||abs(p.z-p.y*dz+oz-64)>64+r0*Math.sqrt(1+dz*dz))continue
   const a=g.xyz,b=g.uv,alpha=g.leaves||g.mat==='net',m=alpha?textures[g.mat][1]:null
   for(let i=0,j=0;i<a.length;i+=9,j+=6){
-   let [x,y]=project(a[i],a[i+1],a[i+2]),[X,Y]=project(a[i+3],a[i+4],a[i+5]),[U,V]=project(a[i+6],a[i+7],a[i+8])
+   if(i%2304===0)yield
+   if(a[i+1]<.08&&a[i+4]<.08&&a[i+7]<.08)continue
+   let x=(a[i]-a[i+1]*dx+ox)*rate,y=(a[i+2]-a[i+1]*dz+oz)*rate
+   let X=(a[i+3]-a[i+4]*dx+ox)*rate,Y=(a[i+5]-a[i+4]*dz+oz)*rate
+   let U=(a[i+6]-a[i+7]*dx+ox)*rate,V=(a[i+8]-a[i+7]*dz+oz)*rate
    const x0=max(0,Math.ceil(min(x,X,U))),x1=min(sz-1,Math.floor(max(x,X,U))),y0=max(0,Math.ceil(min(y,Y,V))),y1=min(sz-1,Math.floor(max(y,Y,V)))
    let l=X-x,t=Y-y,r=U-x,v=V-y,det=l*v-r*t
    if(x0>x1||y0>y1||abs(det)<.01)continue
    l/=det;t/=det;r/=det;v/=det
    for(let k=y0;k<=y1;k++){
+    if(x1-x0>160&&(k-y0)%24===0)yield
     let e=(x0-x)*v-(k-y)*r,f=(k-y)*l-(x0-x)*t
-    for(let h=x0;h<=x1;h++,e+=v,f-=t){
-     const d=1-e-f
-     if(e<0||f<0||d<0)continue
-     if(alpha){
-      const xx=Math.floor((b[j]*d+b[j+2]*e+b[j+4]*f)*m.w)&(m.w-1),yy=Math.floor((b[j+1]*d+b[j+3]*e+b[j+5]*f)*m.h)&(m.h-1)
-      if(m.data[yy*m.w+xx]>>>24<99)continue
-     }
-     const at=k*sz+h
-     map[at]=max(map[at],a[i+1]*d+a[i+4]*e+a[i+7]*f)
-    }
+    stamp(k*sz+x0,x1-x0,e,f,v,t,a,b,i,j,m)
    }
   }
  }
@@ -85,27 +111,46 @@ export function renderer(land,host,settings){
  if(cpu)G.contact=pixels(ao).data
  for(let [name,img] of Object.entries(land.tex)){
   if(name==='sky'){if(cpu)tex.sky=[pixels(img,3072,816)];continue}
-  if(cpu||/^(net|spray|leaf|pine\d|shrub\d)$/.test(name))tex[name]=levels(img)
+  if(cpu||/^(net|spray|leaf|pine\d|shrub\d)$/.test(name))tex[name]=levels(img,cpu&&settings.q<2)
  }
  const engine=cpu?software(G):graphics(G)
- function update(){
-  const {x,z,hour}=G.cam||{x:0,z:4,hour:7.5}
-  const a=Math.floor(hour),b=Math.round(x/68),c=Math.round(z/68),id=a+'/'+b+'/'+c
-  if(G.hour!==id){
-   G.hour=id
-   const angle=(a+0.5-6)*Math.PI/13
-   G.sun=vec(-.57*cos(angle),max(.23,sin(angle)*1.16),-1).normalize()
-   G.shadow=bake(land.batches,G.sun,tex,64-68*b,64-68*c)
-   G.warm=.09+.91*(1-clamp((G.sun.y-.21)*1.85))
+ // On the fallback path the decoded mip atlas replaces the original DOM images.
+ if(cpu)for(const name of Object.keys(land.tex))delete land.tex[name]
+ let job,spare,anchorX,anchorZ,anchorHour,serial=0,ratio=1
+ G.sun=vec()
+ function sunshine(x,z,hour,snap=false){
+  const angle=(hour-6)*Math.PI/13
+  G.sun.set(-.57*cos(angle),max(.23,sin(angle)*1.16),-1).normalize()
+  G.warm=.09+.91*(1-clamp((G.sun.y-.21)*1.85))
+  const moved=max(abs(x-anchorX),abs(z-anchorZ)),jump=abs(hour-anchorHour)
+  const immediate=!G.shadow||moved>59||jump>1.1
+  if(immediate||(!job&&(moved>26||jump>.125))){
+   anchorX=x;anchorZ=z;anchorHour=hour
+   spare??=new Float32Array(sz*sz)
+   job=bake(land.batches,G.sun.clone(),tex,64-Math.round(x),64-Math.round(z),spare)
   }
+  if(!job)return
+  const deadline=performance.now()+1.55
+  do{
+   const result=job.next()
+   if(result.done){
+    spare=G.shadow?.map;G.shadow=result.value;job=null;G.hour=++serial
+    break
+   }
+  }while(immediate||snap||performance.now()<deadline)
+ }
+ function dimensions(){
   const target=cpu?[350,485,585,670,745,825]:[620,820,1070,1390,1710,2130]
   const scale=min(devicePixelRatio||1.2,target[settings.q]*(settings.scale||1)/Math.sqrt(innerWidth*innerHeight/1.65))
-  G.w=Math.floor(innerWidth*scale);G.h=Math.floor(innerHeight*scale)
+  G.w=max(1,Math.floor(innerWidth*scale*ratio));G.h=max(1,Math.floor(innerHeight*scale*ratio))
+ }
+ function update(){
+  ratio=1;dimensions()
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   fx.width=innerWidth;fx.height=innerHeight
   engine.resize()
  }
- update()
+ sunshine(0,4,7.5,true);update()
  const dust=Array.from({length:cpu?96:240},()=>[Math.random()*19-9.5,Math.random()*6,Math.random()*19-9.5,Math.random()*TAU])
  const p=vec()
  let flare=0
@@ -209,14 +254,27 @@ export function renderer(land,host,settings){
   if(camera.fov!==cam.fov){camera.fov=cam.fov;camera.updateProjectionMatrix()}
   camera.updateMatrixWorld()
   G.cam=cam;G.t=t;G.snap=snap
-  if(G.hour!==Math.floor(cam.hour)+'/'+Math.round(cam.x/68)+'/'+Math.round(cam.z/68))update()
+  sunshine(cam.x,cam.z,cam.hour,snap)
   G.day=clamp((min(cam.hour-4.7,20.3-cam.hour))/2.75)
   if(!cpu){G.light=sunlight(cam.hour);G.day=G.light.day}
   if(cpu&&(!G.wasDay||abs(G.wasDay-G.day)>.008)){G.wasDay=G.day;canvas.style.filter=G.day>.99?'none':'brightness('+(.27+G.day*.73)+') saturate('+(.4+.6*G.day)+')'}
   engine.draw()
   overlay(cam,t)
  }
- return {update,draw,cpu,canvas,ready:engine.ready||Promise.resolve(),stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
+ // Only sample actual play. Ignore tab switches, opening the menu and still photos.
+ let sum=0,frames=0,good=0
+ function timing(ms){
+  if(cpu||settings.adaptive===false||ms<2||ms>240)return
+  sum+=Math.min(ms,65);frames++
+  if(frames<20)return
+  let next=ratio
+  if(sum/frames>23){good=0;next=max(.6,ratio-.1)}
+  else if(sum/frames<17.6){if(++good>=7){next=min(1,ratio+.05);good=0}}
+  else good=0
+  sum=frames=0
+  if(abs(next-ratio)>.01){ratio=next;dimensions();engine.resize()}
+ }
+ return {update,draw,timing,cpu,canvas,ready:engine.ready||Promise.resolve(),stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
   const out=document.createElement('canvas');out.width=fx.width;out.height=fx.height
   draw(cam,t,true)
   const a=out.getContext('2d');a.drawImage(canvas,0,0,out.width,out.height);a.drawImage(fx,0,0)
@@ -224,17 +282,29 @@ export function renderer(land,host,settings){
  }}
 }
 
+function visible(b,cam){
+ if(b.interior){
+  if(abs(cam.x-8)>5||cam.z<140||cam.z>206||cam.y<4.4)return false
+  if(b.interior===1&&cam.y>8.25||b.interior===2&&cam.y<7.6)return false
+ }
+ if(b.dynamic)return !!cam.flags?.[b.dynamic]===b.powered
+ return true
+}
 // A perspective-correct z-buffer renderer for browsers without hardware acceleration.
 function software(g){
  const {camera,canvas,land,tex}=g,ctx=canvas.getContext('2d',{alpha:false})
+ let native=kernel(g),pixels32,budget=1,motionTime=0,motionFrames=0
+ function blit(){if(native)pixels32.set(data);ctx.putImageData(buf,0,0)}
  let baseWidth,baseHeight,lastPosition,fast=false,movingUntil=0,average=60,lastImage='',nextSky=0,visibleSky=[]
  let w,h,cx,cy,focal,buf,data,depth,cam,sun,ex,ey,ez,v,world,shadow,fogColor
  const mat=new T.Matrix4(),frustum=new T.Frustum()
  function resize(){
   lastImage='';baseWidth=g.w;baseHeight=g.h
-  const scale=fast?min(1,Math.sqrt((g.settings.q===0?85000:g.settings.q===1?105000:157000)/(g.w*g.h))):1
+  const scale=fast?min(1,Math.sqrt((g.settings.q===0?85000:g.settings.q===1?105000:157000)*(g.settings.adaptive===false?1:budget)/(g.w*g.h))):1
   canvas.width=w=Math.floor(baseWidth*scale);canvas.height=h=Math.floor(baseHeight*scale);cx=w*.5;cy=h*.5
-  buf=ctx.createImageData(w,h);data=new Uint32Array(buf.data.buffer);depth=new Float32Array(w*h)
+  buf=ctx.createImageData(w,h);pixels32=new Uint32Array(buf.data.buffer)
+  const pair=native?.buffers(w*h)
+  if(pair){[data,depth]=pair}else{native=null;data=pixels32;depth=new Float32Array(w*h)}
  }
  const attr=()=>new Float64Array(8),verts=[attr(),attr(),attr()],clipped=[attr(),attr(),attr(),attr()]
  let M,shade,foliage
@@ -297,10 +367,15 @@ function software(g){
  function batch(b,item){
   M=tex[b.mat];foliage=b.leaves||b.mat==='net'
   let a=b.xyz,u=b.uv,n=b.norm,k=b.rgb,m=v
-  if(item){
+  if(b.rotor){
+   const a=cam.spin||0
+   const model=new T.Matrix4().makeRotationZ(a).setPosition(158,1.31,85.88)
+   m=mat.multiplyMatrices(camera.matrixWorldInverse,model).elements
+  }else if(item){
    const model=new T.Matrix4().makeRotationFromEuler(new T.Euler(item.tilt||0,item.rot,item.roll||0,'YXZ')).setPosition(item.pos)
    m=mat.multiplyMatrices(camera.matrixWorldInverse,model).elements
   }
+  if(native)return native.draw(b,item||b.rotor?m:null)
   const xScale=cx/focal,yScale=cy/focal,near=.045
   for(let i=0,j=0;i<a.length;i+=9,j+=6){
    if(fast&&!item&&b.fine&&i%36>=18)continue
@@ -349,17 +424,24 @@ function software(g){
     let a=abs(Y),u=.682+Math.atan2(X,-Z)/TAU
     let px=img.data[Math.floor(clamp(.919-Math.asin(min(1,a))*.89)*img.h)*img.w+Math.floor((u%1)*img.w)]
     let face=max(0,X*sun.x+Y*sun.y+Z*sun.z)
-    const haze=1/(1+a*4.8),f=face**10*.2+face**125*.53+haze*.17,core=face**2900
+    // Reuse squares for the wide aureole. Away from the sun the remaining
+    // highlights contribute less than a fraction of one display value.
+    const face2=face*face,face4=face2*face2
+    const haze=1/(1+a*4.8),f=face4*face4*face2*.2+(face>.94?face**125*.53:0)+haze*.17,core=face>.997?face**2900:0
     let R=(px&255)*.87+19+255*(f*(.71+.29*g.warm)+core),G=((px>>8)&255)*.87+38+255*(f*(.85-.09*g.warm)+core*.84),B=((px>>16)&255)*.83+48+255*(f*(1-.45*g.warm)+core*.56)
     if(a>.25){
-     const blend=clamp((a-.25)*2.86)*.82,patch=1-clamp(hyp((u-.597)*5.4,(a-.65)*.8)/.325)
-     
+     const blend=clamp((a-.25)*2.86)*.82,patch=1-clamp(Math.sqrt((u-.597)**2*29.16+(a-.65)**2*.64)/.325)
+
      R+=((.36-.23*a)*255-(px&255))*.87*blend+patch*(56-(px&255))*.87*(1-blend)
      G+=((.51-.23*a)*255-((px>>8)&255))*.87*blend+patch*(102-((px>>8)&255))*.87*(1-blend)
      B+=((.65-.17*a)*255-((px>>16)&255))*.83*blend+patch*(145-((px>>16)&255))*.83*(1-blend)
     }
     if(water){
-     let k=(.12+.8/(1+4.4*a))*clamp(a*12+.33),spec=face**1600*610+max(0,wave-.32)*510*max(0,(X*sun.x+Z*sun.z)/Math.sqrt((X*X+Z*Z)*(1-sun.y*sun.y)))**145
+     let k=(.12+.8/(1+4.4*a))*clamp(a*12+.33),spec=face>.994?face**1600*610:0
+     if(wave>.32){
+      const sparkle=(X*sun.x+Z*sun.z)/Math.sqrt((X*X+Z*Z)*(1-sun.y*sun.y))
+      if(sparkle>.94)spec+=(wave-.32)*510*sparkle**145
+     }
      R=33+(R-33)*k+wave*21+spec;G=85+(G-85)*k+wave*21+spec*.77;B=97+(B-97)*k+wave*21+spec*.4
     }
     const rgba=0xff000000|(min(255,R)|0)|(min(255,G)<<8)|(min(255,B)<<16)
@@ -374,31 +456,47 @@ function software(g){
   const start=performance.now()
   if(lastPosition&&(abs(lastPosition.x-ex)+abs(lastPosition.y-ey)+abs(lastPosition.z-ez)+abs(lastPosition.yaw-cam.yaw)+abs(lastPosition.pitch-cam.pitch)>.0009))movingUntil=start+210
   lastPosition={x:ex,y:ey,z:ez,yaw:cam.yaw,pitch:cam.pitch}
-  const shouldLower=!g.snap&&g.settings.q<5&&average>40&&start<movingUntil
+  const shouldLower=!g.snap&&g.settings.adaptive!==false&&average>24&&start<movingUntil
+  if(fast&&shouldLower&&motionFrames>=18){
+   const ms=motionTime/motionFrames,prev=budget
+   budget=ms>39?max(.48,budget-.15):ms<23?min(1,budget+.09):budget
+   if(prev!==budget)resize()
+   motionTime=motionFrames=0
+  }
   if(fast!==shouldLower){fast=shouldLower;resize()}
   // Reuse the opaque layer when the camera and props are still. Sky, water,
   // sparks, dust and light shafts continue animating independently.
-  let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour
-  for(let it of land.items)if(it.active)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
+  let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour+'|'+(cam.revision||0)+'|'+(cam.spin||0)
+  for(let it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<576)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
   if(lastImage===pose&&!g.snap){
-    if(visibleSky.length&&start>=nextSky){background();ctx.putImageData(buf,0,0);nextSky=start+110}
+    if(visibleSky.length&&start>=nextSky){background();blit();nextSky=start+110}
     return
   }
   lastImage=pose
   focal=cy*camera.projectionMatrix.elements[5];depth.fill(0)
   const gold=g.warm*max(0,-world[8]*sun.x-world[9]*sun.y-world[10]*sun.z)**5
   fogColor=[139+95*gold,170+32*gold,184-47*gold]
+  native?.setup(w,h,focal,fast,fogColor)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(const it of land.items)if(it.active&&it.pos.distanceTo(camera.position)<24)for(let b of it.map.values())batch(b,it)
   const groups=[]
+  const near=[5,7,8,10,13,16][g.settings.q],far=[96,110,126,140,159,192][g.settings.q]
+  // Inside the closed central section of the two-deck cabin, distant exterior
+  // meshes are hidden behind opaque walls. Keep the entire stair and door area.
+  const cabin=abs(cam.x-8)<3&&cam.y>5.3&&cam.y<10.2&&cam.z>154&&cam.z<196
   for(const b of land.batches.values()){
-   if(!frustum.intersectsSphere(b.bounds))continue
+   if(b.rotor){
+    if(hyp(ex-158,ez-85.88)<95)batch(b)
+    continue
+   }
+   if(!visible(b,cam)||!frustum.intersectsSphere(b.bounds))continue
    let d=camera.position.distanceTo(b.bounds.center)
-   if(d>b.bounds.radius+(b.fine?[5,7,8,10,13,16]:[96,110,126,140,159,192])[g.settings.q])continue
+   if(d>b.bounds.radius+(b.fine?near:far))continue
+   if(cabin&&(b.leaves||b.mat==='slab'||b.mat==='soil'||b.mat==='asphalt'||b.mat==='log'||d>b.bounds.radius+51))continue
    if(b.mat==="tin"&&d>199)continue
    if(fast&&b.mat==='spray'&&d>43)continue
    if(fast&&b.fine&&d>10+b.bounds.radius*.54)continue
-   b.order=d+(b.leaves?1:0);groups.push(b)
+   b.order=d-b.bounds.radius*.75+(b.leaves?3:0)+(b.mat==='soil'?10:0);groups.push(b)
   }
   groups.sort((a,b)=>a.order-b.order)
   for(const group of groups)batch(group)
@@ -412,8 +510,9 @@ function software(g){
    visibleSky.push([y,lo,hi])
   }
   background();nextSky=start+110
-  ctx.putImageData(buf,0,0)
-  if(!fast)average=average*.78+(performance.now()-start)*.22
+  blit()
+  if(fast){motionFrames++;motionTime+=performance.now()-start}
+  if(!fast&&!g.snap)average=average*.78+(performance.now()-start)*.22
  }
  return {resize,draw}
 }

@@ -1,5 +1,5 @@
 export function soundscape(opts){
- let ac,out,buf,wind,water,fire,chirp=0,pop=0
+ let ac,out,buf,wind,water,fire,chirp=0,pop=0,motor,hum
  function noise(freq,gain,secs=0,type='lowpass',q=.53){
   const o=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain()
   o.buffer=buf;o.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q
@@ -24,6 +24,12 @@ export function soundscape(opts){
     ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=0;out.connect(ac.destination)
     buf=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate)
     const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+    motor=ac.createGain();motor.gain.value=0;motor.connect(out)
+    hum=[1,2,3.05].map((k,i)=>{
+     const osc=ac.createOscillator(),amp=ac.createGain()
+     osc.type=i===0?'triangle':'sine';amp.gain.value=[.55,.29,.13][i]
+     osc.connect(amp).connect(motor);osc.start();return {osc,k}
+    })
     wind=noise(410,.13);noise(1600,.023,0,'bandpass');water=noise(1050,.01);fire=noise(3200,.001,0,'bandpass')
    }
    ac.resume().catch(()=>{});volume()
@@ -32,6 +38,11 @@ export function soundscape(opts){
  function mix(cam,t){
   if(!ac||!opts.sound)return
   const at=ac.currentTime,k=Math.max(0,Math.min(1,(-cam.z-2)/13))
+  if(cam.motor){
+   const proximity=1/(1+Math.hypot(cam.x-158,cam.z-86)/13)
+   for(const {osc,k} of hum)osc.frequency.setTargetAtTime(k*(32+51*cam.motor+1.5*Math.sin(12*t)),at,.044)
+   motor.gain.setTargetAtTime(cam.motor*proximity*(.47+.052*Math.sin(t*28)),at,.07)
+  }else if(motor.gain.value>.0001)motor.gain.setTargetAtTime(0,at,.06)
   wind.setTargetAtTime(.145+.06*Math.sin(t*.34)+.03*Math.cos(t*1.31),at,.24)
   water.setTargetAtTime(.012+k*(.155+.065*Math.sin(t*1.71)+.035*Math.sin(t*2.13)),at,.18)
   let heat=cam.fire?Math.max(0,1-Math.hypot(cam.x+6,cam.z+2)/7):0
@@ -61,5 +72,5 @@ export function soundscape(opts){
   if(kind==='plop'){tone(420,180,.2*v,.14);noise(1800,.2*v,.25,'bandpass')}
   if(kind==='card')[587,740,880,1175].forEach((hz,i)=>tone(hz,hz,.092,.84,.09*i))
  }
- return {start,volume,effect,mix,suspend(){ac?.suspend().catch(()=>{})}}
+ return {start,volume,effect,mix,quiet(){motor?.gain.setTargetAtTime(0,ac.currentTime,.04)},suspend(){ac?.suspend().catch(()=>{})}}
 }

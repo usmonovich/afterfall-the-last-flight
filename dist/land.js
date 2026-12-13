@@ -1,3 +1,4 @@
+import {dashboard} from './instruments.js'
 import {airport} from './airport.js'
 import {airlinerLivery,auroraLivery,foil} from './craft.js'
 import * as T from './three.js'
@@ -43,6 +44,8 @@ export async function textures(progress){
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
+ tex.dashOn=canvas(1536,512,c=>dashboard(c,true))
+ tex.dashOff=canvas(1536,512,c=>dashboard(c,false))
  tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
  tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas)
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
@@ -140,6 +143,9 @@ export function world(tex,progress){
   const top=y+hi*sy
   if(top-terrain(x,z)>.18)domes.push({x,z,c:cos(rot),s:sin(rot),a:a*k*.9,b:b*k*.9,lo:y+lo*sy,top})
  }
+ let interior=0,dynamic='',powered=false
+ const section=n=>interior=n
+ const variant=(key='',active=false)=>{dynamic=key;powered=active}
  let map=batches,ox=0,oz=0,s=0,c=1
  const set=(x=0,z=0,a=0)=>{ox=x;oz=z;s=sin(a);c=cos(a)}
  const pt=(x,y,z)=>[ox+c*x+s*z,y,oz+c*z-s*x]
@@ -149,9 +155,15 @@ export function world(tex,progress){
  const white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
  function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false){
   let id=mat+(proxy?'#'+proxy:'')
-  if(map===batches)id+='/'+Math.floor(p[0]/18)+'/'+Math.floor(p[2]/18)
+  if(map===batches){
+   const tile=/grass|flower|fern/.test(mat)?6:18
+   id+='/'+Math.floor(p[0]/tile)+'/'+Math.floor(p[2]/tile)
+  }
+  if(interior)id+='/deck'+interior
+  if(dynamic)id+='/'+dynamic+powered
+
   let g=map.get(id)
-  if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
+  if(!g){g={mat,interior,dynamic,powered,rotor:dynamic==="rotor",xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
   let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
   const each=Array.isArray(n[0])
@@ -398,7 +410,7 @@ export function world(tex,progress){
   let it={type:'shelter',name:'Укрытие',active:false,pos:V(),root:V(),vel:V(),r:1,asleep:true,rot:0,map:group}
   map=batches;items.push(it);return it
  }
- airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white})
+ airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white})
  progress(71)
  const sprout=(mat,x,y,z,w,h,a,col,tilt=0)=>{
   const dx=cos(a)*w/2,dz=sin(a)*w/2
@@ -546,6 +558,10 @@ export function world(tex,progress){
  }
  function finish(map){
   for(let g of map.values()){
+   if(g.rotor){
+    g.dynamic=''
+    for(let j=0;j<g.xyz.length;j+=3){g.xyz[j]-=158;g.xyz[j+1]-=1.31;g.xyz[j+2]-=85.88}
+   }
    const geo=new T.BufferGeometry()
    for(let [key,attr,count] of [['xyz','position',3],['norm','normal',3],['uv','uv',2],['rgb','tint',3]]){
     g[key]=new Float32Array(g[key]);geo.setAttribute(attr,new T.BufferAttribute(g[key],count))

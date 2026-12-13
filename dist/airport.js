@@ -1,6 +1,6 @@
 // Metres, Y up. The two hangars share structural bays and corrugated roof panels.
 import {hull,rings,foil,lathe,skin,airlinerKeys,auroraKeys,flightDeck,onHull} from './craft.js'
-export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white}){
+export function airport({section,variant,pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white}){
  const {sin,cos,PI}=Math, paint=[1.28,1.33,1.35],steel=[.56,.72,.79],black=0x161d20,amber=0xc09549
  const mul=(a,f)=>a.map(v=>v*f)
  const tube=(a,b,r=.085,mat='rust')=>beam(a,b,r,white,mat,5)
@@ -179,6 +179,7 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   collide(0,7.2,-32.58,6.4,4,.29);collide(0,7.38,23.76,6.6,5,.48)
   for(let k=0;k<2;k++){
    let y=k?7.9:5.29
+   section(k+1)
    const seats=k?[-1.92,-1.42,-.27,.27,1.42,1.92]:[-2.76,-2.22,-1.68,-.55,0,.55,1.68,2.22,2.76]
    for(let j=0;j<36;j++){
     let z=-16+j*1.04
@@ -191,10 +192,12 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
      if(j%2===1)plain(x,y+.75,z+.3,.379,.288,.042,0x7d827e)
     }
    }
+   section(0)
    for(let s of [-1,1])collide(s*(k?1.67:2.22),y+.57,2.19,k?.98:1.56,1.15,37.23)
    collide(0,y+.58,2.19,k?.99:1.56,1.16,37.23)
   }
   for(let s of [-1,1]){
+   section(1)
    for(let j=0;j<28;j++){
     let z=-19+j*1.47
     plate(s*1.87,7.39,z,.11,.4,1.42,[1.64,1.58,1.41])
@@ -204,14 +207,16 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
    }
    for(let j=0;j<14;j++)tube([s*1.6,5.32,-16+j*2.5],[s*1.6,5.45,-15+j*2.5],.019,'tin')
   }
+  section(0)
   set()
  }
  airliner()
  // Fictional high-wing aircraft. Damaged tip, open side, stripped instruments.
  set(158,90)
  const blue=[.36,.59,.66],cream=[.9,.87,.8],creamDark=[.74,.71,.65],belly=[.72,.72,.7]
- hull(face,pt,rings(auroraKeys,5),{N:48,mat:'livery2',cut:(z,a)=>z>-1.41&&z<.44&&a>195*PI/180&&a<345*PI/180})
- hull(face,pt,rings(auroraKeys,5),{N:48,mat:'white',col:[.5,.48,.44],inset:.025,cut:(z,a)=>z>-1.41&&z<.44&&a>195*PI/180&&a<345*PI/180})
+ const glazing=(z,a)=>z>-1.41&&z<.44&&((a>195*PI/180&&a<345*PI/180)||(a>25*PI/180&&a<91*PI/180))||z> -2.25&&z<=-1.41&&cos(a)>0
+ hull(face,pt,rings(auroraKeys,5),{N:48,mat:'livery2',cut:glazing})
+ hull(face,pt,rings(auroraKeys,5),{N:48,mat:'white',col:[.5,.48,.44],inset:.025,cut:glazing})
  const lit=(x,up)=>up?(x>.76?creamDark:cream):belly
  for(let s of [-1,1]){
   const sec=(x,y,z,c,t)=>({o:[s*x,y,z],c,t})
@@ -221,16 +226,57 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   tube([.56*s,.91,-.91],[3.88*s,2.58,-.67],.056)
   tube([.31*s,1.04,-.31],[1.16*s,.38,.26],.081)
   wheel(1.16*s,.38,.26,.35,.22)
-  face('white',pt(s*.04,1.64,-2.18),pt(.715*s,1.62,-1.93),pt(.66*s,2.3,-1.45),pt(s*.04,2.53,-1.46),0x182d35)
-  tube([0,1.48,-2.25],[0,2.53,-1.46],.042)
+  // Broken glazing, exposed frame and open port door.
+  rod([s*.61,1.63,-2.33],[s*.63,2.34,-1.4],.043,0x303737)
+  rod([s*.63,2.34,-1.4],[s*.64,2.4,.28],.047,0x282f31)
+  rod([s*.63,2.4,.28],[s*.74,1.43,.29],.052,black)
+  rod([s*.645,1.66,-2.13],[s*.68,1.66,-1.38],.062,black)
+  plain(s*.645,1.58,-1.41,.067,.24,.29,0x3e403d)
+  // Molded handles and a recessed console, without flight controls.
+  let x=s*.314
+  rod([x,1.25,-1.28],[x,1.22,-.96],.039,black)
+  rod([x-.131,1.23,-.96],[x+.131,1.23,-.96],.031,black)
+  for(let sign of [-1,1]){
+   rod([x+sign*.131,1.23,-.96],[x+sign*.143,1.385,-.94],.026,0x262726)
+   plain(x+sign*.143,1.391,-.94,.046,.017,.043,sign===s?0xb45b29:0x827764)
+  }
   plain(s*.31,1.07,-.21,.46,.22,.63,0x544438)
   plain(s*.31,1.38,.07,.48,.67,.16,0x53443a)
   plain(s*.49,1.34,-3.18,.16,.14,.59,black)
  }
- plate(0,1.31,-1.43,1.31,.48,.31,steel,true);label('panel',0,1.39,-1.26,1.25,.429)
+ rod([0,1.784,-2.14],[0,2.53,-1.41],.022,0x343635)
+ plain(0,.966,-.67,1.31,.149,1.64,0x303335)
+ for(let s of [-1,1]){
+  plain(s*.665,1.286,-1.26,.09,.723,.418,0x3c3a31)
+  plain(s*.62,1.676,-1.56,.059,.064,.81,0x23292a)
+  rod([s*.61,1.64,-2.035],[s*.66,1.66,-1.38],.051,0x1b2426)
+  rod([s*.08,1.79,-2.1],[s*.63,1.582,-2.1],.025,0x263030)
+ }
+ face('white',pt(-.637,1.581,-2.1),pt(.637,1.581,-2.1),pt(.648,1.64,-1.62),pt(-.648,1.64,-1.62),0x424544)
+ face('white',pt(-.639,1.641,-1.72),pt(.639,1.641,-1.72),pt(0,1.807,-2.15),null,0x353b39)
+ plain(0,1.305,-1.437,1.318,.612,.314,0x34393a,true)
+ plain(0,1.638,-1.46,1.427,.074,.51,0x242825)
+ plain(0,1.615,-1.206,1.396,.018,.016,0x7a6f60)
+ for(let i=0;i<2;i++){
+  variant('repair',!!i)
+  face(i?'dashOn':'dashOff',pt(-.648,1.161,-1.273),pt(.648,1.161,-1.273),pt(.648,1.593,-1.273),pt(-.648,1.593,-1.273),i?[1.44,1.54,1.46]:[1.36,1.35,1.29])
+ }
+ variant()
+ for(let j=0;j<13;j++){
+  let x=-.57+j*.095
+  rod([x,1.098,-1.27],[x,1.112,-1.206],.013,0x958a70)
+  plain(x,1.114,-1.204,.029,.036,.046,j===9?0xc54226:0x171b1b)
+ }
+ plain(0,1.06,-.55,.166,.34,1.17,0x444642)
+ for(let s of [-1,1]){
+  plain(s*.043,1.23,-.69,.027,.017,.37,black)
+  rod([s*.043,1.23,-.64],[s*.043,1.39,-.67],.012,0x938d7d)
+  plain(s*.043,1.4,-.67,.058,.054,.071,s<0?0x1e2223:0xa24426)
+ }
  foil(face,pt,[{o:[0,1.3,2.9],c:1.95,t:.09},{o:[0,3.12,4.26],c:.66,t:.05}],{up:[1,0,0],low:1,col:x=>x>.72?blue:cream})
  // Spinner and a two-blade propeller with painted tips.
  lathe(face,pt,[0,1.31,-4.42],[[0,0,[.62,.1,.08]],[.1,.12,[.62,.1,.08]],[.26,.2,[.62,.1,.08]],[.44,.25,[.62,.1,.08]],[.5,.26,[.62,.1,.08]]],{N:24})
+ variant("rotor")
  for(let a of [.52,3.66]){
   const d=[sin(a),cos(a),0],t=[cos(a),-sin(a),0],st=[.2,.35,.55,.75,.9,1.02]
   const ring=st.map(r=>{const ph=.9-.55*r,c=.17-.07*r,ch=[t[0]*cos(ph)*c,t[1]*cos(ph)*c,sin(ph)*c],o=[d[0]*r,1.31+d[1]*r,-4.12]
@@ -241,7 +287,19 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
    skin(face,pt,'paint',[a0,a1,b1,b0],[0,1,2,3].map(()=>n),[col,col,col,col],[[0,0],[1,0],[1,1],[0,1]])
   }
  }
+ variant()
  for(let j=0;j<5;j++)tube([5.02,2.64,-1+j*.21],[5.34+rand()*.57,2.49,-.89+j*.23],.029)
  collide(0,1.41,-1.62,1.4,1.83,4.9);collide(0,1.47,2.41,.83,.68,3.54)
  set()
+ // Removable runway hazards. All geometry is driven by the same save flags.
+ for(const [i,z] of [45,76,108].entries()){
+  variant('clear'+i)
+  for(let j=0;j<12;j++){
+   const d=Math.sin(j*9.72+i)
+   stone(201+d*1.58,.092,z+Math.cos(j*4.2)*.78,.49,.18+.29*Math.abs(d),.45,[1,.95,.87])
+  }
+  box(201,.46,z,2.28,.17,.82,[.98,.76,.63],'wood')
+  for(let s of [-1,1])plain(201+s*.75,.59,z,.18,.11,.82,amber)
+  variant()
+ }
 }
