@@ -142,7 +142,8 @@ export function world(tex,progress){
   let g=map.get(id)
   if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
-  const n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
+  let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
+  if(!Number.isFinite(n[0]))n=[0,1,0]
   const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...n)}
   vert(p,0,1,0);vert(q,1,1,1);vert(r,.5+!!t*.5,0,2);if(t){vert(p,0,1,0);vert(r,1,0,2);vert(t,0,0,3)}
   return g
@@ -546,7 +547,7 @@ export function world(tex,progress){
   const s0=s,c0=c,X=ox,Z=oz;map=new Map();set()
   // Bodies point along -z. Vertex colours: dark back, pale belly.
   const body=(L,W,H,back,belly,tail)=>{
-   const ring=t=>{const k=Math.sin(Math.PI*min(1,t*1.08))**.8,zz=-L/2+t*L;return [...Array(8)].map((_,i)=>{const a=i*TAU/8;return [cos(a)*W*k,sin(a)*H*k,zz]})}
+   const ring=t=>{const k=max(.08,Math.sin(Math.PI*min(1,t*1.08))**.8),zz=-L/2+t*L;return [...Array(8)].map((_,i)=>{const a=i*TAU/8;return [cos(a)*W*k,sin(a)*H*k,zz]})}
    const col=p=>p[1]>0?back:p[1]<-H*.3?belly:blend(back,belly,.5)
    for(let t=0;t<6;t++){const A=ring(t/6),B=ring((t+1)/6);for(let i=0;i<8;i++){const j=(i+1)%8;face('white',A[i],A[j],B[j],B[i],[col(A[i]),col(A[j]),col(B[j]),col(B[i])])}}
    face('white',[0,0,L*.47],[0,tail,L*.5+tail*.9],[0,-tail,L*.5+tail*.9],null,back)

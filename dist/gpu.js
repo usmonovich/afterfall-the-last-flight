@@ -96,8 +96,8 @@ vec3 fogTint(vec3 dir){
 // focus sunlight into moving shafts.
 vec3 waterFog(vec3 dir){
  float up=smoothstep(-.8,.95,dir.y);
- vec3 c=mix(vec3(.003,.03,.045),vec3(.035,.21,.23),up);
- return c*(skyAmb*1.25+lightColor*.4);
+ vec3 c=mix(vec3(.008,.05,.07),vec3(.07,.34,.36),up);
+ return c*(skyAmb*1.1+lightColor*.5);
 }
 vec3 underwater(vec3 col,vec3 ray,float dist){
  vec3 dir=ray/dist;
@@ -111,7 +111,7 @@ vec3 underwater(vec3 col,vec3 ray,float dist){
    float c=pow(abs(sin(q.x*.85+tick*.35+sin(q.y*.6))*sin(q.y*.75-tick*.28+sin(q.x*.45))),5.);
    s+=c*exp((p.y+.48)*.22)*sunOnly(p);
   }
-  col+=lightColor*vec3(.75,1.,.95)*s/6.*.16*len/24.*(.5+.5*max(dot(dir,sunDir),0.))*day;
+  col+=lightColor*vec3(.75,1.,.95)*s/6.*.45*len/24.*(.5+.5*max(dot(dir,sunDir),0.))*day;
  }
  return col;
 }
@@ -384,7 +384,7 @@ export function graphics(g){
    vec3 n=normalize(vec3(-g.x,1.,-g.y));
    if(submerged>.5){
     // From below: the sky shows through a bright window overhead, elsewhere the surface mirrors the sea.
-    vec3 m=normalize(vec3(g.x*1.6,-1.,g.y*1.6)),tr=refract(dir,m,1.33);
+    vec3 m=normalize(vec3(g.x,-1.,g.y)),tr=refract(dir,m,1.33);
     vec3 col=dot(tr,tr)<.01?waterFog(reflect(dir,m))*.75:skyColor(normalize(tr))*.9+lightColor*pow(max(dot(normalize(tr),sunDir),0.),180.)*5.;
     col=mix(col,waterFog(dir),smoothstep(.62,.5,dir.y)*.6);
     gl_FragColor=vec4(underwater(col,ray,dist),1.);return;
