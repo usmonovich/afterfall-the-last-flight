@@ -114,7 +114,9 @@ def normals(V, F):
     N = np.zeros_like(V)
     for c in range(3):
         np.add.at(N, F[:, c], fn)
-    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+    L = np.linalg.norm(N, axis=1, keepdims=True)
+    N = np.where(L > 1e-9, N / np.maximum(L, 1e-12), [0., 1., 0.])
+    return N
 
 def surface(shape, h, k=.025, smooth=4):
     lo = np.min([np.minimum(p[1], p[2]) - max(p[3], p[4] or 0) - .05 if p[0] == 'cone' else p[1] - p[2] - .05 for p in shape.prims], 0)
@@ -156,10 +158,11 @@ def sheet(outline, thick=0.):
     """A flat or cupped double-sided sheet from a closed outline (fan from its centroid)."""
     P = np.array(outline, float); c = P.mean(0)
     n = len(P)
-    V = np.vstack([c, P]); F = []
+    # Front and back get their own vertices so each side keeps its own normal.
+    V = np.vstack([c, P, c, P]); F = []
     for i in range(n):
         a, b = 1 + i, 1 + (i + 1) % n
-        F.append([0, a, b]); F.append([0, b, a])
+        F.append([0, a, b]); F.append([n + 1, n + 1 + b, n + 1 + a])
     return V, np.array(F)
 
 def tube(path, radii, sides=8):
