@@ -28,23 +28,36 @@ jobs:
         with:
           node-version: 22
       - name: Run game checks
-        if: hashFiles('dist/index.html') != ''
         run: npm test
       - name: Prepare GitHub Pages
-        if: hashFiles('dist/index.html') != ''
         uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        if: hashFiles('dist/index.html') != ''
         with:
           path: dist
       - id: release
-        if: hashFiles('dist/index.html') != ''
         uses: actions/deploy-pages@v4
       - name: Check public game
-        if: steps.release.outcome == 'success'
         run: |
           curl -fsSL --retry 8 --retry-all-errors "${{ steps.release.outputs.page_url }}?release=${{ github.sha }}" -o /tmp/live.html
           grep -q 'AFTERFALL' /tmp/live.html
-          curl -fsSL --retry 5 --retry-all-errors "${{ steps.release.outputs.page_url }}game.js" -o /tmp/live.js
+          curl -fsSL --retry 5 --retry-all-errors "${{ steps.release.outputs.page_url }}game.js?release=${{ github.sha }}" -o /tmp/live.js
           cmp /tmp/live.js dist/game.js
 
+  graphics:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Draw the coast and both hangars in Chrome with SwiftShader
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 >/tmp/world-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -sf --retry 4 --retry-all-errors http://127.0.0.1:8123/tests/webgl.html >/dev/null
+          google-chrome --headless --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=800,600 --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8123/tests/webgl.html > /tmp/graphics-report.html
+          grep '<output' /tmp/graphics-report.html
+          grep -q '>WEBGL_PASS</output>' /tmp/graphics-report.html

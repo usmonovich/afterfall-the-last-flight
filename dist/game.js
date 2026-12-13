@@ -44,7 +44,7 @@ export async function create(opts,load,ui,audio){
   const {x,z,yaw,pitch,fire,lamp,hour}=cam
   let records={}
   for(let it of items){
-   if(it===held||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
+   if(it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
    records[id(it)]=[...it.pos.toArray(),it.rot,+it.active]
   }
   return {...state,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,date:Date.now()}
@@ -63,7 +63,7 @@ export async function create(opts,load,ui,audio){
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=state.items[id(it)]
-   if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3]}
+   if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3];if(it!==shelter&&it.active)it.asleep=false}
   }
   move(0);inspect();lastSave=t
  }
@@ -232,7 +232,7 @@ export async function create(opts,load,ui,audio){
    focus={task,name};best=d
   }
   if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
-  best=focus?.task?.38:10
+  best=focus?.task ? .38 : 10
   for(const it of items){
    if(it===held||!it.active||it===shelter)continue
    const d=diff.subVectors(it.pos,eye),dist=d.length(),along=d.dot(dir)
@@ -266,7 +266,7 @@ export async function create(opts,load,ui,audio){
  }
  function loop(now){
   if(!active)return
-  let dt=clamp((now-then)*.001,0,.18);then=now;t+=dt
+  let dt=clamp((now-then)*.001,0,.26);then=now;t+=dt
   if(opening){
    opening=max(0,opening-dt)
    const f=1-opening/6.5,r=f*f*(3-2*f)

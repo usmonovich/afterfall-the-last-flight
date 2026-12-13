@@ -8,7 +8,7 @@ const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content
 let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
 const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
 const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':'Свободное исследование'
-const loc=(x,z)=>x>182?'Взлётная полоса':x>141&&z>71&&z<115?'Ангар B':z>=96&&z<=256&&x<78&&x> -62?'Ангар A':z<16?'Побережье':z<64?'Посёлок':'Сосновый лес'
+const loc=(x,z)=>Math.abs(x-10)<4&&Math.abs(z-7)<4?'Метеостанция':x>182?'Взлётная полоса':x>141&&z>71&&z<115?'Ангар B':z>=96&&z<=256&&x<78&&x> -62?'Ангар A':z<16?'Побережье':z<64?'Посёлок':'Сосновый лес'
 const levels=['Исследователь','Выживший','Реализм']
 const choice=(cmd,label,sub='')=>'<button class="choice" data-go="'+cmd+'"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><b>›</b></button>'
 const line=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>'
@@ -126,7 +126,7 @@ async function begin(data,newGame=false){
  if(!await prepare())return
  home.hidden=modal.hidden=$('tools').hidden=gallery.hidden=true;started=true;menuContext=false;hide=false;previousChapter='';$('chapter').style.opacity=0;$('notice').hidden=true;tab=''
  game.restore(data,newGame);playingIntro=newGame
- if(!newGame){resume();return}
+ if(!newGame){game.save();resume();return}
  film.hidden=false;film.style.background='#000';const text=film.querySelector('p')
  const ticket=++token
  for(let sentence of intro){
@@ -152,6 +152,7 @@ function panel(where,title,html,wide=false){
 function back(){
  if(tab==='death')return
  if(tab==='pause'||tab==='read'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'){if(started){resume();return}}
+ if(started&&game.state.health<=0){ui.dead();return}
  if(menuContext||!started)front()
  else open('pause')
 }
@@ -186,15 +187,15 @@ function open(k){
  if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join(''))
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
   const check=(n,id)=>'<label class="option">'+n+'<input data-opt="'+id+'" type="checkbox" '+(opts[id]?'checked':'')+'></label>'
   p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
  }
- if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. Новые отметки появляются после открытий.</p>');chart(s)}
- if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.1.0</p><p>Доступны три эпизода и исследование двух аэродромов. Восстановление «Авроры» и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
+ if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. За границей схемы она остаётся у края.</p>');chart(s)}
+ if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.1.1</p><p>Доступны три эпизода и исследование двух аэродромов. Восстановление «Авроры» и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
  if(k==='exit')p('AFTERFALL','<p>Можно закрыть вкладку. До встречи на побережье.</p>'+choice('home','В главное меню'))
 }
 
@@ -218,7 +219,7 @@ function chart(s){
  if(s.flags.shelter)point(s.items.shelter[0],s.items.shelter[2],'Укрытие',12,27)
  if(s.flags.van||s.flags.airbus||s.z>94){c.strokeRect(X(-62),Y(96),301,344);point(-30,108,'Книги');point(-7,149,'Трап A380')}
  if(s.flags.van||s.flags.aurora||s.x>130){point(158,89,'Ангар B',-75,21);c.fillRect(X(201),Y(8),13,513);point(201,141,'Полоса',21,3)}
- c.translate(X(s.x),Y(s.z));c.rotate(s.yaw);c.beginPath();c.moveTo(0,-14);c.lineTo(-10,10);c.lineTo(0,5);c.lineTo(10,10);c.closePath();c.fillStyle='#af331f';c.fill()
+ c.translate(Math.max(15,Math.min(725,X(s.x))),Math.max(15,Math.min(605,Y(s.z))));c.rotate(s.yaw);c.beginPath();c.moveTo(0,-14);c.lineTo(-10,10);c.lineTo(0,5);c.lineTo(10,10);c.closePath();c.fillStyle='#af331f';c.fill()
 }
 async function tour(){
  if(!await prepare())return

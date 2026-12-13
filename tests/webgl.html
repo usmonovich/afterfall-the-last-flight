@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>WebGL 2 integration test</title>
+<div id="world"></div><output id="result">PENDING</output>
+<script type="module">
+import { textures,world } from '../dist/land.js'
+import { renderer } from '../dist/render.js'
+const out=document.getElementById('result')
+const errors=[]
+console.error=(...args)=>errors.push(args.join(' '))
+try{
+ const noop=()=>{}
+ const map=world(await textures(noop),noop)
+ map.splashes=[]
+ const opts={q:0,rays:true,scale:.65}
+ const r=renderer(map,document.querySelector('#world'),opts)
+ if(r.cpu)throw Error('Missing WebGL2')
+ const context=r.canvas.getContext('webgl2')
+ const cam={x:0,y:1.64,z:4,yaw:0,pitch:-.09,fov:68,fire:false,lamp:false,hour:7.5,clear:()=>true}
+ for(const [x,z,yaw,hour] of [[0,4,0,7.5],[-8,122,2.69,8],[155,81,2.8,23]]){
+   r.draw({...cam,x,z,yaw,hour},1)
+   if(context.getError()!==context.NO_ERROR||r.stats()[3]<100)throw Error('Invalid geometry pass')
+   const pixels=new Uint8Array(16*16*4)
+   context.readPixels(Math.floor(r.canvas.width/2),Math.floor(r.canvas.height/2),16,16,context.RGBA,context.UNSIGNED_BYTE,pixels)
+   if(!pixels.some((v,i)=>i%4!==3&&v>0))throw Error('Empty frame')
+ }
+ if(errors.length)throw Error(errors.join(' / '))
+ out.textContent='WEBGL_PASS'
+}catch(e){out.textContent=String(e).slice(0,1600)+' '+errors.join(' ').slice(0,1200)}
+</script></html>

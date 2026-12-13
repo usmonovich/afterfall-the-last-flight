@@ -105,7 +105,7 @@ export function renderer(land,host,settings){
   engine.resize()
  }
  update()
- const dust=Array.from({length:240},()=>[Math.random()*19-9.5,Math.random()*6,Math.random()*19-9.5,Math.random()*TAU])
+ const dust=Array.from({length:cpu?96:240},()=>[Math.random()*19-9.5,Math.random()*6,Math.random()*19-9.5,Math.random()*TAU])
  const p=vec()
  let flare=0
  function overlay(cam,t){
@@ -209,7 +209,7 @@ export function renderer(land,host,settings){
   G.cam=cam;G.t=t;G.snap=snap
   if(G.hour!==Math.floor(cam.hour)+'/'+Math.round(cam.x/68)+'/'+Math.round(cam.z/68))update()
   G.day=clamp((min(cam.hour-4.7,20.3-cam.hour))/2.75)
-  if(cpu)canvas.style.filter=G.day>.99?'none':'brightness('+(.27+G.day*.73)+') saturate('+(.4+.6*G.day)+')'
+  if(cpu&&(!G.wasDay||abs(G.wasDay-G.day)>.008)){G.wasDay=G.day;canvas.style.filter=G.day>.99?'none':'brightness('+(.27+G.day*.73)+') saturate('+(.4+.6*G.day)+')'}
   engine.draw()
   overlay(cam,t)
  }
@@ -364,12 +364,12 @@ function graphics(g){
 // A perspective-correct z-buffer renderer for browsers without hardware acceleration.
 function software(g){
  const {camera,canvas,land,tex}=g,ctx=canvas.getContext('2d',{alpha:false})
- let baseWidth,baseHeight,lastPosition,fast=false,movingUntil=0,average=0
+ let baseWidth,baseHeight,lastPosition,fast=false,movingUntil=0,average=60,lastImage='',nextSky=0,visibleSky=[]
  let w,h,cx,cy,focal,buf,data,depth,cam,sun,ex,ey,ez,v,world,shadow,fogColor
  const mat=new T.Matrix4(),frustum=new T.Frustum()
  function resize(){
-  baseWidth=g.w;baseHeight=g.h
-  const scale=fast?min(1,Math.sqrt(195000/(g.w*g.h))):1
+  lastImage='';baseWidth=g.w;baseHeight=g.h
+  const scale=fast?min(1,Math.sqrt((g.settings.q===0?85000:g.settings.q===1?105000:157000)/(g.w*g.h))):1
   canvas.width=w=Math.floor(baseWidth*scale);canvas.height=h=Math.floor(baseHeight*scale);cx=w*.5;cy=h*.5
   buf=ctx.createImageData(w,h);data=new Uint32Array(buf.data.buffer);depth=new Float32Array(w*h)
  }
@@ -381,7 +381,7 @@ function software(g){
   let x0=max(0,Math.ceil(min(ax,bx,dx))),x1=min(w-1,Math.floor(max(ax,bx,dx))),y0=max(0,Math.ceil(min(ay,by,dy))),y1=min(h-1,Math.floor(max(ay,by,dy)))
   if(x0>x1||y0>y1)return
   let l=bx-ax,t=by-ay,r=dx-ax,q=dy-ay,det=l*q-r*t
-  if(abs(det)<.019)return
+  if(abs(det)<(fast?.52:.075))return
   let ratio=abs(((b[3]-a[3])*(c[4]-a[4])-(b[4]-a[4])*(c[3]-a[3]))*M[0].w*M[0].h/det)
   let level=0
   while(ratio>5&&level<M.length-1){ratio*=.25;level++}
@@ -440,6 +440,7 @@ function software(g){
   }
   const xScale=cx/focal,yScale=cy/focal,near=.045
   for(let i=0,j=0;i<a.length;i+=9,j+=6){
+   if(fast&&!item&&b.fine&&i%36>=18)continue
    let code=31,clip=false
    for(let l=0;l<3;l++){
     const idx=i+l*3,P=verts[l],x=a[idx],y=a[idx+1],z=a[idx+2]
@@ -467,11 +468,13 @@ function software(g){
  }
  function background(){
   let img=tex.sky[0],t=g.t
-  for(let y=0,i=0;y<h;y++){
+  for(const row of visibleSky){
+   const [y,from,to]=row
    const sy=(cy-y)/focal
    const A=sy*world[4]-world[8],baseY=sy*world[5]-world[9],C=sy*world[6]-world[10]
-   for(let x=0;x<w;x++,i++){
-    if(depth[i])continue
+   let step=fast?3:2
+   for(let x=from,i=y*w+x;x<=to;x+=step,i+=step){
+    if(depth[i]&&(step===1||depth[i+1])&&(step<3||depth[i+2]))continue
     let sx=(x-cx)/focal, mag=1/Math.sqrt(1+sx*sx+sy*sy)
     let X=(sx*world[0]+A)*mag,Y=(sx*world[1]+baseY)*mag,Z=(sx*world[2]+C)*mag
     let water=Y<0,wave=0
@@ -496,7 +499,10 @@ function software(g){
      let k=(.12+.8/(1+4.4*a))*clamp(a*12+.33),spec=face**1600*610+max(0,wave-.32)*510*max(0,(X*sun.x+Z*sun.z)/Math.sqrt((X*X+Z*Z)*(1-sun.y*sun.y)))**145
      R=33+(R-33)*k+wave*21+spec;G=85+(G-85)*k+wave*21+spec*.77;B=97+(B-97)*k+wave*21+spec*.4
     }
-    data[i]=0xff000000|(min(255,R)|0)|(min(255,G)<<8)|(min(255,B)<<16)
+    const rgba=0xff000000|(min(255,R)|0)|(min(255,G)<<8)|(min(255,B)<<16)
+    if(!depth[i])data[i]=rgba
+    if(step>1&&x+1<=to&&!depth[i+1])data[i+1]=rgba
+    if(step>2&&x+2<=to&&!depth[i+2])data[i+2]=rgba
    }
   }
  }
@@ -507,6 +513,15 @@ function software(g){
   lastPosition={x:ex,y:ey,z:ez,yaw:cam.yaw,pitch:cam.pitch}
   const shouldLower=!g.snap&&g.settings.q<5&&average>40&&start<movingUntil
   if(fast!==shouldLower){fast=shouldLower;resize()}
+  // Reuse the opaque layer when the camera and props are still. Sky, water,
+  // sparks, dust and light shafts continue animating independently.
+  let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour
+  for(let it of land.items)if(it.active)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
+  if(lastImage===pose&&!g.snap){
+    if(visibleSky.length&&start>=nextSky){background();ctx.putImageData(buf,0,0);nextSky=start+110}
+    return
+  }
+  lastImage=pose
   focal=cy*camera.projectionMatrix.elements[5];depth.fill(0)
   const gold=g.warm*max(0,-world[8]*sun.x-world[9]*sun.y-world[10]*sun.z)**5
   fogColor=[139+95*gold,170+32*gold,184-47*gold]
@@ -517,11 +532,22 @@ function software(g){
    if(!frustum.intersectsSphere(b.bounds))continue
    let d=camera.position.distanceTo(b.bounds.center)
    if(d>b.bounds.radius+(b.fine?[5,7,8,10,13,16]:[64,78,92,115,132,163])[g.settings.q])continue
+   if(fast&&b.mat==='spray'&&d>43)continue
+   if(fast&&b.fine&&d>10+b.bounds.radius*.54)continue
    b.order=d+(b.leaves?1:0);groups.push(b)
   }
   groups.sort((a,b)=>a.order-b.order)
   for(const group of groups)batch(group)
-  background()
+  visibleSky=[]
+  for(let y=0;y<h;y++){
+   const start=y*w
+   let lo=0,hi=w-1
+   while(lo<w&&depth[start+lo])lo++
+   if(lo===w)continue
+   while(hi>lo&&depth[start+hi])hi--
+   visibleSky.push([y,lo,hi])
+  }
+  background();nextSky=start+110
   ctx.putImageData(buf,0,0)
   if(!fast)average=average*.78+(performance.now()-start)*.22
  }
