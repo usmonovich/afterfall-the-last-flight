@@ -15,6 +15,7 @@ try{
  map.splashes=[]
  const opts={q:3,rays:true,scale:1}
  const r=renderer(map,document.querySelector('#world'),opts)
+ await r.ready
  if(r.cpu)throw Error('Missing WebGL2')
  const views=new URLSearchParams(location.search).get('views')
  const list=JSON.parse(views||'null')||[

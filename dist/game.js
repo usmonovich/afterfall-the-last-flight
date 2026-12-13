@@ -9,6 +9,7 @@ export async function create(opts,load,ui,audio){
  await new Promise(r=>setTimeout(r,10))
  land.splashes=[]
  const engine=renderer(land,document.getElementById('world'),opts)
+ load(90);await engine.ready
  load(94)
  let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false
  const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()

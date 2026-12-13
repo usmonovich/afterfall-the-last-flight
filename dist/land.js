@@ -514,6 +514,37 @@ export function world(tex,progress){
    geo.computeBoundingSphere();g.geo=geo;g.bounds=geo.boundingSphere
   }
  }
+ // Smooth terrain normals from the height function, so hills are lit by their real slope.
+ for(const g of batches.values()){
+  if(!g.ground&&g.mat!=='sand')continue
+  for(let i=0;i<g.xyz.length;i+=3){
+   const x=g.xyz[i],z=g.xyz[i+2],e=.5,dx=terrain(x+e,z)-terrain(x-e,z),dz=terrain(x,z+e)-terrain(x,z-e),l=hyp(dx,2*e,dz)
+   g.norm[i]=-dx/l;g.norm[i+1]=2*e/l;g.norm[i+2]=-dz/l
+  }
+ }
  finish(batches);items.forEach(v=>finish(v.map))
- return {tex,batches,solid,items,places,trees,lights,shelter,scans}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,splat:splat(trees)}
+}
+
+// Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,
+// B wet mud along the shore, A dry patches. Half a metre per texel over the island.
+export const splatArea=[-150,-28,420,388]
+export function splat(trees){
+ const [x0,z0,W,D]=splatArea,w=W*2,h=D*2,data=new Uint8Array(w*h*4)
+ const canopy=new Float32Array(w*h)
+ for(const [tx,tz,r] of trees){
+  const R=r>.3?5.2:2.6,cx=(tx-x0)*2,cz=(tz-z0)*2,k=Math.ceil(R*2)
+  for(let j=Math.max(0,Math.floor(cz-k));j<Math.min(h,cz+k);j++)for(let i=Math.max(0,Math.floor(cx-k));i<Math.min(w,cx+k);i++){
+   const d=hyp(i-cx,j-cz)/2/R;if(d<1)canopy[j*w+i]+=(1-d*d)*(r>.3?.9:.45)
+  }
+ }
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const x=x0+i/2,z=z0+j/2,o=(j*w+i)*4
+  const air=airportArea(x,z),g=air?2:grassAt(x,z)
+  const trail=1-clamp((g+.3)/.75),sh=z-shore(x)
+  const mud=clamp(1-abs(sh-4.2)/3.2)*(.55+.45*sin(x*.31+sin(z*.7)*2))
+  const dry=.5+.25*sin(x*.071+z*.033)+.25*sin(x*.19-z*.13+1.7)
+  data[o]=trail*255;data[o+1]=clamp(canopy[j*w+i])*255;data[o+2]=clamp(mud)*255;data[o+3]=clamp(dry)*255
+ }
+ return {data,width:w,height:h}
 }

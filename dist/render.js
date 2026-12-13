@@ -85,7 +85,7 @@ export function renderer(land,host,settings){
  if(cpu)G.contact=pixels(ao).data
  for(let [name,img] of Object.entries(land.tex)){
   if(name==='sky'){if(cpu)tex.sky=[pixels(img,3072,816)];continue}
-  if(cpu||name==='net'||name==='spray'||name==='leaf'||name==='pine0'||name==='pine1'||name==='pine2')tex[name]=levels(img)
+  if(cpu||/^(net|spray|leaf|pine\d|shrub\d)$/.test(name))tex[name]=levels(img)
  }
  const engine=cpu?software(G):graphics(G)
  function update(){
@@ -216,7 +216,7 @@ export function renderer(land,host,settings){
   engine.draw()
   overlay(cam,t)
  }
- return {update,draw,cpu,canvas,stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
+ return {update,draw,cpu,canvas,ready:engine.ready||Promise.resolve(),stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
   const out=document.createElement('canvas');out.width=fx.width;out.height=fx.height
   draw(cam,t,true)
   const a=out.getContext('2d');a.drawImage(canvas,0,0,out.width,out.height);a.drawImage(fx,0,0)

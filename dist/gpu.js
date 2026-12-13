@@ -2,6 +2,7 @@
 // sky visibility from a top-down depth map, a transparent sea with shallows and foam,
 // volumetric light, bloom and a filmic grade. The scene geometry comes from land.js batches.
 import * as T from './three.js'
+import {splatArea} from './land.js'
 const {sin,cos,max,min,abs,PI}=Math
 const clamp=(x,l=0,h=1)=>max(l,min(x,h)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
@@ -25,7 +26,8 @@ export function sunlight(hour){
 const HEAD=`
 uniform vec3 lightDir,sunDir,lightColor,skyAmb,groundAmb,front;
 uniform float tick,fire,warm,lamp,day,rays,night;
-uniform sampler2D nearMap,farMap,topMap,skyTex;
+uniform sampler2D nearMap,farMap,topMap,skyTex,skyA,skyB;
+uniform vec4 skyRot;uniform vec2 skyRange;uniform vec3 skyTint;
 uniform mat4 nearMatrix,farMatrix,topMatrix;
 uniform vec4 shadowInfo;
 varying vec3 pos;
@@ -69,22 +71,22 @@ float skyVis(vec3 p){
  }
  return v/5.;
 }
+// Sky radiance from two photographed HDRI skies (Poly Haven, CC0) chosen by sun height.
+// Each is rotated so that its own sun sits where the game's sun is; the sun disc itself
+// was painted out by tools/fetch-assets.py and is drawn analytically.
+vec3 hdri(sampler2D t,vec3 d,float rot){
+ float el=asin(clamp(d.y,0.,1.));
+ return pow(texture2D(t,vec2(fract(atan(d.x,-d.z)*.159155+rot),min(1.-el*.63662,.996))).rgb,vec3(2.2));
+}
 vec3 skyColor(vec3 d){
- float alt=abs(d.y),u=.682+atan(d.x,-d.z)*.159155;
- vec3 src=texture2D(skyTex,vec2(u,.919-asin(min(alt,1.))*.89)).rgb;
- float h=exp(-alt*3.7);
- src=mix(src,mix(vec3(.36,.51,.65),vec3(.13,.28,.48),alt),smoothstep(.25,.6,alt)*.82);
- float cloud=length(vec2((u-.597)*5.4,(alt-.65)*.8));
- src=mix(src,vec3(.22,.4,.57),1.-smoothstep(.0,.325,cloud));
+ vec3 lin=mix(hdri(skyA,d,skyRot.x)*skyRange.x,hdri(skyB,d,skyRot.y)*skyRange.y,skyRot.z)*skyTint;
  float s=max(dot(d,sunDir),0.);
- vec3 tint=mix(vec3(.71,.85,1.),vec3(1.05,.62,.36),warm);
- vec3 col=src*vec3(.9,.9,.86)+vec3(.06,.12,.17)+tint*h*(.17+warm*.35);
- col=mix(col,col*vec3(1.18,.84,.7)+vec3(.12,.04,0.)*h,warm*.75);
- col+=pow(s,8.)*tint*(.22+warm*.6)+pow(s,90.)*tint*.6;
- vec3 nightSky=col*vec3(.055,.085,.17)+vec3(.006,.01,.022);
+ vec3 tint=mix(vec3(1.,.93,.84),vec3(1.,.6,.33),warm);
+ lin+=tint*(pow(s,5.)*.05+pow(s,48.)*.16+pow(s,500.)*.9)*day*(.4+warm*.6);
  float stars=step(.9988,hash(floor(d.xz/max(.05,d.y)*240.)))*smoothstep(.08,.4,d.y)*(.6+.4*sin(tick*3.+hash(floor(d.xz*400.))*40.));
- nightSky+=stars*.9+pow(max(dot(d,normalize(vec3(.42,.62,-.66))),0.),2400.)*vec3(2.2,2.3,2.4)+pow(max(dot(d,normalize(vec3(.42,.62,-.66))),0.),40.)*vec3(.05,.07,.12);
- return mix(nightSky,col,day);
+ vec3 m=normalize(vec3(.42,.62,-.66));float mc=max(dot(d,m),0.);
+ lin+=(1.-day)*(stars*.45*vec3(.9,.95,1.)+pow(mc,2400.)*vec3(3.4,3.5,3.6)+pow(mc,40.)*vec3(.003,.005,.009));
+ return pow(max(lin,0.),vec3(1./2.2));
 }
 vec3 fogTint(vec3 dir){
  vec3 horizon=skyColor(normalize(vec3(dir.x,.04,dir.z)));
@@ -114,12 +116,24 @@ export function graphics(g){
  }
  const contact=new T.CanvasTexture(g.ao);contact.flipY=false
  const blank=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);blank.needsUpdate=true
+ // Photoscanned ground layers and HDRI skies (tools/fetch-assets.py), loaded in the background.
+ const pending=[],skies={}
+ const image=(path,setup)=>{const t=new T.Texture();t.flipY=false;setup(t);pending.push(new Promise(ok=>{const i=new Image();i.onload=()=>{t.image=i;t.needsUpdate=true;ok()};i.onerror=()=>{console.warn('missing',path);ok()};i.src=path}));return t}
+ const repeat=t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=min(8,gl.capabilities.getMaxAnisotropy())}
+ const layers={splatMap:{value:new T.DataTexture(land.splat.data,land.splat.width,land.splat.height)},splatArea:{value:new T.Vector4(...splatArea)}}
+ layers.splatMap.value.magFilter=layers.splatMap.value.minFilter=T.LinearFilter;layers.splatMap.value.needsUpdate=true
+ for(const [key,file] of [['Meadow','meadow'],['Trail','trail'],['Needles','needles'],['Mud','mud']]){
+  layers['g'+key]={value:image('art/'+file+'.webp',repeat)};layers['n'+key]={value:image('art/'+file+'-n.webp',repeat)}
+ }
+ const skyInfo=fetch('art/sky/skies.json').then(r=>r.json()).then(list=>{for(const k of list){
+  k.tex=image('art/sky/'+k.name+'.webp',t=>{t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;t.generateMipmaps=false;t.minFilter=T.LinearFilter});skies[k.name]=k
+ }}).catch(e=>console.warn('skies',e))
  const depthTarget=size=>{const d=new T.DepthTexture(size,size);d.type=T.UnsignedIntType;return new T.WebGLRenderTarget(size,size,{depthTexture:d,depthBuffer:true,generateMipmaps:false})}
  const q=settings.q,shadowSize=[1024,1536,2048,2048,3072,4096][q]||2048
  const near=depthTarget(shadowSize),far=depthTarget(shadowSize),top=depthTarget(2048)
  const uni={lightDir:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},lightColor:{value:new T.Vector3()},skyAmb:{value:new T.Vector3()},groundAmb:{value:new T.Vector3()},front:{value:new T.Vector3()},
   tick:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},
-  nearMap:{value:near.depthTexture},farMap:{value:far.depthTexture},topMap:{value:top.depthTexture},skyTex:{value:maps.sky},aoMap:{value:contact},
+  nearMap:{value:near.depthTexture},farMap:{value:far.depthTexture},topMap:{value:top.depthTexture},skyTex:{value:maps.sky},skyA:{value:blank},skyB:{value:blank},skyRot:{value:new T.Vector4()},skyRange:{value:new T.Vector2(1,1)},skyTint:{value:new T.Vector3(.3,.35,.4)},aoMap:{value:contact},
   nearMatrix:{value:new T.Matrix4()},farMatrix:{value:new T.Matrix4()},topMatrix:{value:new T.Matrix4()},shadowInfo:{value:new T.Vector4(1/shadowSize,1/shadowSize,200,260)}}
 
  const skymat=new T.ShaderMaterial({uniforms:uni,side:T.BackSide,depthWrite:false,
@@ -146,30 +160,74 @@ export function graphics(g){
   }`})
  const sky=new T.Mesh(new T.SphereGeometry(460,48,24),skymat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky)
 
- const surface=(group)=>{
-  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab/.test(mat)?1:0
-  return new T.ShaderMaterial({uniforms:{...uni,bumpMap:{value:normalMaps[mat]||blank},strength:{value:normalMaps[mat]?1:0},albedo:{value:maps[mat]||blank},plant:{value:group.fine?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0}},side:T.DoubleSide,
+ const surface=(group,o={})=>{
+  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
+  const defines={...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
+  return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
   void main(){
-   pos=(modelMatrix*vec4(position,1.)).xyz;
+   mat4 m=modelMatrix;
+   #ifdef USE_INSTANCING
+   m=m*instanceMatrix;
+   #endif
+   pos=(m*vec4(position,1.)).xyz;
    pos.x+=plant*(1.-uv.y)*.034*sin(pos.x*2.+pos.z*1.3+tick*1.8);
-   al=tint;texUV=uv;nn=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+   #ifdef SCAN
+   al=vec3(1.);
+   #else
+   al=tint;
+   #endif
+   texUV=uv;nn=mat3(m)*(normal/vec3(dot(m[0].xyz,m[0].xyz),dot(m[1].xyz,m[1].xyz),dot(m[2].xyz,m[2].xyz)));
+   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,fragmentShader:COMMON+`
   varying vec3 al,nn; varying vec2 texUV;
-  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,soil;
+  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,soil,cutoff;
+  #ifdef GROUND
+  uniform sampler2D splatMap,gMeadow,gTrail,gNeedles,gMud,nMeadow,nTrail,nNeedles,nMud;uniform vec4 splatArea;
+  float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),fract(sin(dot(i+vec2(1.,0.),vec2(127.1,311.7)))*43758.5),f.x),
+    mix(fract(sin(dot(i+vec2(0.,1.),vec2(127.1,311.7)))*43758.5),fract(sin(dot(i+vec2(1.,1.),vec2(127.1,311.7)))*43758.5),f.x),f.y);}
+  // Two scales of each scanned texture, mixed by noise, hide the repeat.
+  vec3 layer(sampler2D t,vec2 uv,float k){return mix(texture2D(t,uv).rgb,texture2D(t,uv*.29+vec2(.37,.71)).rgb,k);}
+  void ground(inout vec3 base,inout vec3 n){
+   vec4 w=texture2D(splatMap,(pos.xz-splatArea.xy)/splatArea.zw);
+   vec2 uv=pos.xz*.42;
+   float k=smoothstep(.3,.7,vnoise(pos.xz*.07)),br=vnoise(pos.xz*.55)*.5+vnoise(pos.xz*.13)*.5;
+   vec3 m=layer(gMeadow,uv,k),t=layer(gTrail,uv*1.15,k),e=layer(gNeedles,uv,k),u=layer(gMud,uv,k);
+   m*=mix(vec3(1.),vec3(1.14,1.02,.72),clamp((w.a-.5)*1.5+(br-.5)*1.2,0.,1.)*.75);
+   float hm=dot(m,vec3(.33));
+   float a1=smoothstep(.42,.62,w.r+(dot(t,vec3(.33))-hm)*.9+(br-.5)*.3);
+   float a2=smoothstep(.38,.62,w.g*1.25+(dot(e,vec3(.33))-hm)*.6+(br-.5)*.35);
+   float a3=smoothstep(.38,.62,w.b+(dot(u,vec3(.33))-hm)*.6+(br-.5)*.4);
+   vec3 c=mix(m,e,a2);c=mix(c,t,a1);c=mix(c,u,a3);
+   vec3 sn=texture2D(nMeadow,uv).xyz;sn=mix(sn,texture2D(nNeedles,uv).xyz,a2);sn=mix(sn,texture2D(nTrail,uv*1.15).xyz,a1);sn=mix(sn,texture2D(nMud,uv).xyz,a3);
+   sn=sn*2.-1.;
+   vec3 X=normalize(vec3(n.y,-n.x,0.)),Z=cross(X,n);
+   n=normalize(n*max(sn.z,.2)+X*sn.x-Z*sn.y);
+   base=c*1.12;
+  }
+  #endif
   void main(){
-   vec4 sampleColor=texture2D(albedo,texUV);if(sampleColor.a<.32)discard;
+   #ifdef GROUND
+   vec3 base=vec3(1.);
+   #else
+   vec4 sampleColor=texture2D(albedo,texUV);if(sampleColor.a<cutoff)discard;
    vec3 base=al*sampleColor.rgb;
+   #endif
    vec3 ray=pos-cameraPosition;float depth=length(ray);vec3 dir=ray/depth;
    vec3 n=normalize(nn);
    if(!gl_FrontFacing&&leaf<.5)n=-n;
+   #ifdef GROUND
+   ground(base,n);
+   #else
    if(strength>.5){
     vec3 a=dFdx(pos),b=dFdy(pos);vec2 da=dFdx(texUV),db=dFdy(texUV);
     vec3 tx=cross(b,n)*da.x+cross(n,a)*db.x,ty=cross(b,n)*da.y+cross(n,a)*db.y;
     vec3 sampleN=texture2D(bumpMap,texUV).xyz*2.-1.;
     n=normalize(n+.8*(tx*sampleN.x-ty*sampleN.y)*inversesqrt(max(1e-12,max(dot(tx,tx),dot(ty,ty)))));
    }
+   #endif
    float under=smoothstep(-.42,-.6,pos.y);
    if(soil>.5){
     float wet=smoothstep(.25,-.35,pos.y);base*=1.-wet*.42;
@@ -205,18 +263,75 @@ export function graphics(g){
    gl_FragColor=vec4(col,1.);
   }`})
  }
- const depthMat=(group)=>new T.ShaderMaterial({uniforms:{albedo:{value:maps[group.mat]||blank},plant:{value:group.fine?1:0},tick:uni.tick,cut:{value:group.leaves?1:0}},side:T.DoubleSide,
+ const depthMat=(group,o={})=>new T.ShaderMaterial({uniforms:{albedo:{value:o.map||maps[group.mat]||blank},plant:{value:group.fine&&!o.map?1:0},tick:uni.tick,cut:{value:group.leaves?1:0}},side:T.DoubleSide,
   vertexShader:`uniform float plant,tick;varying vec2 texUV;
-  void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;p.x+=plant*(1.-uv.y)*.034*sin(p.x*2.+p.z*1.3+tick*1.8);texUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  void main(){mat4 m=modelMatrix;
+  #ifdef USE_INSTANCING
+  m=m*instanceMatrix;
+  #endif
+  vec3 p=(m*vec4(position,1.)).xyz;p.x+=plant*(1.-uv.y)*.034*sin(p.x*2.+p.z*1.3+tick*1.8);texUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader:`uniform sampler2D albedo;uniform float cut;varying vec2 texUV;
   void main(){if(cut>.5&&texture2D(albedo,texUV).a<.4)discard;gl_FragColor=vec4(1.);}`})
  const add=(group,item)=>{
-  const key=group.mat+(group.fine?'/fine':'')
+  const key=group.mat+(group.fine?'/fine':'')+(group.ground?'/ground':'')
   if(!materials[key]){materials[key]=surface(group);depthMats[key]=depthMat(group)}
   const mesh=new T.Mesh(group.geo,materials[key]);mesh.userData={group,item,depth:depthMats[key],main:materials[key]}
   group.mesh=mesh;scene.add(mesh);meshes.push(mesh)
  }
  land.batches.forEach(group=>add(group));land.items.forEach(it=>it.map.forEach(group=>add(group,it)))
+
+ // Photoscanned rocks, fallen trunks, ferns and dry branches drawn as instances. Until they
+ // load (or if they fail to), the hand-built stand-ins tagged 'scan' in land.js stay visible.
+ const scanned=fetch('models/models.json').then(r=>r.json()).then(async info=>{
+  const mats={},bins={}
+  for(const [name,m] of Object.entries(info.materials||{})){
+   mats[name]={map:image('models/'+m.map,repeat),normal:m.normal?image('models/'+m.normal,repeat):null,alpha:m.alpha}
+  }
+  const want={rock:['rocks1','rocks2'],trunk1:['trunk1'],trunk2:['trunk2'],fern:['fern'],twigs:['twigs']}
+  for(const set of Object.values(want))for(const k of set)if(info[k]&&!bins[k])bins[k]=fetch('models/'+info[k].file).then(r=>r.arrayBuffer())
+  for(const k in bins)bins[k]=await bins[k]
+  const variants={},cells=new Map()
+  for(const [model,sets] of Object.entries(want))variants[model]=sets.flatMap(k=>info[k]?info[k].variants.map(v=>({...v,bin:bins[k]})):[])
+  for(const sc of land.scans){
+   const list=variants[sc.model];if(!list?.length)continue
+   const v=list[sc.v%list.length],key=sc.model+'|'+(sc.v%list.length)+'|'+Math.floor(sc.x/24)+'|'+Math.floor(sc.z/24)
+   if(!cells.has(key))cells.set(key,{model:sc.model,v,list:[]})
+   cells.get(key).list.push(sc)
+  }
+  const geos=new Map(),m4=new T.Matrix4(),qt=new T.Quaternion(),yAxis=new T.Vector3(0,1,0),p3=new T.Vector3(),s3=new T.Vector3()
+  const view=(buf,Type,off,n)=>off%Type.BYTES_PER_ELEMENT?new Type(buf.slice(off,off+n*Type.BYTES_PER_ELEMENT)):new Type(buf,off,n)
+  const partGeo=(v,i)=>{
+   const id=v.name+'/'+i;if(geos.has(id))return geos.get(id)
+   const pt=v.parts[i],geo=new T.BufferGeometry(),b=v.bin
+   geo.setAttribute('position',new T.BufferAttribute(view(b,Float32Array,pt.pos,pt.verts*3),3))
+   geo.setAttribute('normal',new T.BufferAttribute(view(b,Int8Array,pt.nrm,pt.verts*4),4,true))
+   geo.setAttribute('uv',new T.BufferAttribute(view(b,Float32Array,pt.uv,pt.verts*2),2))
+   geo.setIndex(new T.BufferAttribute(pt.wide?view(b,Uint32Array,pt.idx,pt.count):view(b,Uint16Array,pt.idx,pt.count),1))
+   geos.set(id,geo);return geo
+  }
+  const range={fern:[16,22,30,38,48,60],twigs:[11,15,20,26,32,42]}
+  for(const {model,v,list} of cells.values())v.parts.forEach((pt,i)=>{
+   const mat=mats[pt.mat];if(!mat)return
+   const small=model==='fern'||model==='twigs',group={mat:pt.mat,leaves:model==='fern',fine:small,scanned:true,range:range[model]}
+   const key='scan/'+pt.mat
+   if(!materials[key]){
+    materials[key]=surface(group,{map:mat.map,normal:mat.normal,defines:{SCAN:1},cutoff:mat.alpha?.5:-1})
+    depthMats[key]=depthMat(group,{map:mat.map})
+   }
+   const mesh=new T.InstancedMesh(partGeo(v,i),materials[key],list.length)
+   const w=v.max[0]-v.min[0],d=v.max[2]-v.min[2]
+   list.forEach((sc,j)=>{
+    const k=model==='rock'?sc.s/max(w,d):sc.s
+    s3.set(k,sc.sy??k,sc.sz??k);if(model==='rock')s3.y*=.8+.4*((j*.618)%1)
+    m4.compose(p3.set(sc.x,sc.y,sc.z),qt.setFromAxisAngle(yAxis,sc.rot),s3);mesh.setMatrixAt(j,m4)
+   })
+   mesh.computeBoundingSphere();group.bounds=mesh.boundingSphere
+   mesh.frustumCulled=true;mesh.userData={group,depth:depthMats[key],main:materials[key]}
+   scene.add(mesh);meshes.push(mesh)
+  })
+  for(const m of meshes)if(m.userData.group.scan)m.userData.group.hide=true
+ }).catch(e=>console.warn('scans',e))
+ const ready=Promise.all([skyInfo,scanned]).then(()=>Promise.all(pending))
 
  // Sea surface with refraction tint from the analytic sea floor, foam and reflections.
  const sea=new T.Mesh(new T.CircleGeometry(430,96).rotateX(-PI/2),new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,
@@ -270,7 +385,7 @@ export function graphics(g){
   for(const m of meshes){
    const it=m.userData.item
    m.material=m.userData.depth
-   m.visible=it?it.active:filter(m.userData.group)
+   m.visible=it?it.active:!m.userData.group.hide&&filter(m.userData.group)
    if(it){m.position.copy(it.pos);m.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')}
   }
   gl.setRenderTarget(target);gl.clear();gl.render(scene,cam);gl.setRenderTarget(null)
@@ -298,7 +413,7 @@ export function graphics(g){
  const pass=(frag,extra={})=>new T.ShaderMaterial({uniforms:{src:{value:null},texel:{value:new T.Vector2()},...extra},depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D src;uniform vec2 texel;varying vec2 uv0;'+frag})
  const bright=pass(`void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<1.?-1.:1.)*texel;c+=texture2D(src,uv0+o).rgb;}c*=.25;
-  float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.95,2.2,l),1.);}`)
+  float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(1.3,3.,l),1.);}`)
  const blur=pass(`uniform vec2 axis;void main(){vec3 c=texture2D(src,uv0).rgb*.227;
   c+=(texture2D(src,uv0+axis*texel*1.385).rgb+texture2D(src,uv0-axis*texel*1.385).rgb)*.316;
   c+=(texture2D(src,uv0+axis*texel*3.23).rgb+texture2D(src,uv0-axis*texel*3.23).rgb)*.07;gl_FragColor=vec4(c,1.);}`,{axis:{value:new T.Vector2(1,0)}})
@@ -313,9 +428,9 @@ export function graphics(g){
    c=pow(c,vec3(1./2.2));
    float l=dot(c,vec3(.2126,.7152,.0722));
    c=mix(vec3(l),c,.88-night*.22);
-   c=mix(c,c*vec3(1.03,1.,.95),smoothstep(.45,1.,l));
-   c=mix(c,c*vec3(.93,.98,1.06),smoothstep(.45,0.,l));
-   vec2 v=uv0-.5;c*=1.-dot(v,v)*.62;
+   c=mix(c,c*vec3(1.015,1.,.975),smoothstep(.45,1.,l));
+   c=mix(c,c*vec3(.97,.99,1.03),smoothstep(.45,0.,l));
+   vec2 v=uv0-.5;c*=1.-dot(v,v)*.38;
    c+=(fract(sin(dot(uv0*vec2(1371.,977.)+tick,vec2(12.9898,78.233)))*43758.5)-.5)*grain;
    gl_FragColor=vec4(c,1.);}`,{glowA:{value:null},glowB:{value:null},glow:{value:1},grain:{value:.018},tick:{value:0},night:{value:0},exposure:{value:1.22}})
  function run(material,src,target,w,h,setup){
@@ -332,12 +447,26 @@ export function graphics(g){
   bloomC=new T.WebGLRenderTarget(w8,h8,fmt);bloomD=new T.WebGLRenderTarget(w8,h8,fmt)
   for(const t of [bloomA,bloomB,bloomC,bloomD])t.texture.minFilter=t.texture.magFilter=T.LinearFilter
  }
+ // Sky keyframes by sun height: the night sky is a dimmed daytime scan, aligned to the moon.
+ const keys=[['night',-.1],['golden',.2],['day',.55],['noon',.74]],moonDir=new T.Vector3(.42,.62,-.66).normalize()
+ function setSky(L){
+  const e=L.elevation,list=keys.filter(k=>skies[k[0]]?.tex?.image)
+  if(!list.length)return
+  let i=0;while(i<list.length-2&&e>list[i+1][1])i++
+  const a=list[i],b=list[min(i+1,list.length-1)],t=a===b?0:smooth(a[1],b[1],e)
+  const rot=(k,name)=>{const d=name==='night'?moonDir:L.sun;return k.sunAz/(2*PI)-Math.atan2(d.x,-d.z)/(2*PI)}
+  const A=skies[a[0]],B=skies[b[0]]
+  uni.skyA.value=A.tex;uni.skyB.value=B.tex;uni.skyRot.value.set(rot(A,a[0]),rot(B,b[0]),t,1);uni.skyRange.value.set(A.range,B.range)
+  const lit=smooth(-.12,.28,e),bright=.0045+.3*lit*lit+.06*smooth(.3,.74,e)
+  uni.skyTint.value.set(...mix3([.55,.72,1.25],[1,1,1],smooth(-.1,.1,e)).map(v=>v*bright))
+ }
  let farCenter=null,farSun=null,frame=0
  const center=new T.Vector3()
  function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)
+  setSky(L)
   uni.day.value=L.day;uni.warm.value=L.warm;uni.night.value=1-L.day
   uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
   camera.getWorldDirection(uni.front.value)
@@ -355,7 +484,7 @@ export function graphics(g){
   for(const m of meshes){
    const {item,group}=m.userData
    if(item){m.visible=item.active;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
-   m.visible=group.bounds.center.distanceTo(camera.position)<group.bounds.radius+(group.fine?[9,13,19,25,31,42]:[110,140,170,210,260,340])[q]
+   m.visible=!group.hide&&group.bounds.center.distanceTo(camera.position)<group.bounds.radius+(group.range||(group.fine?[9,13,19,25,31,42]:[110,140,170,210,260,340]))[q]
   }
   sea.position.x=camera.position.x;sea.position.z=camera.position.z
   gl.setRenderTarget(hdr);gl.clear();gl.render(scene,camera)
@@ -368,5 +497,5 @@ export function graphics(g){
   run(blur,bloomD.texture,bloomC,bloomC.width,bloomC.height,u=>u.axis.value.set(0,1.6))
   run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=bloomA.texture;u.glowB.value=bloomC.texture;u.glow.value=q>0?1:0;u.tick.value=frame++%97;u.night.value=1-L.day})
  }
- return {resize,draw}
+ return {resize,draw,ready}
 }
