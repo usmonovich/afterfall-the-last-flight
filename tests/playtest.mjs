@@ -104,14 +104,28 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  Object.assign(F,{x:201,z:40,y:10,rot:Math.PI,tilt:-.07,roll:0,u:28,sink:0,throttle:.1,air:true})
  assert(drive(()=>!F.air,()=>{const k={},want=fly.height()<2.5?.0:-.07;if(F.tilt<want-.01)k.ArrowDown=true;if(F.tilt>want+.01)k.ArrowUp=true;return k},20),'touchdown');console.log('touchdown at',F.z.toFixed(0));assert(F.on,'survived touchdown '+F.last)
  assert(drive(()=>F.u<.5,()=>({Space:true,KeyS:true}),30));run(.3)
- assert(game.state.flags.landing,'landing goal');assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),5)
+ assert(game.state.flags.landing,'landing goal');assert.equal(mission(game.state),29);assert.equal(chapter(game.state),6)
  action();assert(!game.seated()&&!F.on&&cam.x===156.3,'parked');assert(game.land.crafts[0].pos.equals(game.land.crafts[0].root))
  // A dive into the ground ends the flight and returns the aircraft to the hangar.
  move(156,89.55);action();action();Object.assign(F,{x:201,z:200,y:30,rot:Math.PI,tilt:-.5,u:40,air:true});const hp0=game.state.health
  drive(()=>!F.on,()=>({}),10);assert(!game.seated()&&game.state.health<hp0&&game.land.crafts[0].pos.equals(game.land.crafts[0].root),'crash resets')
- // Saves from before the flight chapter still load.
+ // Saves from before the flight chapters still load.
  const old=JSON.parse(JSON.stringify(game.snapshot()));old.times=old.times.slice(0,5)
- assert.equal(validate(old).times.length,6)
+ assert.equal(validate(old).times.length,7)
+ // The last chapter: look at the camp from the air, fuel, supplies, the radio and the flight east.
+ game.restore({...game.snapshot(),health:100});warp(156,84);move(156,89.55);action();action();assert(F.on)
+ Object.assign(F,{x:0,z:70,y:45,rot:0,tilt:0,roll:0,u:34,sink:0,throttle:.6,air:true});run(2.5)
+ assert(game.state.flags.flyover,'flyover '+F.z.toFixed(0)+' '+fly.height().toFixed(0));assert(F.on,'still flying '+F.last)
+ Object.assign(F,{x:201,z:100,y:0,tilt:0,roll:0,u:0,air:false,throttle:0});run(.2);action();assert(!game.seated())
+ const cans=game.land.items.filter(a=>a.type==='can');assert.equal(cans.length,3)
+ for(const c of cans){warp(c.pos.x+1.3,c.pos.z,c.pos.y>.5?.4:0);aim(c.pos);assert.match(tip,/Канистра/,tip+' at '+c.pos.toArray());action()}
+ assert(game.state.flags.fuel0&&game.state.flags.fuel1&&game.state.flags.fuel2)
+ warp(152.5,87.6);move(152.5,89.3);assert.match(tip,/бензин/,tip);action();assert(game.state.flags.refuel)
+ game.state.berries=2;game.state.fish=1;move(156,93);move(158,95.1);assert.match(tip,/припасы/,tip);action();assert(game.state.flags.pack&&!game.state.berries&&!game.state.fish)
+ move(156,93);move(156,89.55);action();assert(game.seated());assert.match(tip,/Радио/,tip);action('KeyR');assert(game.state.flags.radio)
+ action();assert(F.on);Object.assign(F,{x:300,z:100,y:80,rot:-Math.PI/2,tilt:0,roll:0,u:40,throttle:.8,air:true})
+ drive(()=>game.state.flags.depart,()=>({}),20);assert(game.state.flags.depart,'flew east '+F.x.toFixed(0))
+ assert(!game.seated()&&!F.on);assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
 }
 // Sea: wade in, float, dive, walk on the sea floor, run out of air, swim up.
 warp(0,-14);move(0,-26);assert(cam.z<-24,'wades in');warp(0,-38);run(2);console.log('swim',cam.y.toFixed(2),game.state.health)

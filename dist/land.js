@@ -254,6 +254,13 @@ export function world(tex,progress){
    for(let i=-8;i<8;i++){const a=i*.09,b=(i+1)*.09,w=.017-abs(a+.045)*.012;rod(P(a),P(b),max(.006,w),abs(a)<.1?0x2c2420:0x6e4a2c)}
    rod(P(-.72),P(.72),.0012,0xd9d4c4);rod([0,-.06,-.004],[0,.06,-.004],.021,0x2c2420)
   }
+  else if(type==='can'){
+   // A 20-litre steel jerrycan: pressed body, three-bar handle and a capped spout.
+   radius=.24;const red=0x9b2a1f
+   plain(0,0,0,.165,.45,.34,red);plain(0,.0,0,.172,.38,.27,0x7e2219)
+   for(const k of [-.07,0,.07])rod([0,.226,k-.012],[0,.226,k+.012],.018,red)
+   rod([0,.23,-.11],[0,.23,.11],.012,red);rod([0,.225,.13],[0,.29,.16],.024,0x5a5f5c);rod([0,.29,.16],[0,.31,.17],.028,0x2c3033)
+  }
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}
   items.push(item);if(type==='card')places.push(item)
@@ -800,6 +807,8 @@ export function world(tex,progress){
  set()
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
  prop('Законцовка «Авроры»',163.46,2.62,89.55,'tip')
+ // Fuel for the last flight: by the old road, in hangar A's store room and in the western cabin.
+ for(const [x,y,z] of [[-1.3,.225,39.5],[-26,.225,104.5],[-20.5,.625,31.5]])prop('Канистра с бензином',x,y,z,'can')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
