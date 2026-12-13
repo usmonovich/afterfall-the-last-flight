@@ -6,6 +6,7 @@
 // Renders fixed camera views with the WebGL renderer and posts JPEGs to the harness.
 import {textures,world} from '../dist/land.js'
 import {renderer} from '../dist/render.js'
+import {wild} from '../dist/wild.js'
 const send=(path,body)=>fetch(path,{method:'POST',body})
 for(const k of ['error','warn'])console[k]=(...a)=>send('/log',k+': '+a.map(String).join(' ').slice(0,6000))
 addEventListener('error',e=>send('/log','page: '+e.message))
@@ -30,9 +31,10 @@ try{
   ['strip',201,3.6,11,Math.PI,-.01,8.5],
   ['night',0,1.64,4,0,.05,23]
  ]
- const out=document.createElement('canvas')
+ const zoo=wild(map),out=document.createElement('canvas')
  for(const [name,x,y,z,yaw,pitch,hour] of list){
   const cam={x,y,z,yaw,pitch,fov:68,fire:name==='night',lamp:false,hour,clear:()=>true}
+  for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
   for(let i=0;i<3;i++){r.draw(cam,1+i*.016);await new Promise(f=>setTimeout(f,30))}
   r.draw(cam,1.05)
   const fx=r.canvas.parentElement.children[1]

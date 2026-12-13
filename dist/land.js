@@ -7,8 +7,15 @@ const range=(a,b)=>a+(b-a)*rand(),pick=a=>a[Math.floor(rand()*a.length)]
 export const shore=x=>-18-3.2*sin(x*.128)-1.4*sin(x*.38)
 export const waters=-.48,cabins=[[10,7,-1],[-21,33,1],[10,53,-1]]
 export const paths=[[0,-12,0,25,1.35],[0,21,0,96,2.9],[0,7,9,7,1.1],[0,33,-19,33,1],[0,53,10,53,1],[0,64,202,64,3.25],[158,64,158,87,3],[-6,-2,-3,-4,.95]]
-const airportArea=(x,z)=>x>-66&&x<82&&z>90&&z<260||x>140&&x<224&&z>0&&z<324
+export const airportArea=(x,z)=>x>-66&&x<82&&z>90&&z<260||x>140&&x<224&&z>0&&z<324
+// The sea floor: a sandy shelf you can walk on under water, then a drop-off into deep water.
+export const reef=-30
+export function seabed(x,z){
+ const d=z-shore(x),y=-1.5+(d+6)*.1-max(0,reef-d)*.42
+ return max(-15,y+(.13*sin(x*.9+z*.35)+.07*sin(x*2.3-z*1.7))*clamp(-(d+6)/6)+.6*sin(x*.07)*sin(z*.11)*clamp(-(d+10)/10))
+}
 export function terrain(x,z){
+ if(z-shore(x)<-6)return seabed(x,z)
  const sand=max(-1.5,min(0,(z-shore(x)-1.6)*.28))
  if(airportArea(x,z))return 0
  let hill=clamp(min(abs(x)-24,abs(z-64)-6,max(86-z,-x-68,x-85,z-265),max(137-x,x-226))/18)
@@ -18,7 +25,7 @@ function distance(x,z,[a,b,c,d]){
  const t=clamp(((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2))
  return hyp(x-a-t*(c-a),z-b-t*(d-b))
 }
-function grassAt(x,z){
+export function grassAt(x,z){
  let d=min(hyp(x+6,z+2)-2.2,hyp(x,z+4)-1.55,z-shore(x)-2.3)
  if(airportArea(x,z))return -1
  for(const path of paths)d=min(d,distance(x,z,path)-path[4])
@@ -35,7 +42,7 @@ export async function textures(progress){
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
- tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)})
+ tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
  // from full-detail Poly Haven scans by tools/bake.py.
@@ -135,7 +142,8 @@ export function world(tex,progress){
   let g=map.get(id)
   if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
-  const n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
+  let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
+  if(!Number.isFinite(n[0]))n=[0,1,0]
   const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...n)}
   vert(p,0,1,0);vert(q,1,1,1);vert(r,.5+!!t*.5,0,2);if(t){vert(p,0,1,0);vert(r,1,0,2);vert(t,0,0,3)}
   return g
@@ -190,6 +198,11 @@ export function world(tex,progress){
   }else if(type==='log'){radius=.086;beam([-.27,0,0],[.27,0,0],.085,white,'log',8)}
   else if(type==='rock'){radius=.093;stone(0,0,0,.127,.092,.12,white)}
   else if(type==='card'){radius=.14;label('post',0,0,0,.375,.235)}
+  else if(type==='battery'){radius=.14;plain(0,0,0,.34,.2,.19,0x2b2f31);for(const k of [-1,1])rod([k*.1,.1,0],[k*.1,.135,0],.022,0xb0874a)}
+  else if(type==='gauge'){radius=.08;rod([0,-.03,0],[0,.03,0],.075,0x22272a);plain(0,.032,0,.1,.004,.1,0xe6e0cf)}
+  else if(type==='tip'){radius=.35;plain(0,0,0,.9,.08,1.15,[.36,.59,.66]);plain(.46,0,0,.06,.05,1.05,0x8e9496)}
+  else if(type==='rod'){radius=.1;rod([-.82,0,0],[.6,0,0],.009,0x3a3f36);rod([.6,0,0],[.86,0,0],.017,0x8a6a44);rod([.5,-.03,0],[.5,-.03,.05],.032,0x5c6366);rod([-.82,0,0],[.86,0,0],.0015,0xd9d4c4)}
+  else if(type==='float'){radius=.03;rod([0,-.035,0],[0,0,0],.022,0xd8392b);rod([0,0,0],[0,.025,0],.02,0xf2efe6);rod([0,.025,0],[0,.07,0],.003,0xd8392b)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}
   items.push(item);if(type==='card')places.push(item)
@@ -202,12 +215,12 @@ export function world(tex,progress){
   for(const [a,b] of cabins)if(abs(a-x)<5.5&&abs(b-z)<4.4)v*=.62
   return mul(blend([1.29,1.22,1.04],[.76,1.03,.53],f),v)
  }
- for(let z=-28;z<360;){
-  const d=z<24?1:z<96?3:6
+ for(let z=-130;z<360;){
+  const d=z<-28?3:z<24?1:z<96?3:6
   for(let x=-150;x<270;){
-   const w=abs(x)<27&&z<24?1:z<96?3:6
+   const w=z<-28?3:abs(x)<27&&z<24?1:z<96?3:6
    const pts=[[x,z+d],[x+w,z+d],[x+w,z],[x,z]]
-   if(z+d>=shore(x)-6){
+   {
     const sand=z<shore(x)+4
     proxy=sand?'':'ground'
     const g=face(sand?'sand':'soil',...pts.map(([a,b])=>[a,terrain(a,b),b]),pts.map(a=>sand?white:terrainColor(...a)),w/4,d/4,[0,1,0])
@@ -505,6 +518,20 @@ export function world(tex,progress){
   else if(k<.84)scan('rock',x,y-.04,z,range(.18,.5),rand()*TAU,Math.floor(rand()*13))
  }
  progress(82)
+ // Soft shading for animals: average the normals of vertices that share a position and face the same way.
+ function smooth(map){
+  for(const g of map.values()){
+   const at=new Map(),n=g.norm,x=g.xyz
+   for(let i=0;i<x.length;i+=3){const k=Math.round(x[i]*2e3)+','+Math.round(x[i+1]*2e3)+','+Math.round(x[i+2]*2e3);if(!at.has(k))at.set(k,[]);at.get(k).push(i)}
+   const out=n.slice()
+   for(const list of at.values())for(const i of list){
+    let a=0,b=0,c=0
+    for(const j of list)if(n[i]*n[j]+n[i+1]*n[j+1]+n[i+2]*n[j+2]>.2){a+=n[j];b+=n[j+1];c+=n[j+2]}
+    const l=hyp(a,b,c)||1;out[i]=a/l;out[i+1]=b/l;out[i+2]=c/l
+   }
+   g.norm=out
+  }
+ }
  function finish(map){
   for(let g of map.values()){
    const geo=new T.BufferGeometry()
@@ -514,6 +541,161 @@ export function world(tex,progress){
    geo.computeBoundingSphere();g.geo=geo;g.bounds=geo.boundingSphere
   }
  }
+ // The sea: rocks and kelp on the shelf, fish and sharks. Own random stream, so the land stays the same.
+ seed=52817
+ for(let j=0;j<160;j++){
+  const x=range(-120,240),z=shore(x)+range(-58,-7),y=terrain(x,z),r=range(.35,1.9)
+  proxy='scan';stone(x,y-.1,z,r,r*.7,r*range(.8,1.2),[.62,.7,.66]);proxy=''
+  rock(x,y-.15,z,r,r)
+  if(r>.6)collide(x,y+r*.2,z,1.45*r,r*.5,1.4*r)
+ }
+ for(let j=0;j<900;j++){
+  const x=range(-80,200),z=shore(x)+range(-40,-6.5),y=terrain(x,z)-.05,h=min(range(.7,2.6),-.48-y-.35),col=mul(pick([[.42,.46,.2],[.36,.4,.17],[.5,.44,.22]]),range(.75,1.1)),a=rand()*TAU
+  for(let i=0;i<3;i++)sprout('grass',x+range(-.2,.2),y,z+range(-.2,.2),range(.25,.45),max(.2,h)*range(.7,1),a+i*1.05,col,range(-.3,.3))
+ }
+ const swimmers=[]
+ for(let k=0;k<8;k++){
+  const cx=range(-70,190),cz=shore(cx)+range(-34,-10),n=6+Math.floor(rand()*7),big=rand()<.4
+  for(let i=0;i<n;i++){const x=cx+range(-3,3),z=cz+range(-3,3);swimmers.push(creature(big?'Окунь':'Сельдь',big?'fish':'herring',x,max(terrain(x,z)+.6,-1.4)-rand()*.5,z))}
+ }
+ for(let k=0;k<4;k++){const x=range(-60,180),z=shore(x)-range(48,80);swimmers.push(creature('Акула','shark',x,-6-rand()*4,z))}
+ function creature(name,type,x,y,z){
+  const s0=s,c0=c,X=ox,Z=oz;map=new Map();set()
+  // Bodies point along -z. Vertex colours: dark back, pale belly.
+  const body=(L,W,H,back,belly,tail)=>{
+   const ring=t=>{const k=max(.08,Math.sin(Math.PI*min(1,t*1.08))**.8),zz=-L/2+t*L;return [...Array(8)].map((_,i)=>{const a=i*TAU/8;return [cos(a)*W*k,sin(a)*H*k,zz]})}
+   const col=p=>p[1]>0?back:p[1]<-H*.3?belly:blend(back,belly,.5)
+   for(let t=0;t<6;t++){const A=ring(t/6),B=ring((t+1)/6);for(let i=0;i<8;i++){const j=(i+1)%8;face('white',A[i],A[j],B[j],B[i],[col(A[i]),col(A[j]),col(B[j]),col(B[i])])}}
+   face('white',[0,0,L*.47],[0,tail,L*.5+tail*.9],[0,-tail,L*.5+tail*.9],null,back)
+  }
+  let r=.1
+  if(type==='herring'){r=.08;body(.26,.03,.045,[.26,.36,.4],[.85,.88,.86],.05)}
+  else if(type==='fish'){r=.14;body(.46,.06,.1,[.3,.34,.18],[.78,.74,.55],.09);face('white',[0,.08,-.05],[0,.16,.04],[0,.09,.12],null,[.25,.28,.15])}
+  else{r=1.1;body(2.9,.32,.38,[.34,.38,.42],[.86,.86,.84],.5);face('white',[0,.3,-.25],[0,.95,.25],[0,.33,.45],null,[.3,.34,.38]);for(const k of [-1,1])face('white',[k*.28,-.15,-.55],[k*1.05,-.42,-.05],[k*.26,-.18,-.05],null,[.32,.36,.4])}
+  const it={name,type,r,root:V(x,y,z),pos:V(x,y,z),rot:0,vel:V(),map,asleep:true,active:true,creature:true}
+  items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
+ }
+ // Land animals and birds, built from swept rings and moved by wild.js. Each animal is a
+ // body item plus jointed parts (legs, neck, tail, wings) that wild.js poses every frame.
+ seed=63421
+ const beasts=[]
+ function sweep(path,rad,col,sides=10,mat='fur'){
+  const P=path.map(p=>V(...p)),rings=[],n=P.length,C=p=>mul(typeof col==='function'?col(p):col,.9+.2*hash(p[0]*53+p[1]*17,p[2]*41))
+  for(let i=0;i<n;i++){
+   const d=P[min(i+1,n-1)].clone().sub(P[max(i-1,0)]).normalize()
+   const X=V().crossVectors(abs(d.y)>.95?V(0,0,1):up,d).normalize(),Y=V().crossVectors(d,X),[rx,ry]=rad[i]
+   rings.push([...Array(sides)].map((_,j)=>{const a=j*TAU/sides;return P[i].clone().addScaledVector(X,cos(a)*rx).addScaledVector(Y,sin(a)*ry).toArray()}))
+  }
+  for(let i=0;i<n-1;i++)for(let j=0;j<sides;j++){const k=(j+1)%sides,A=rings[i],B=rings[i+1];face(mat,A[j],A[k],B[k],B[j],[C(A[j]),C(A[k]),C(B[k]),C(B[j])])}
+  const a=P[0].toArray(),b=P[n-1].toArray()
+  for(let j=0;j<sides;j++){const k=(j+1)%sides;face(mat,rings[0][k],rings[0][j],a,null,C(a));face(mat,rings[n-1][j],rings[n-1][k],b,null,C(b))}
+ }
+ const leaf=(p,q,r,col)=>{face('white',p,q,r,null,col);face('white',q,p,r,null,col)}
+ const piece=(build,extra={})=>{
+  const s0=s,c0=c,X=ox,Z=oz;map=new Map();set();build()
+  const it={name:'',type:'beast',r:.2,root:V(),pos:V(),rot:0,tilt:0,roll:0,vel:V(),map,asleep:true,active:false,creature:true,...extra}
+  items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
+ }
+ const shade=(back,belly,line,patch)=>p=>p[1]>line?back:patch&&patch(p)||blend(back,belly,clamp((line-p[1])*12))
+ function animal(name,type,x,z,y=terrain(x,z)){
+  const limbs=[],L=(off,build,extra)=>{const it=piece(build,{name});limbs.push({it,off,...extra});return it}
+  let body,size=.3
+  if(type==='deer'){
+   size=.6
+   const back=[.43,.27,.15],belly=[.74,.64,.5],rump=p=>p[2]>.36&&p[1]<.98&&p[1]>.7?[.9,.86,.78]:null,dark=[.17,.13,.1]
+   body=piece(()=>{
+    sweep([[0,.84,.62],[0,.88,.42],[0,.88,.12],[0,.88,-.2],[0,.92,-.46],[0,.96,-.56]],[[.05,.06],[.15,.19],[.18,.23],[.17,.22],[.13,.19],[.07,.1]],shade(back,belly,.84,rump))
+    sweep([[0,.9,.6],[0,.88,.66],[0,.85,.68]],[[.03,.03],[.035,.03],[.01,.01]],[.9,.86,.8],6)
+   })
+   L([0,.98,-.5],()=>{
+    sweep([[0,-.05,.04],[0,.16,-.08],[0,.33,-.17]],[[.08,.11],[.065,.08],[.055,.065]],shade(back,belly,.14))
+    sweep([[0,.36,-.1],[0,.4,-.2],[0,.39,-.33],[0,.35,-.44]],[[.065,.075],[.07,.075],[.05,.055],[.022,.028]],p=>p[2]<-.4?dark:p[1]>.36?back:belly)
+    for(const k of [-1,1]){
+     leaf([k*.04,.45,-.16],[k*.15,.58,-.1],[k*.07,.48,-.08],[.36,.24,.15])
+     face('white',[k*.052,.42,-.29],[k*.055,.425,-.27],[k*.054,.405,-.27],null,dark)
+    }
+   },{neck:true})
+   for(const [lx,lz] of [[-.09,-.4],[.09,-.4],[-.09,.42],[.09,.42]])L([lx,.82,lz],()=>{
+    const knee=lz<0?.02:-.06
+    sweep([[0,.06,0],[0,-.3,lz<0?0:.06],[0,-.56,knee],[0,-.79,0],[0,-.81,-.02]],[[.06,.075],[.034,.04],[.022,.026],[.02,.022],[.012,.012]],p=>p[1]<-.74?dark:p[1]>-.2?back:blend(back,[.3,.22,.16],.5),6)
+   },{leg:lz<0?1:-1,side:lx>0?1:-1})
+  }else if(type==='hare'){
+   size=.22
+   const back=[.48,.4,.3],belly=[.84,.8,.72],dark=[.1,.08,.07]
+   body=piece(()=>{
+    sweep([[0,.12,.22],[0,.17,.15],[0,.185,.05],[0,.175,-.04],[0,.18,-.1],[0,.2,-.14]],[[.045,.05],[.1,.11],[.095,.105],[.075,.09],[.06,.075],[.045,.055]],shade(back,belly,.15),12)
+    sweep([[0,.21,-.12],[0,.245,-.17],[0,.26,-.22],[0,.25,-.28],[0,.225,-.32],[0,.21,-.335]],[[.045,.05],[.05,.056],[.052,.056],[.04,.042],[.02,.024],[.006,.008]],shade(back,belly,.23),10)
+    sweep([[0,.19,.21],[0,.2,.245],[0,.19,.27]],[[.025,.025],[.035,.035],[.012,.012]],[.95,.94,.92],6)
+    for(const k of [-1,1]){
+     sweep([[k*.025,.28,-.19],[k*.035,.38,-.15],[k*.045,.48,-.11],[k*.05,.53,-.095]],[[.018,.009],[.026,.009],[.018,.007],[.004,.003]],p=>p[1]>.47?dark:[.55,.46,.36],6)
+     sweep([[k*.055,.17,.15],[k*.07,.11,.13],[k*.07,.06,.1]],[[.05,.07],[.045,.05],[.03,.03]],back,8)
+     sweep([[k*.06,.025,.17],[k*.065,.018,.08],[k*.06,.014,-.01]],[[.026,.028],[.022,.018],[.012,.01]],back,6)
+     sweep([[k*.035,.14,-.1],[k*.038,.07,-.11],[k*.04,.012,-.13]],[[.019,.021],[.013,.013],[.011,.009]],back,6)
+     face('white',[k*.042,.265,-.24],[k*.044,.27,-.22],[k*.044,.252,-.22],null,dark)
+    }
+   })
+  }else if(type==='squirrel'){
+   size=.12
+   const back=[.46,.24,.11],belly=[.88,.78,.6]
+   body=piece(()=>{
+    sweep([[0,.06,.09],[0,.09,.04],[0,.1,-.03],[0,.11,-.07]],[[.025,.03],[.045,.05],[.04,.045],[.025,.03]],shade(back,belly,.08))
+    sweep([[0,.12,-.07],[0,.135,-.11],[0,.13,-.15],[0,.12,-.17]],[[.026,.028],[.031,.032],[.02,.022],[.006,.007]],shade(back,belly,.12))
+    for(const k of [-1,1]){
+     leaf([k*.014,.155,-.1],[k*.03,.195,-.09],[k*.024,.15,-.085],[.45,.2,.08])
+     sweep([[k*.025,.06,.06],[k*.03,.015,.05],[k*.028,.005,.02]],[[.02,.022],[.012,.012],[.008,.008]],back,5)
+     sweep([[k*.02,.08,-.05],[k*.022,.03,-.07],[k*.022,.005,-.08]],[[.01,.01],[.008,.008],[.006,.006]],back,5)
+     face('white',[k*.026,.14,-.13],[k*.027,.143,-.12],[k*.027,.133,-.12],null,[.05,.04,.03])
+    }
+   })
+   L([0,.07,.09],()=>sweep([[0,0,0],[0,.05,.07],[0,.14,.1],[0,.23,.07],[0,.27,0],[0,.25,-.04]],[[.025,.025],[.05,.045],[.058,.05],[.052,.046],[.036,.032],[.01,.01]],back,8),{tail:true})
+  }else{
+   // Birds: size L and wing span S per side.
+   const kind={gull:[.44,.56,[.95,.95,.94],[.97,.97,.96],[.62,.66,.7],[.12,.12,.13],[.95,.78,.2],.08],
+    crow:[.4,.44,[.36,.37,.38],[.4,.4,.41],[.12,.12,.13],[.06,.06,.07],[.08,.08,.08],.07],
+    thrush:[.21,.17,[.42,.32,.21],[.88,.8,.62],[.38,.28,.18],[.3,.22,.15],[.25,.2,.12],.05],
+    grouse:[.36,.25,[.42,.36,.3],[.66,.6,.52],[.38,.32,.26],[.3,.26,.22],[.15,.12,.1],.06]}[type]
+   const [S0,W,back,belly,wing,tip,beak,leg]=kind;size=S0
+   const k=S0,spot=type==='thrush'||type==='grouse'
+   body=piece(()=>{
+    sweep([[0,-.02*k,.5*k],[0,0,.28*k],[0,.02*k,-.05*k],[0,.08*k,-.32*k],[0,.13*k,-.44*k],[0,.13*k,-.55*k]],[[.04*k,.02*k],[.13*k,.12*k],[.16*k,.15*k],[.12*k,.12*k],[.1*k,.1*k],[.06*k,.06*k]],p=>{
+     const v=p[1]>.02*k?back:belly
+     return spot&&p[1]<0&&(Math.floor(p[0]*90)+Math.floor(p[2]*70))%3===0?mul(back,.7):type==='crow'&&p[2]<-.25*k?[.08,.08,.09]:v})
+    sweep([[0,.12*k,-.56*k],[0,.11*k,-.66*k],[0,.1*k,-.75*k]],[[.035*k,.03*k],[.02*k,.017*k],[.003,.003]],beak,6)
+    leaf([-.1*k,.01*k,.42*k],[.1*k,.01*k,.42*k],[0,.03*k,.85*k],type==='gull'?[.92,.92,.92]:mul(back,.8))
+    for(const s of [-1,1]){
+     face('white',[s*.08*k,.15*k,-.5*k],[s*.085*k,.16*k,-.48*k],[s*.084*k,.14*k,-.48*k],null,[.03,.03,.03])
+     sweep([[s*.05*k,-.08*k,0],[s*.05*k,-.08*k-leg*.6,.01*k],[s*.05*k,-.08*k-leg,.0]],[[.012*k,.012*k],[.006,.006],[.005,.005]],type==="crow"?beak:[.55,.42,.3],5)
+    }
+   })
+   for(const s of [-1,1])L([s*.1*k,.07*k,-.12*k],()=>{
+    const P=(x,z)=>[s*x,0,z],c0=wing,c1=blend(wing,tip,.5)
+    face('white',P(0,-.12*k),P(.5*W,-.1*k),P(.5*W,.2*k),P(0,.22*k),[c0,c0,c0,c0])
+    face('white',P(.5*W,-.1*k),P(W,.04*k),P(.8*W,.18*k),P(.5*W,.2*k),[c0,tip,c1,c0])
+    face('white',P(0,.22*k),P(.5*W,.2*k),P(.5*W,-.1*k),P(0,-.12*k),[c0,c0,c0,c0])
+    face('white',P(.5*W,.2*k),P(.8*W,.18*k),P(W,.04*k),P(.5*W,-.1*k),[c0,c1,tip,c0])
+   },{wing:s})
+  }
+  body.name=name;body.type=type;body.r=size;body.root.set(x,y,z);body.pos.set(x,y,z)
+  for(const l of limbs)l.it.root.set(x,y,z)
+  const b={name,type,body,limbs,home:V(x,y,z),size};beasts.push(b);return b
+ }
+ const open=(x,z)=>terrain(x,z)>.03&&z-shore(x)>4&&!airportArea(x,z)&&!cabins.some(([a,b])=>abs(x-a)<7&&abs(z-b)<6)&&!solid.some(b=>x>b.x0-.8&&x<b.x1+.8&&z>b.z0-.8&&z<b.z1+.8)
+ const find=(x0,x1,z0,z1,test=()=>true)=>{for(let i=0;i<60;i++){const x=range(x0,x1),z=range(z0,z1);if(open(x,z)&&test(x,z))return [x,z]}return null}
+ const spawn=(name,type,n,area,test)=>{for(let i=0;i<n;i++){const p=find(...area,test);if(p)animal(name,type,...p)}}
+ spawn('Косуля','deer',3,[86,136,100,300],(x,z)=>grassAt(x,z)>3)
+ spawn('Косуля','deer',3,[-55,60,20,88],(x,z)=>grassAt(x,z)>2.5)
+ spawn('Заяц-беляк','hare',10,[-60,136,-4,300],(x,z)=>grassAt(x,z)>1.5)
+ const pines=trees.filter(t=>t[2]>.3)
+ for(let i=0,n=0;i<80&&n<10;i++){const [tx,tz]=pick(pines),a=rand()*TAU,x=tx+cos(a)*1.5,z=tz+sin(a)*1.5;if(open(x,z)||terrain(x,z)>.03&&z-shore(x)>4&&!solid.some(b=>x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2)){animal('Белка','squirrel',x,z);n++}}
+ spawn('Рябчик','grouse',5,[-32,32,-5,90],(x,z)=>grassAt(x,z)>1.5)
+ spawn('Певчий дрозд','thrush',12,[-32,32,-10,92],(x,z)=>grassAt(x,z)>.6)
+ spawn('Серая ворона','crow',6,[60,140,62,100])
+ for(let i=0;i<10;i++){const x=range(-100,230),z=shore(x)+range(-6,8);animal('Серебристая чайка','gull',x,z,max(terrain(x,z),-.48)+range(5,14))}
+ // Parts for the repair of the Aurora, and her new wing tip (shown once fitted).
+ set()
+ prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
+ prop('Законцовка «Авроры»',163.42,2.6,89.45,'tip')
+ prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
   if(!g.ground&&g.mat!=='sand')continue
@@ -522,8 +704,8 @@ export function world(tex,progress){
    g.norm[i]=-dx/l;g.norm[i+1]=2*e/l;g.norm[i+2]=-dz/l
   }
  }
- finish(batches);items.forEach(v=>finish(v.map))
- return {tex,batches,solid,items,places,trees,lights,shelter,scans,splat:splat(trees)}
+ finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

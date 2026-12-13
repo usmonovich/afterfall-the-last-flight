@@ -1,13 +1,13 @@
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
-import {goals,chapter,mission,names,pages,scenes,intro,boundaries} from './story.js'
+import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
 const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
 let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
 const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
-const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':'Свободное исследование'
+const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':names[13]
 const loc=(x,z)=>Math.abs(x-10)<4&&Math.abs(z-7)<4?'Метеостанция':x>182?'Взлётная полоса':x>141&&z>71&&z<115?'Ангар B':z>=96&&z<=256&&x<78&&x> -62?'Ангар A':z<16?'Побережье':z<64?'Посёлок':'Сосновый лес'
 const levels=['Исследователь','Выживший','Реализм']
 const choice=(cmd,label,sub='')=>'<button class="choice" data-go="'+cmd+'"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><b>›</b></button>'
@@ -25,7 +25,7 @@ const ui={
  notice(msg,ms=3700){clearTimeout(tipTimer);$('notice').textContent=msg;$('notice').hidden=false;tipTimer=setTimeout(()=>$('notice').hidden=true,ms)},
  chapter(title){
   const i=names.indexOf(title)
-  $('chapter').innerHTML='<small>'+(i>=0?'ЭПИЗОД '+['I','II','III'][i]:'ИССЛЕДОВАНИЕ')+'</small>'+title
+  $('chapter').innerHTML='<small>'+(i>=0&&i<3?'ЭПИЗОД '+['I','II','III'][i]:i===13?'ЭПИЗОД 14':'ИССЛЕДОВАНИЕ')+'</small>'+title
   $('chapter').style.opacity=1;clearTimeout(chapterTimer);chapterTimer=setTimeout(()=>$('chapter').style.opacity=0,3200)
  },
  hud(s,cam,fps,stats){
@@ -37,6 +37,10 @@ const ui={
   let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
   if($('compass').textContent!==txt)$('compass').textContent=txt
   for(const k of ['health','water','food','stamina']){let n=Math.ceil(s[k]);if($(k).style.width!==n+'%'){$(k).style.width=n+'%';$(k+'N').textContent=n}}
+  const air=cam.air??1,show=cam.under||air<1,el=$('air')
+  if(el.hidden===show)el.hidden=!show
+  if(show){const n=Math.ceil(air*10),txt='<i></i>'.repeat(n)+'<i class="pop"></i>'.repeat(10-n);if(el.dataset.n!==String(n)){el.dataset.n=n;el.innerHTML=txt}}
+  if(game.cpu)world.classList.toggle('under',!!cam.under)
   if(!$('debug').hidden)$('debug').textContent=(game.cpu?'Canvas':'WebGL 2')+'  '+fps+' FPS\n'+stats[0]+' × '+stats[1]+'   '+stats[2]+' вызовов\n'+loc(cam.x,cam.z)+'\n'+[cam.x,cam.y,cam.z].map(x=>x.toFixed(2)).join('  ')
  },
  read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
@@ -151,12 +155,12 @@ function panel(where,title,html,wide=false){
 }
 function back(){
  if(tab==='death')return
- if(tab==='pause'||tab==='read'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'){if(started){resume();return}}
+ if(tab==='pause'||tab==='read'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'||tab==='atlas'){if(started){resume();return}}
  if(started&&game.state.health<=0){ui.dead();return}
  if(menuContext||!started)front()
  else open('pause')
 }
-const actions=[['resume','Вернуться в игру'],['save','Сохранить игру'],['load','Загрузить игру'],['journal','Дневник'],['map','Карта'],['inventory','Рюкзак'],['build','Поставить укрытие'],['episodes','Эпизоды'],['settings','Настройки'],['controls','Управление'],['home','Главное меню']]
+const actions=[['resume','Вернуться в игру'],['save','Сохранить игру'],['load','Загрузить игру'],['journal','Дневник'],['map','Карта'],['inventory','Рюкзак'],['atlas','Атлас природы'],['build','Поставить укрытие'],['episodes','Эпизоды'],['settings','Настройки'],['controls','Управление'],['home','Главное меню']]
 function open(k){
  const s=started?game.snapshot():latest()||initial(),i=chapter(s),h=mission(s)
  const p=(title,text,wide)=>panel(k,title,text,wide)
@@ -173,21 +177,23 @@ function open(k){
  }
  if(k==='episodes'){
   p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам.</p><div class="episodes">'+names.map((n,j)=>{
-   const list=j<3?goals.slice(boundaries[j],boundaries[j+1]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=j>=3||j>i
-   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(j>=3?'В разработке':j>i?'Закрыт':j<i?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(j<3?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor(s.times[j]/60)+' мин</small>':'')+'</div></article>'
+   const open=j<3||j===13,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):j===13?goals.slice(boundaries[4],boundaries[5]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=j===13?i<4:j>=3||j>i
+   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor(s.times[j===13?4:j]/60)+' мин</small>':'')+'</div></article>'
   }).join('')+'</div>',true)
  }
  if(k==='journal'||k==='achieve'){
-  let list=k==='journal'?goals.slice(boundaries[Math.min(i,3)],boundaries[Math.min(i+1,4)]):goals
+  let list=k==='journal'?goals.slice(boundaries[Math.min(i,4)],boundaries[Math.min(i+1,5)]):goals
   let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
   txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
+  txt+='<h3>Природа острова</h3>'+nature.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
   if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.keys(pages).filter(q=>s.flags[q]).map(q=>'<p>'+pages[q]+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
   p(k==='journal'?'Дневник':'Достижения',txt)
  }
- if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
+ if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Рыба',(s.fish||0)+' шт.')+line('Мясо дичи',(s.meat||0)+' порц.')+line('Удочка',s.flags.rod?'Есть':'Нет')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
- if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join(''))
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
+ if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join(''),true)
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Удочка: закинуть · подсечь','E у воды'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
@@ -195,7 +201,7 @@ function open(k){
   p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
  }
  if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. За границей схемы она остаётся у края.</p>');chart(s)}
- if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.3.0</p><p>Доступны три эпизода и исследование двух аэродромов. Восстановление «Авроры» и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
+ if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.5.0</p><p>Доступны три эпизода, исследование двух аэродромов и море: можно плавать, нырять и ходить по дну. На острове живут косули, зайцы, белки и птицы, есть рыбалка, охота и атлас природы. Начат ремонт «Авроры»: кабина, поиск деталей и их установка. Расчистка полосы и полёт запланированы для следующих версий. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
  if(k==='exit')p('AFTERFALL','<p>Можно закрыть вкладку. До встречи на побережье.</p>'+choice('home','В главное меню'))
 }
 
@@ -337,7 +343,7 @@ window.onkeydown=e=>{
   if(key==='ArrowRight')$('next').click()
   return
  }
- const tabs={KeyM:'map',KeyJ:'journal',KeyH:'health',KeyK:'skills',Tab:'inventory',KeyP:'episodes'}
+ const tabs={KeyM:'map',KeyJ:'journal',KeyH:'health',KeyK:'skills',Tab:'inventory',KeyP:'episodes',KeyN:'atlas'}
  if(!active){
   if(tab&&(key==='Escape'||tabs[key]===tab)){e.preventDefault();back();return}
   if(!tab&&['ArrowDown','ArrowUp'].includes(key)){
