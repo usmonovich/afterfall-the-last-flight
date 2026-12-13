@@ -120,7 +120,8 @@ async function prepare(){
   game=await create(opts,p=>$('loading').querySelector('progress').value=p,ui,sound)
   return true
  }catch(e){
-  console.error(e);panel('error','Не удалось загрузить мир','<p>Проверь соединение и обнови страницу.</p>'+choice('reload','Обновить'))
+  console.error(e);const why=String(e&&e.message||e).slice(0,160).replace(/[<>&]/g,'')
+  panel('error','Не удалось загрузить мир','<p>Проверь соединение и обнови страницу.</p><p style="opacity:.55;font-size:.8em">'+why+'</p>'+choice('reload','Обновить'))
   return false
  }finally{loading=false;$('loading').hidden=true}
 }
