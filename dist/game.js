@@ -4,6 +4,8 @@ import * as T from './three.js'
 import {textures,world,terrain,shore,paths,cabins,clamp,sin,cos,hyp,max,min,abs,TAU} from './land.js'
 import {renderer} from './render.js'
 import {fauna,WATER} from './fauna.js'
+import {wild,huntable} from './wild.js'
+import {species} from './story.js'
 export async function create(opts,load,ui,audio){
  const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
  const land=world(tex,load),{solid,items,places}=land
@@ -12,8 +14,8 @@ export async function create(opts,load,ui,audio){
  const engine=renderer(land,document.getElementById('world'),opts)
  load(90);await engine.ready
  load(94)
- const sea=fauna(land)
- let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false
+ const sea=fauna(land),zoo=wild(land)
+ let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false,stance={crouch:false,run:false},fishing=null,lastLook=0
  const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()
  const grid=new Map(),cell=(x,z)=>Math.floor(x/8)*4096+Math.floor(z/8)
  for(let b of solid)for(let x=Math.floor(b.x0/8)-1;x<=Math.floor(b.x1/8)+1;x++)for(let z=Math.floor(b.z0/8)-1;z<=Math.floor(b.z1/8)+1;z++){
@@ -41,8 +43,9 @@ export async function create(opts,load,ui,audio){
  ['seat','Сесть в кресло «Авроры»',156.5,89.4,1.45],['repair','Установить детали',163.3,89.4,1.9]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
- const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip'}
- for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture=true}
+ const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture=true;if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
+ const bobber=items.find(it=>it.gear)
  let seated=false
  const cockpit=()=>pages.seat+'<br><br>'+parts.map(([f,n])=>n[0].toUpperCase()+n.slice(1)+': '+(state.flags.repair?'установлен':state.flags[f]?'в рюкзаке':'нет')).join('<br>').replace('Законцовка крыла: установлен','Законцовка крыла: установлена').replace('Законцовка крыла: нет','Законцовка крыла: не найдена')
  for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
@@ -68,12 +71,13 @@ export async function create(opts,load,ui,audio){
   state=structuredClone(data)
   const {x,z,yaw,pitch,ground,hour,fire,lamp}=state
   Object.assign(cam,{x,z,y:ground+1.64,yaw,pitch,hour,fire,lamp})
-  held=focus=null;seated=false;diving=false;air=1;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
+  held=focus=null;seated=false;diving=false;air=1;fishing=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=state.items[id(it)]
    if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3];if(it!==shelter&&it.active)it.asleep=false}
    if(it.fixture){it.pos.copy(it.root);it.active=!!state.flags.repair;it.asleep=true}
+   if(it.gear||it.creature)it.active=false
   }
   move(0);inspect();lastSave=t
  }
@@ -127,6 +131,7 @@ export async function create(opts,load,ui,audio){
   const wet=height<WATER-.35,deep=terrain(cam.x,cam.z)<WATER-1.45,swimming=wet&&deep&&(!grounded||diving)
   let run=keys.ShiftLeft||keys.ShiftRight||hyp(stick.x,stick.y)>.95
   run=run&&state.stamina>4&&!crouch
+  stance.crouch=!!crouch;stance.run=!!run&&hyp(f,s)>.2
   let rate=(swimming?(run?3.7:2.3):wet?(run?3.3:2.2):crouch?1.45:run?8.4:3.15)/max(1,hyp(f,s)),k=1-Math.exp(-dt*14)
   state.stamina=clamp(state.stamina+dt*(run&&(f||s)?-6.5:swimming?1:10),0,100)
   const S=sin(cam.yaw),C=cos(cam.yaw),under=cam.y<WATER-.05
@@ -189,7 +194,7 @@ export async function create(opts,load,ui,audio){
  function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
  function release(toss){
   if(!held)return
-  let it=held;held=null;it.skips=0
+  let it=held;held=null;it.skips=0;it.hunted=false
   it.asleep=false;it.vel.copy(dir).multiplyScalar(toss?(it.type==='log'?8.4:12.2):1.08);it.vel.y+=toss?1.42:0
   it.vel.x+=speedX*.72;it.vel.z+=speedZ*.72
   it.pos.copy(eye).addScaledVector(dir,.19).addScaledVector(up,-.12)
@@ -211,6 +216,8 @@ export async function create(opts,load,ui,audio){
    const code=it.record;mark(code);save();ui.read(it.name,pages[code]);return
   }else if(it.task){
    const q=it.task
+   if(q==='cast'){cast();inspect();return}
+   if(q==='reel'){reel();inspect();return}
    if(q==='water'){state.water=100;mark(q);audio.effect('splash',.52);ui.notice('Жажда утолена')}
    if(q==='food'){
     if(state.harvest===state.day)return ui.notice('Здесь снова будут ягоды завтра')
@@ -231,6 +238,10 @@ export async function create(opts,load,ui,audio){
     if(!cam.fire){
      if(!state.flags.timber&&state.wood<1)return ui.notice('Нужна сухая ветка. Собери её клавишей F.')
      cam.fire=true;mark('fire','Костёр разгорелся')
+    }else if(state.meat>0){
+     state.meat--;state.food=min(100,state.food+60);state.health=min(100,state.health+6);mark('cook');ui.notice('Мясо зажарено. Сытость восстановлена.')
+    }else if(state.fish>0){
+     state.fish--;state.food=min(100,state.food+42);mark('cook');ui.notice('Рыба зажарена на углях. Сытость восстановлена.')
     }else if(state.berries>0){
      state.berries--;state.food=min(100,state.food+48);mark('cook');ui.notice('Горячие ягоды готовы. Сытость восстановлена.')
     }else{cam.fire=false;ui.notice('Костёр погас')}
@@ -274,6 +285,48 @@ export async function create(opts,load,ui,audio){
   if(hit&&v.lengthSq()<.115){it.asleep=true;v.set(0,0,0)}
   if(p.x< -112||p.x>245||p.z>329||p.z<-32||p.y<-2){it.asleep=true;it.pos.copy(it.root);v.set(0,0,0);it.rot=it.roll=0}
  }
+ // Fishing: look at the sea with the rod in the backpack, cast with E, strike with E when it bites.
+ const castPoint=()=>{
+  if(!state.flags.rod||seated||held||fishing||height<WATER-.35)return null
+  const S=sin(cam.yaw),C=cos(cam.yaw)
+  for(const d of [clamp(9+cam.pitch*12,4,13),7,5]){const x=cam.x+S*d,z=cam.z-C*d;if(terrain(x,z)<WATER-.6)return [x,z]}
+  return null
+ }
+ function cast(){
+  const p=castPoint();if(!p)return
+  const school=land.swimmers.some(f=>f.type!=='shark'&&hyp(f.pos.x-p[0],f.pos.z-p[1])<18),skill=state.flags['caught:fishing']||0,h=cam.hour
+  fishing={x:p[0],z:p[1],from:[cam.x,cam.z],bite:0,wait:(4+Math.random()*9)*(school?.55:1)*(h>5&&h<8.5||h>18&&h<21?.7:1)*max(.55,1-skill*.03)}
+  bobber.active=true;bobber.pos.set(p[0],WATER,p[1]);audio.effect('splash',.22);ui.notice('Поплавок на воде. Жди поклёвку',1600)
+ }
+ function reel(){
+  if(!fishing)return
+  if(fishing.bite>0){
+   const skill=state.flags['caught:fishing']||0
+   if(Math.random()<.62+min(.3,skill*.03)){
+    const deep=terrain(fishing.x,fishing.z)<-2.5,name=deep?(Math.random()<.5?'Пойман окунь':'Поймана камбала'):(Math.random()<.6?'Поймана сельдь':'Пойман бычок')
+    state.fish++;state.flags['caught:fishing']=skill+1;mark('fish');audio.effect('splash',.4)
+    ui.notice(name+'! Рыбы в рюкзаке · '+state.fish+'. Пожарь её на костре')
+   }else ui.notice('Сорвалась. Закинь ещё раз')
+  }else ui.notice('Удочка смотана',1200)
+  fishing=null;bobber.active=false;save()
+ }
+ function angle(dt){
+  if(!fishing)return
+  if(hyp(cam.x-fishing.from[0],cam.z-fishing.from[1])>1.6||height<WATER-.35||seated){fishing=null;bobber.active=false;return}
+  if(fishing.bite>0){fishing.bite-=dt;if(fishing.bite<=0){ui.notice('Рыба сорвалась',1400);fishing.wait=3+Math.random()*7}}
+  else{fishing.wait-=dt;if(fishing.wait<=0){fishing.bite=1.4;audio.effect('plop',.7);ui.notice('Клюёт! Жми E',1300)}}
+  bobber.pos.set(fishing.x,WATER-.005+.012*sin(t*2.1)-(fishing.bite>0?.05*abs(sin(t*16)):0),fishing.z)
+ }
+ // Hunting: a thrown stone or branch that reaches a hare or a grouse. Skill raises the odds.
+ function hunt(it){
+  const b=zoo.hit(it.pos,it.r);if(!b)return
+  it.hunted=true;it.vel.multiplyScalar(.25)
+  const skill=state.flags['caught:game']||0,name=b.type==='hare'?'Заяц':'Рябчик'
+  if(Math.random()<.55+min(.35,skill*.05)){
+   zoo.remove(b);state.meat++;state.flags['caught:game']=skill+1;state.flags['caught:'+b.type]=(state.flags['caught:'+b.type]||0)+1;state.flags['seen:'+b.type]=true
+   mark('hunt');ui.notice(name+' добыт. Мясо в рюкзаке · '+state.meat+'. Приготовь его на костре');save()
+  }else{zoo.scare(b,cam);ui.notice('Промах. '+(b.type==='hare'?'Заяц убежал':'Рябчик улетел'),1500)}
+ }
  function inspect(){
   focus=null;let best=10
   if(seated){focus={task:'unseat',name:'Встать с кресла'};ui.tip('E  Встать с кресла    ·    Мышь — осмотр кабины',false);return}
@@ -282,10 +335,11 @@ export async function create(opts,load,ui,audio){
    if(d>r||d>=best||height>1.6)continue
    if(task==='repair'&&state.flags.repair)continue
    if(task==='food'&&state.harvest===state.day)continue
-   if(task==='fire'&&cam.fire)name=state.berries?'Приготовить ужин':'Потушить костёр'
+   if(task==='fire'&&cam.fire)name=state.meat?'Пожарить мясо':state.fish?'Пожарить рыбу':state.berries?'Приготовить ужин':'Потушить костёр'
    focus={task,name};best=d
   }
   if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
+  if(fishing)focus={task:'reel',name:fishing.bite>0?'Подсечь!':'Смотать удочку'}
   best=focus?.task ? .38 : 10
   for(const it of items){
    if(it===held||!it.active||it===shelter||it.fixture||it.creature)continue
@@ -298,6 +352,7 @@ export async function create(opts,load,ui,audio){
    if(it.type==='log'&&dist<1.93&&along>-.18&&cam.pitch<-.09)rank=min(.22,rank)
    if((rank<.27+dist*.075&&along>0||rank<0)&&rank<best&&canSee(it.pos.x,it.pos.y,it.pos.z)){focus=it;best=rank}
   }
+  if(!focus&&!held&&castPoint())focus={task:'cast',name:'Закинуть удочку'}
   if(held){
    held.pos.copy(eye).addScaledVector(dir,reach).addScaledVector(right,.246).addScaledVector(up,-.212+.013*sin(t*2.1))
    if(!canSee(held.pos.x,held.pos.y,held.pos.z))held.pos.lerp(eye,.42)
@@ -320,6 +375,16 @@ export async function create(opts,load,ui,audio){
    if(e==='bite'){s.health=max(0,s.health-26);audio.effect('splash',1);ui.notice('Акула укусила! Плыви к берегу')}
    if(e==='shark')ui.notice('Акула рядом. На мелководье она не заплывёт')
   }
+  const me={crouch:stance.crouch,run:stance.run,view:p=>{diff.subVectors(p,eye);const d=diff.length();return d>0&&diff.dot(dir)/d>.8&&canSee(p.x,p.y+.15,p.z)}}
+  for(const [e,d] of zoo.step(dt,cam,t,me)){const v=1-d/60;if(v>0)audio.effect(e,v)}
+  angle(dt)
+  if(t-lastLook>.5){
+   lastLook=t
+   const meet=(type,name)=>{if(s.flags['seen:'+type])return;s.flags['seen:'+type]=true;ui.notice('Новая запись в атласе природы: '+name+' · N',2600)}
+   for(const b of zoo.list)if(b.seen)meet(b.type,b.name)
+   if(cam.under)for(const f of land.swimmers)if(f.active&&hyp(f.pos.x-cam.x,f.pos.y-cam.y,f.pos.z-cam.z)<(f.type==='shark'?18:8))meet(f.type,f.name)
+   if(Object.keys(s.flags).filter(k=>k.startsWith('seen:')).length>=5)mark('watch','Пять видов животных в атласе природы')
+  }
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
   if(cam.z>21&&cam.z<96&&abs(cam.x)<3.5)mark('road')
@@ -339,7 +404,7 @@ export async function create(opts,load,ui,audio){
   }
   survive(dt);if(failed)return
   for(let i=0,N=max(1,Math.ceil(dt*85));i<N;i++){
-   move(dt/N);for(let it of items)if(!it.asleep)stepItem(it,dt/N)
+   move(dt/N);for(let it of items)if(!it.asleep){stepItem(it,dt/N);if(!it.hunted&&(it.type==='rock'||it.type==='log')&&it.vel.lengthSq()>9)hunt(it)}
   }
   inspect();audio.mix(cam,t);engine.draw(cam,t)
   frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
@@ -372,5 +437,5 @@ export async function create(opts,load,ui,audio){
  }
  function refresh(){engine.update();if(!active)engine.draw(cam,t)}
  move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
- return {seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+ return {zoo,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
 }

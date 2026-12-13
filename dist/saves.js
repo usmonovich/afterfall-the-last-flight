@@ -1,8 +1,11 @@
 const key='afterfall.the-last-flight.'
-export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,harvest:0,time:0,times:[0,0,0,0,0]})
+export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,fish:0,meat:0,harvest:0,time:0,times:[0,0,0,0,0]})
+const added=['fish','meat']
 export function validate(data){
  if(!data||data.version!==1||![0,1,2].includes(data.mode))return null
+ // Keys added after the first release may be missing from older saves; they start at zero.
  for(let [key,value] of Object.entries(initial())){
+  if(added.includes(key)&&data[key]===undefined)continue
   if(typeof value==='number'&&!Number.isFinite(data[key]))return null
   if(typeof value==='boolean'&&typeof data[key]!=='boolean')return null
  }

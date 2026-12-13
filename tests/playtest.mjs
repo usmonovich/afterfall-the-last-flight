@@ -81,6 +81,36 @@ aim(stone.pos);action();assert(game.held());cam.pitch=.3;run();game.release(true
 assert(stone.asleep)
 warp(0,4);move(-6,4);assert(cam.x> -1.7)
 warp(0,4);action('Space');assert(cam.y>1.85);run(1)
+// Wildlife: models are sound, animals flee, the squirrel climbs, birds take off.
+for(const it of game.land.items)if(it.creature)for(const g of it.map.values())assert(g.norm.every(Number.isFinite)&&g.xyz.every(Number.isFinite),'animal geometry')
+const zoo=game.zoo.list,kinds=new Set(zoo.map(b=>b.type));console.log('animals',zoo.length,[...kinds].join(','))
+for(const t of ['deer','hare','squirrel','grouse','thrush','crow','gull'])assert(kinds.has(t),t)
+const nearest=(type,x=cam.x,z=cam.z)=>zoo.filter(b=>b.type===type&&!b.gone).sort((a,b)=>Math.hypot(a.body.pos.x-x,a.body.pos.z-z)-Math.hypot(b.body.pos.x-x,b.body.pos.z-z))[0]
+let hare=nearest('hare',0,20);warp(hare.body.pos.x,hare.body.pos.z+5);aim(hare.body.pos);const h1=hare.body.pos.clone();run(2)
+console.log('hare fled',h1.distanceTo(hare.body.pos).toFixed(1));assert(h1.distanceTo(hare.body.pos)>4,'hare flees')
+let deer=nearest('deer',100,200);warp(deer.body.pos.x+40,deer.body.pos.z);run(1);const d1=deer.body.pos.clone();warp(deer.body.pos.x+12,deer.body.pos.z);run(2.5)
+console.log('deer fled',d1.distanceTo(deer.body.pos).toFixed(1));assert(d1.distanceTo(deer.body.pos)>6,'deer bolts');assert(deer.limbs.some(l=>Math.abs(l.swing||0)>.2),'legs move')
+const sq=nearest('squirrel',0,40);warp(sq.body.pos.x+2.2,sq.body.pos.z+2.2);run(5)
+const {terrain}=await import('../dist/land.js')
+console.log('squirrel',sq.state,(sq.body.pos.y-terrain(sq.body.pos.x,sq.body.pos.z)).toFixed(1));assert(sq.state==='up'||sq.state==='climb','squirrel climbs');assert(sq.body.pos.y-terrain(sq.body.pos.x,sq.body.pos.z)>2,'up the trunk')
+const bird=nearest('thrush',0,40);warp(bird.home.x+1.5,bird.home.z+1.5);run(.6);const by=bird.body.pos.y;run(.6);console.log('thrush',bird.state,(bird.body.pos.y-by).toFixed(2));assert(bird.state==='fly','bird takes off')
+assert(zoo.some(b=>b.type==='gull'&&b.body.active),'gulls over the shore')
+// Hunting: a thrown stone that reaches a hare.
+const rnd=Math.random;Math.random=()=>.05
+hare=nearest('hare',60,150);warp(hare.home.x+30,hare.home.z);run(.3)
+const rock=game.land.items.find(a=>a.type==='rock');rock.pos.set(hare.body.pos.x+.4,hare.body.pos.y+.2,hare.body.pos.z);rock.asleep=false;rock.hunted=false;rock.vel.set(-8,0,0);run(.2)
+console.log('hunt',game.state.meat,notice);assert(game.state.meat===1&&game.state.flags.hunt&&!hare.body.active,'hare caught')
+// Fishing: pick up the rod, cast, strike when it bites, cook the catch.
+const rodItem=part('Удочка');warp(2.4,-3.6);move(2.4,-4.4);aim(rodItem.pos);assert.match(tip,/Удочка/,tip);action();assert(game.state.flags.rod)
+warp(0,-16);cam.yaw=0;cam.pitch=-.15;run(.3);assert.match(tip,/Закинуть/,tip);action();assert(game.fishing(),'cast')
+let waited=0;while(!(game.fishing()?.bite>0)&&waited<30){run(.25);waited+=.25}
+console.log('bite after',waited);assert.match(tip,/Подсечь/,tip);action();console.log(notice);assert(game.state.fish===1&&game.state.flags.fish,'fish caught')
+Math.random=rnd
+warp(-3.9,-2.2);move(-4.72,-3.48);console.log(tip);if(!/Пожарить/.test(tip)){action()}
+assert.match(tip,/Пожарить мясо/,tip);action();assert.equal(game.state.meat,0);assert.match(tip,/Пожарить рыбу/,tip);action();assert.equal(game.state.fish,0)
+assert(Object.keys(game.state.flags).some(k=>k.startsWith('seen:')),'atlas')
+console.log('atlas',Object.keys(game.state.flags).filter(k=>k.startsWith('seen:')).join(' '))
+const old={...game.snapshot()};delete old.fish;delete old.meat;assert(validate(old)?.fish===0,'older saves still load')
 assert(game.save('1'));game.restore(get('1'));assert(game.land.shelter.active&&part('Законцовка «Авроры»').active&&!part('Аккумулятор').active)
 assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',game.snapshot()));files.set('afterfall.the-last-flight.auto','{');assert(latest())
 console.log('All routes, physics and persistence passed')
