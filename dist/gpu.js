@@ -384,7 +384,7 @@ export function graphics(g){
    vec3 n=normalize(vec3(-g.x,1.,-g.y));
    if(submerged>.5){
     // From below: the sky shows through a bright window overhead, elsewhere the surface mirrors the sea.
-    vec3 m=normalize(vec3(g.x,-1.,g.y)),tr=refract(dir,m,1.33);
+    vec3 m=normalize(vec3(g.x*.35,-1.,g.y*.35)),tr=refract(dir,m,1.33);
     vec3 col=dot(tr,tr)<.01?waterFog(vec3(0.,.35,0.))*.85:skyColor(normalize(tr))*.9+lightColor*pow(max(dot(normalize(tr),sunDir),0.),180.)*5.;
     col=mix(col,waterFog(dir),smoothstep(.62,.5,dir.y)*.6);
     gl_FragColor=vec4(underwater(col,ray,dist),1.);return;

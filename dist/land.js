@@ -534,8 +534,8 @@ export function world(tex,progress){
   if(r>.6)collide(x,y+r*.2,z,1.45*r,r*.5,1.4*r)
  }
  for(let j=0;j<900;j++){
-  const x=range(-80,200),z=shore(x)+range(-40,-6.5),y=terrain(x,z)-.05,h=range(.7,2.6),col=mul(pick([[.42,.46,.2],[.36,.4,.17],[.5,.44,.22]]),range(.75,1.1)),a=rand()*TAU
-  for(let i=0;i<3;i++)sprout('grass',x+range(-.2,.2),y,z+range(-.2,.2),range(.25,.45),h*range(.7,1),a+i*1.05,col,range(-.3,.3))
+  const x=range(-80,200),z=shore(x)+range(-40,-6.5),y=terrain(x,z)-.05,h=min(range(.7,2.6),-.48-y-.35),col=mul(pick([[.42,.46,.2],[.36,.4,.17],[.5,.44,.22]]),range(.75,1.1)),a=rand()*TAU
+  for(let i=0;i<3;i++)sprout('grass',x+range(-.2,.2),y,z+range(-.2,.2),range(.25,.45),max(.2,h)*range(.7,1),a+i*1.05,col,range(-.3,.3))
  }
  const swimmers=[]
  for(let k=0;k<8;k++){
