@@ -45,6 +45,7 @@ const ui={
  },
  read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
  dead(){pause('death','Силы на исходе','<p>Ты не пережил этот день.</p>'+choice('rebirth','Вернуться на берег','Сохранятся все находки и записи')+choice('load','Загрузить игру'))},
+ fade(a){film.hidden=a<=0;film.querySelector('p').textContent='';film.style.background='rgba(0,0,0,'+a+')'},
  blink(f){
   let a=Math.max(0,1-f*3.9,.94-Math.abs(f-.32)*18,.8-Math.abs(f-.49)*19)
   film.style.background='rgba(0,0,0,'+a+')';world.style.filter=f>=1?'':'blur('+(1-f)**2*10+'px)'

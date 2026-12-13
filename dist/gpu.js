@@ -27,7 +27,7 @@ export function sunlight(hour){
 
 const HEAD=`
 uniform vec3 lightDir,sunDir,lightColor,skyAmb,groundAmb,front;
-uniform float tick,fire,warm,lamp,day,rays,night,submerged;
+uniform float tick,fire,warm,lamp,day,rays,night,submerged,coast;
 uniform sampler2D nearMap,farMap,topMap,skyTex,skyA,skyB;
 uniform vec4 skyRot;uniform vec2 skyRange;uniform vec3 skyTint;
 uniform mat4 nearMatrix,farMatrix,topMatrix;
@@ -158,21 +158,38 @@ export function graphics(g){
  let q=settings.q,shadowSize=sizes[q]||2048
  const near=depthTarget(shadowSize),far=depthTarget(shadowSize),top=depthTarget(2048)
  const uni={lightDir:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},lightColor:{value:new T.Vector3()},skyAmb:{value:new T.Vector3()},groundAmb:{value:new T.Vector3()},front:{value:new T.Vector3()},
-  tick:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
+  tick:{value:0},coast:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
   nearMap:{value:near.depthTexture},farMap:{value:far.depthTexture},topMap:{value:top.depthTexture},skyTex:{value:maps.sky},skyA:{value:blank},skyB:{value:blank},skyRot:{value:new T.Vector4()},skyRange:{value:new T.Vector2(1,1)},skyTint:{value:new T.Vector3(.3,.35,.4)},aoMap:{value:contact},
   nearMatrix:{value:new T.Matrix4()},farMatrix:{value:new T.Matrix4()},topMatrix:{value:new T.Matrix4()},shadowInfo:{value:new T.Vector4(1/shadowSize,1/shadowSize,200,260)}}
 
  const skymat=new T.ShaderMaterial({uniforms:uni,side:T.BackSide,depthWrite:false,
   vertexShader:HEAD+`void main(){pos=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`,
   fragmentShader:COMMON+`
+  // The far coast to the east, seen only on the last flight: a hazy band of hills that rises
+  // out of the horizon as the aircraft comes closer (coast goes from 0 to 1).
+  vec4 farCoast(vec3 d){
+   float a=atan(d.z,d.x),w=(1.-smoothstep(.55,1.25,abs(a)))*coast;
+   if(w<=0.)return vec4(0.);
+   float ridge=.005+.012*(.5+.5*sin(a*6.3+1.1))*(.7+.3*sin(a*21.+.4))+.0022*sin(a*57.)+.0012*sin(a*131.+2.);
+   ridge+=.026*exp(-pow((a-.22)/.11,2.))+.014*exp(-pow((a+.38)/.09,2.));
+   float top=ridge*w*w,base=-.0016*w,h=clamp((d.y-base)/max(top-base,1e-5),0.,1.);
+   float m=(1.-smoothstep(top-.0004,top+.0006,d.y))*step(base,d.y)*smoothstep(0.,.08,w);
+   vec3 rock=mix(vec3(.11,.15,.11),vec3(.2,.23,.25),h);
+   vec3 lit=rock*(skyAmb*1.4+lightColor*.32*(.6+.4*max(0.,-sunDir.x)));
+   float sand=(1.-smoothstep(0.,.12,h))*smoothstep(.55,.9,coast);
+   lit=mix(lit,(skyAmb+lightColor*.5)*vec3(.62,.58,.48),sand*.6);
+   vec3 col=mix(lit,fogTint(d),.82-.38*coast);
+   return vec4(col,m);
+  }
   void main(){
    vec3 d=normalize(pos);
    if(submerged>.5){gl_FragColor=vec4(waterFog(d),1.);return;}
+   vec4 shore=coast>0.?farCoast(d):vec4(0.);
    if(d.y>=0.){
     vec3 col=skyColor(d);
     float s=max(dot(d,sunDir),0.);
     col+=smoothstep(.99965,.99985,s)*vec3(9.,7.,4.5)*day*(1.-warm*.4);
-    gl_FragColor=vec4(col,1.);return;
+    gl_FragColor=vec4(mix(col,shore.rgb,shore.a),1.);return;
    }
    float len=-(.48+cameraPosition.y)/min(-.0001,d.y);
    vec2 xy=cameraPosition.xz+len*d.xz;
@@ -183,7 +200,7 @@ export function graphics(g){
    vec3 deep=mix(vec3(.01,.025,.04),vec3(.03,.11,.14),day);
    vec3 col=mix(deep,skyColor(r),clamp(fres*.9+.08,0.,1.));
    col+=lightColor*pow(max(dot(r,sunDir),0.),900.)*3.5;
-   gl_FragColor=vec4(mix(col,fogTint(d),.35),1.);
+   gl_FragColor=vec4(mix(mix(col,fogTint(d),.35),shore.rgb,shore.a),1.);
   }`})
  const sky=new T.Mesh(new T.SphereGeometry(460,48,24),skymat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky)
 
@@ -502,7 +519,8 @@ export function graphics(g){
   vertexShader:HEAD+`void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
   fragmentShader:COMMON+`
   float shore(float x){return -18.-3.2*sin(x*.128)-1.4*sin(x*.38);}
-  float floorAt(vec2 p){float s=shore(p.x),d=p.y-s;return d>-6.?max(-1.5,min(0.,(d-1.6)*.28)):max(-15.,-1.5+(d+6.)*.1-max(0.,-30.-d)*.42);}
+  // Outside the island's ground (x -150..270, z up to 360) there is only open sea.
+  float floorAt(vec2 p){if(p.x>270.||p.x<-150.||p.y>360.)return -15.;float s=shore(p.x),d=p.y-s;return d>-6.?max(-1.5,min(0.,(d-1.6)*.28)):max(-15.,-1.5+(d+6.)*.1-max(0.,-30.-d)*.42);}
   vec2 waves(vec2 p,float t){
    vec2 g=vec2(0.);
    for(int i=0;i<6;i++){
@@ -673,7 +691,7 @@ export function graphics(g){
   setSky(L)
   uni.day.value=L.day;uni.warm.value=L.warm;uni.night.value=1-L.day
   const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub
-  uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
+  uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.coast.value=cam.coast||0;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
   camera.getWorldDirection(uni.front.value)
   const ahead=uni.front.value.clone().setY(0)
   if(ahead.lengthSq()<1e-6)ahead.set(0,0,-1)

@@ -7,7 +7,7 @@ globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 globalThis.cancelAnimationFrame=()=>{}
 globalThis.document={getElementById(){}}
 const {create}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
-const game=await create({sensitivity:1,bob:true},()=>{},{tip:t=>tip=t,notice:t=>notice=t,hud(){},guide(){},read(title){console.log(title)},chapter(v){console.log(v)},blink(){},dead(){}},{effect(){},mix(){}})
+const game=await create({sensitivity:1,bob:true},()=>{},{tip:t=>tip=t,notice:t=>notice=t,hud(){},guide(){},read(title){console.log(title)},chapter(v){console.log(v)},blink(){},fade(){},dead(){}},{effect(){},mix(){}})
 game.play()
 now=performance.now()
 let run=(sec=.05)=>{let t=now;while(now<t+sec*1000)cb(now+=1000/60)}
@@ -124,7 +124,9 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  game.state.berries=2;game.state.fish=1;move(156,93);move(158,95.1);assert.match(tip,/припасы/,tip);action();assert(game.state.flags.pack&&!game.state.berries&&!game.state.fish)
  move(156,93);move(156,89.55);action();assert(game.seated());assert.match(tip,/Радио/,tip);action('KeyR');assert(game.state.flags.radio)
  action();assert(F.on);Object.assign(F,{x:300,z:100,y:80,rot:-Math.PI/2,tilt:0,roll:0,u:40,throttle:.8,air:true})
- drive(()=>game.state.flags.depart,()=>({}),20);assert(game.state.flags.depart,'flew east '+F.x.toFixed(0))
+ drive(()=>(cam.coast||0)>.5,()=>({}),30);assert(!game.state.flags.depart&&game.seated(),'ending scene runs first');action();assert(game.seated(),'controls let go')
+ assert(F.y>40&&Math.abs(F.rot+Math.PI/2)<.2,'on course 090 '+F.y.toFixed(0)+' '+F.rot.toFixed(2))
+ drive(()=>game.state.flags.depart,()=>({}),30);assert(game.state.flags.depart,'flew east '+F.x.toFixed(0));assert.equal(cam.coast,0)
  assert(!game.seated()&&!F.on);assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
 }
 // Sea: wade in, float, dive, walk on the sea floor, run out of air, swim up.

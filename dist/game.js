@@ -83,7 +83,7 @@ export async function create(opts,load,ui,audio){
  tip.offset=[tip.root.x-aurora.root.x,tip.root.y-aurora.root.y,tip.root.z-aurora.root.z];aurora.riders=[tip]
  const fly=flight(aurora,{ground:(x,z)=>groundAt(x,z),local,water:WATER,boxes:aurora.boxes})
  const look={yaw:0,pitch:0},seatAt=[-.31,1.98,-.35],at=V()
- let edgeNote=-99,landed=false,crashNote=''
+ let edgeNote=-99,landed=false,crashNote='',ending=-1
  const allClear=()=>runway.every((z,i)=>state.flags['clear'+i])
  let seated=false
  const cockpit=()=>pages.seat+'<br><br>'+parts.map(([f,n])=>n[0].toUpperCase()+n.slice(1)+': '+(state.flags.repair?'установлен':state.flags[f]?'в рюкзаке':'нет')).join('<br>').replace('Законцовка крыла: установлен','Законцовка крыла: установлена').replace('Законцовка крыла: нет','Законцовка крыла: не найдена')
@@ -296,7 +296,7 @@ export async function create(opts,load,ui,audio){
   state.bike=[bikeAt.x,bikeAt.z,bikeAt.yaw];placeBike();save();inspect()
  }
  function interact(stash=false){
-  if(opening||failed)return
+  if(opening||failed||ending>=0)return
   const it=held||focus
   if(!it)return
   if(stash&&it.type==='log'){
@@ -549,6 +549,7 @@ export async function create(opts,load,ui,audio){
  }
  function inspect(){
   focus=null;let best=10
+  if(seated&&fly.f.on&&ending>=0){ui.tip('Курс 090    ·    '+Math.round(fly.f.u*3.6)+' км/ч    ·    Высота '+Math.round(fly.f.y)+' м',false);return}
   if(seated&&fly.f.on){
    focus={task:'unseat',name:'Заглушить двигатель'}
    const f=fly.f,kmh=Math.round(f.u*3.6),alt=Math.round(max(0,fly.height()))
@@ -638,7 +639,36 @@ export async function create(opts,load,ui,audio){
   inspect()
  }
  function finale(){
+  ending=-1;cam.coast=0;ui.fade(0)
   mark('depart');stopFlight();ui.read('Последний полёт',pages.depart)
+ }
+ // The last minute of the game: the controls let go, the Aurora settles on course 090 over the
+ // open sea and the far coast rises out of the haze ahead. Then the screen fades to the last page.
+ const ENDING=30
+ function glide(dt){
+  const f=fly.f
+  ending+=dt
+  let err=((-Math.PI/2-f.rot+Math.PI)%TAU+TAU)%TAU-Math.PI
+  f.rot+=clamp(err,-.18,.18)*dt
+  f.roll+=(clamp(err*1.4,-.38,.38)-f.roll)*min(1,dt*1.5)
+  const want=clamp((70-f.y)*.02,-.06,.08)
+  f.tilt+=(want-f.tilt)*min(1,dt*1.2)
+  f.u+=(52-f.u)*min(1,dt*.5);f.throttle+=(.82-f.throttle)*min(1,dt);f.climb=sin(f.tilt)*f.u
+  f.x+=-sin(f.rot)*f.u*dt;f.z+=-cos(f.rot)*f.u*dt;f.y+=sin(f.tilt)*f.u*dt
+  const k=clamp(ending/(ENDING-6),0,1);cam.coast=k*k*(3-2*k)
+  if(ending>ENDING-3.2)ui.fade(clamp((ending-(ENDING-3.2))/3,0,1))
+  if(ending>=ENDING){finale();return}
+  seatEye(dt)
+ }
+ function seatEye(dt){
+  const f=fly.f
+  // Cockpit eye: the pilot's seat moves with the aircraft; the head can look around with the mouse.
+  fly.toWorld(seatAt,at)
+  cam.x=at.x;cam.y=at.y+cam.motor*.004*sin(t*39);cam.z=at.z
+  cam.yaw=-f.rot+look.yaw;cam.pitch=f.tilt+look.pitch;cam.roll=f.roll*cos(look.yaw)
+  cam.fov+=((zoom?38:68)-cam.fov)*min(1,dt*10)
+  speedX=speedZ=vy=0;height=floor=f.y;grounded=!f.air
+  orient()
  }
  function stopFlight(note){
   fly.park();landed=false;seated=false;cam.roll=0
@@ -648,6 +678,7 @@ export async function create(opts,load,ui,audio){
  }
  function pilot(dt){
   const f=fly.f
+  if(ending>=0){glide(dt);return}
   const input={throttle:(+!!keys.KeyW-!!keys.KeyS)-stick.y*(f.air?0:1),steer:(+!!keys.KeyA-!!keys.KeyD),
    pitch:(+!!keys.ArrowDown-!!keys.ArrowUp)+(f.air?stick.y:0),bank:(+!!keys.ArrowLeft-!!keys.ArrowRight)-(f.air?stick.x:0),brake:!!keys.Space}
   if(!f.air)input.steer-=stick.x
@@ -662,7 +693,7 @@ export async function create(opts,load,ui,audio){
   if(event==='edge'&&t-edgeNote>6){edgeNote=t;ui.notice('Дальше только океан. «Аврора» поворачивает к острову.',2400)}
   f.free=!!(state.flags.refuel&&state.flags.pack&&state.flags.radio)
   if(f.air&&state.flags.landing&&hyp(f.x,f.z-4)<45&&fly.height()<80)mark('flyover','Лагерь внизу · Запись в дневнике')
-  if(f.free&&f.air&&f.x>480){finale();return}
+  if(f.free&&f.air&&f.x>480){ending=0;look.yaw=0;audio.effect('card',.4);ui.notice('121,5: «Аврора», слышу вас. Курс девяносто, берег прямо по курсу',4200);return}
   if(!f.air&&onRunway(f.x,f.z)&&abs(f.x-RUNWAY.x)<6)mark('taxi','На осевой линии полосы. Разверни нос вдоль неё и дай полный газ')
   if(f.air&&fly.height()>15)mark('takeoff','Взлёт! ↓ поднимает нос, ← → дают крен')
   if(f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
@@ -672,13 +703,7 @@ export async function create(opts,load,ui,audio){
   }
   if(landed&&!f.air&&f.u<1){landed=false;mark('landing','«Аврора» на земле. Нажми E, чтобы заглушить двигатель');save()}
   if(was&&!f.air)f.turned=0
-  // Cockpit eye: the pilot's seat moves with the aircraft; the head can look around with the mouse.
-  fly.toWorld(seatAt,at)
-  cam.x=at.x;cam.y=at.y+cam.motor*.004*sin(t*39);cam.z=at.z
-  cam.yaw=-f.rot+look.yaw;cam.pitch=f.tilt+look.pitch;cam.roll=f.roll*cos(look.yaw)
-  cam.fov+=((zoom?38:68)-cam.fov)*min(1,dt*10)
-  speedX=speedZ=vy=0;height=floor=f.y;grounded=!f.air
-  orient()
+  seatEye(dt)
  }
  function tune(){
   audio.effect('card',.4)
@@ -715,6 +740,13 @@ export async function create(opts,load,ui,audio){
  // skinned character (gpu.js) is posed from the same movement state the first-person view uses.
  const hasHero=()=>!engine.cpu&&(state.hero==='f'||state.hero==='m')
  function viewCam(dt){
+  if(seated&&fly.f.on&&ending>6&&!opening){
+   // The ending shot: from above and behind the left wing, slowly swinging round so that the
+   // aircraft and the coast ahead share the frame.
+   const f=fly.f,s=clamp((ending-6)/8,0,1),side=.55-.35*s+.08*sin(ending*.21),yaw=-f.rot+side,pitch=-.1+.03*s,d=24-6*s
+   const p={x:f.x-sin(yaw)*cos(pitch)*d,y:f.y+3-sin(pitch)*d,z:f.z+cos(yaw)*cos(pitch)*d}
+   return {...cam,x:p.x,y:p.y,z:p.z,yaw:-f.rot+side*.35,pitch:-.05,roll:f.roll*.25,under:false}
+  }
   if(seated&&fly.f.on&&view==='third'&&!opening){
    // Chase camera behind and above the tail, rolling half as much as the aircraft.
    const f=fly.f,yaw=-f.rot+look.yaw,pitch=clamp(f.tilt*.5-.12+look.pitch,-1.1,.6),d=16
