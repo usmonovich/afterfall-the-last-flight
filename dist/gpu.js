@@ -104,7 +104,7 @@ export function graphics(g){
  const {camera,gl,land,settings}=g
  const scene=new T.Scene(),water=new T.Scene()
  const loader=new T.TextureLoader(),maps={},normalMaps={},materials={},depthMats={},meshes=[]
- gl.autoClear=true
+ gl.autoClear=true;gl.info.autoReset=false
  for(let [name,path] of Object.entries({log:'pine_bark',soil:'forest_ground_04',rock:'mossy_rock',sand:'coast_sand_01'})){
   const t=loader.load('art/'+path+'-n.webp');t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;normalMaps[name]=t
  }
@@ -334,7 +334,7 @@ export function graphics(g){
  }
  let farCenter=null,farSun=null,frame=0
  const center=new T.Vector3()
- function draw(){
+ function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)

@@ -24,3 +24,5 @@ jobs:
         env:
           VIEWS: ${{ github.event.inputs.views }}
         run: python3 tests/shots-ci.py "$VIEWS"
+      - name: WebGL integration test
+        run: python3 tests/graphics-ci.py
