@@ -1,5 +1,5 @@
 const key='afterfall.the-last-flight.'
-export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,fish:0,meat:0,harvest:0,time:0,times:[0,0,0,0,0,0],hero:'',arrows:0})
+export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,fish:0,meat:0,harvest:0,time:0,times:[0,0,0,0,0,0,0],hero:'',arrows:0})
 const added=['fish','meat','arrows']
 export function validate(data){
  if(!data||data.version!==1||![0,1,2].includes(data.mode))return null
@@ -9,15 +9,15 @@ export function validate(data){
   if(typeof value==='number'&&!Number.isFinite(data[key]))return null
   if(typeof value==='boolean'&&typeof data[key]!=='boolean')return null
  }
- if(!Array.isArray(data.times)||![5,6].includes(data.times.length)||!data.times.every(Number.isFinite)||!data.flags||!data.items||typeof data.flags!=='object'||typeof data.items!=='object')return null
+ if(!Array.isArray(data.times)||![5,6,7].includes(data.times.length)||!data.times.every(Number.isFinite)||!data.flags||!data.items||typeof data.flags!=='object'||typeof data.items!=='object')return null
  if(data.x< -112||data.x>245||data.z< -125||data.z>329||data.ground< -16||data.ground>48||data.hour<0||data.hour>=24||data.health<=0||data.health>100)return null
  if(data.flags.shelter&&!data.items.shelter)return null
  for(const a of Object.values(data.items))if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a.some(v=>Math.abs(v)>1e5))return null
  const bike=Array.isArray(data.bike)&&data.bike.length===3&&data.bike.every(Number.isFinite)&&Math.abs(data.bike[0])<300&&Math.abs(data.bike[1])<400?data.bike:undefined
  // The chosen character ('f' or 'm'); older saves have none and ask once when loaded.
  const hero=data.hero==='f'||data.hero==='m'?data.hero:''
- // Saves from before the flight chapter count five chapters; the sixth starts at zero.
- const times=data.times.length===5?[...data.times,0]:data.times
+ // Saves from before the flight chapters count five or six chapters; the new ones start at zero.
+ const times=[...data.times,0,0].slice(0,7)
  return {...initial(),...data,times,bike,hero}
 }
 export function get(slot='auto'){

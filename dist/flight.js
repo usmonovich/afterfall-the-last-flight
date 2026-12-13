@@ -93,7 +93,7 @@ export function flight(plane,{ground,local,water,boxes}){
   }
   // Keep within the island's sea: past the edge the aircraft is turned back gently.
   const dx=f.x-66,dz=f.z-103,r=hyp(dx,dz)
-  if(r>420&&f.air){
+  if(r>420&&f.air&&!(f.free&&dx>0)){
    const back=Math.atan2(dx,dz),want=((back-f.rot+Math.PI)%TAU+TAU)%TAU-Math.PI
    f.rot+=clamp(want,-1,1)*.5*dt;if(!event)event='edge'
   }

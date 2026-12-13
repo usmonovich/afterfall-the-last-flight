@@ -65,12 +65,14 @@ export async function create(opts,load,ui,audio){
  ['fire','Развести огонь',-6,-2,2.57],['van','Обыскать фургон',2.85,36.52,2.65],
  ['aurora','Осмотреть «Аврору»',158,85.83,2.88],
  ['seat','Сесть в кресло «Авроры»',156.5,89.4,1.45],['repair','Установить детали',163.3,89.4,1.9],
- ...runway.map((z,i)=>['clear'+i,'Убрать завал',201,z,3.48])
+ ...runway.map((z,i)=>['clear'+i,'Убрать завал',201,z,3.48]),
+ ['refuel','Залить бензин в бак',152.5,89.4,1.9],['pack','Уложить припасы в багажник',158,95.2,1.6]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
  for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture=true;if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
  const bobber=items.find(it=>it.gear)
+ items.filter(it=>it.type==='can').forEach((it,i)=>it.part='fuel'+i)
  // Bow and arrows: eight arrow models reused for the quiver, the nocked arrow and arrows in flight
  // or stuck in the ground; one bow model drawn in front of the camera in the first-person view.
  const quiver=items.filter(it=>it.type==='arrow'),bowView=items.find(it=>it.type==='bow')
@@ -132,7 +134,7 @@ export async function create(opts,load,ui,audio){
   if(note)ui.notice(note)
   if(was!==chapter(state)){
    audio.effect('card',.65)
-   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13],names[16]][chapter(state)])
+   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13],names[16],names[19]][chapter(state)])
   }
  }
  function sleep(){
@@ -341,6 +343,17 @@ export async function create(opts,load,ui,audio){
     ui.notice(count<3?'Убрано завалов · '+count+' / 3':'Все три участка полосы свободны.')
    }
    if(q==='unseat'){seated=false;cam.x=156.3;cam.z=89.4;cam.yaw=-Math.PI/2;cam.pitch=-.05;move(0);inspect();save();return}
+   if(q==='refuel'){
+    const n=[0,1,2].filter(i=>state.flags['fuel'+i]).length
+    if(n<3)return ui.notice('Канистр с бензином · '+n+' / 3. Подсказки в дневнике · J',2400)
+    mark('refuel');audio.effect('splash',.4);save();ui.read('«Аврора»',pages.refuel);return
+   }
+   if(q==='pack'){
+    const food=state.berries+state.fish+state.meat
+    if(food<3)return ui.notice('Нужно три порции еды, сейчас '+food+'. Подойдут ягоды, рыба и мясо',2400)
+    for(let k=0;k<3;k++){if(state.berries)state.berries--;else if(state.fish)state.fish--;else state.meat--}
+    mark('pack');audio.effect('wood',.5);save();ui.read('Багажный отсек',pages.pack);return
+   }
    if(q==='repair'){
     if(state.flags.repair)return ui.notice('Детали уже на месте')
     const miss=parts.filter(([f])=>!state.flags[f]).map(a=>a[1])
@@ -544,7 +557,7 @@ export async function create(opts,load,ui,audio){
   }
   if(seated){
    focus={task:'unseat',name:'Встать с кресла'}
-   if(state.flags.engine){ui.tip(allClear()?'E  Запустить двигатель и вырулить    ·    F  Выйти':'Полоса ещё в завалах    ·    E  Выйти',false);return}
+   if(state.flags.engine){ui.tip((allClear()?'E  Запустить двигатель и вырулить    ·    F  Выйти':'Полоса ещё в завалах    ·    E  Выйти')+(state.flags.landing?'    ·    R  Радио':''),false);return}
    const text=motorTime?'Идёт проверка    ·    E  Выйти':state.flags.repair&&!state.flags.engine?'E  Запустить двигатель    ·    F  Выйти':'E  Выйти    ·    '+(state.flags.repair?'R  Повторить запуск':'Осмотр кабины')
    ui.tip(text,false);return
   }
@@ -553,6 +566,7 @@ export async function create(opts,load,ui,audio){
    const d=hyp(cam.x-x,cam.z-z)
    if(d>r||d>=best||height>1.6)continue
    if((task==='repair'||task.startsWith('clear'))&&state.flags[task])continue
+   if((task==='refuel'||task==='pack')&&(state.flags[task]||!state.flags.landing))continue
    if(task==='food'&&state.harvest===state.day)continue
    if(task==='fire'&&cam.fire)name=state.meat?'Пожарить мясо':state.fish?'Пожарить рыбу':state.berries?'Приготовить ужин':'Потушить костёр'
    focus={task,name};best=d
@@ -623,6 +637,9 @@ export async function create(opts,load,ui,audio){
   ui.notice('Двигатель запущен. W  газ, A/D  руль. Выведи «Аврору» из ангара на полосу.',3600)
   inspect()
  }
+ function finale(){
+  mark('depart');stopFlight();ui.read('Последний полёт',pages.depart)
+ }
  function stopFlight(note){
   fly.park();landed=false;seated=false;cam.roll=0
   cam.x=156.3;cam.z=89.4;cam.yaw=-Math.PI/2;cam.pitch=-.05;floor=height=0;grounded=true
@@ -643,6 +660,9 @@ export async function create(opts,load,ui,audio){
   }
   if(event==='blocked'&&t-edgeNote>3){edgeNote=t;ui.notice('Крыло упирается в препятствие. Поверни (A/D) с небольшим газом.',2200)}
   if(event==='edge'&&t-edgeNote>6){edgeNote=t;ui.notice('Дальше только океан. «Аврора» поворачивает к острову.',2400)}
+  f.free=!!(state.flags.refuel&&state.flags.pack&&state.flags.radio)
+  if(f.air&&state.flags.landing&&hyp(f.x,f.z-4)<45&&fly.height()<80)mark('flyover','Лагерь внизу · Запись в дневнике')
+  if(f.free&&f.air&&f.x>480){finale();return}
   if(!f.air&&onRunway(f.x,f.z)&&abs(f.x-RUNWAY.x)<6)mark('taxi','На осевой линии полосы. Разверни нос вдоль неё и дай полный газ')
   if(f.air&&fly.height()>15)mark('takeoff','Взлёт! ↓ поднимает нос, ← → дают крен')
   if(f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
@@ -659,6 +679,11 @@ export async function create(opts,load,ui,audio){
   cam.fov+=((zoom?38:68)-cam.fov)*min(1,dt*10)
   speedX=speedZ=vy=0;height=floor=f.y;grounded=!f.air
   orient()
+ }
+ function tune(){
+  audio.effect('card',.4)
+  if(state.flags.radio)return ui.notice('121,5: «Курс девяносто. Полоса открыта»',2400)
+  mark('radio');save();ui.read('Радио',pages.radio)
  }
  function testMotor(){
   if(fly.f.on)return
@@ -759,7 +784,7 @@ export async function create(opts,load,ui,audio){
   if(code==='KeyE'||code==='KeyF')interact(code==='KeyF')
   if(code==='KeyQ')release(true)
   if(code==='KeyG')release(false)
-  if(code==='KeyR'){if(seated)testMotor();else if(riding)audio.effect('bell',.8);else roll+=.55}
+  if(code==='KeyR'){if(seated&&state.flags.landing&&!fly.f.on)tune();else if(seated)testMotor();else if(riding)audio.effect('bell',.8);else roll+=.55}
   if(code==='KeyT')readyBow()
   if(code==='KeyV')setView(view==='third'?'first':'third')
   if(code==='KeyB'&&!riding&&!seated)build()

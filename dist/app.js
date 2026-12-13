@@ -7,7 +7,7 @@ const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensi
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
 let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
 const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
-const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':i===4?names[13]:names[16]
+const chapterName=i=>i<3?names[i]:i===3?'Аэродромы':i===4?names[13]:i===5?names[16]:names[19]
 const loc=(x,z)=>Math.abs(x-10)<4&&Math.abs(z-7)<4?'Метеостанция':x>182?'Взлётная полоса':x>141&&z>71&&z<115?'Ангар B':z>=96&&z<=256&&x<78&&x> -62?'Ангар A':z<16?'Побережье':z<64?'Посёлок':'Сосновый лес'
 const levels=['Исследователь','Выживший','Реализм']
 const choice=(cmd,label,sub='')=>'<button class="choice" data-go="'+cmd+'"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><b>›</b></button>'
@@ -180,7 +180,7 @@ function open(k){
  }
  if(k==='episodes'){
   p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам.</p><div class="episodes">'+names.map((n,j)=>{
-   const late={13:4,16:5}[j],open=j<3||late!==undefined,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:j>=3||j>i
+   const late={13:4,16:5,19:6}[j],open=j<3||late!==undefined,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:j>=3||j>i
    return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
   }).join('')+'</div>',true)
  }
