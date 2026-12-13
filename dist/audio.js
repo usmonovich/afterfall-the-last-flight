@@ -55,6 +55,9 @@ export function soundscape(opts){
   if(kind==='crow'){for(let j=0;j<2+Math.random()*2;j++){tone(520,380,.07*v,.22,.32*j);noise(900,.05*v,.2,'bandpass',2)}}
   if(kind==='wings'){for(let j=0;j<6;j++)noise(500+Math.random()*300,.18*v,.05+.02*j,'bandpass',.7)}
   if(kind==='song'){const f=2100+Math.random()*900;for(let j=0;j<5;j++)tone(f*(1+(j%2)*.18),f*(j%3?1.3:.8),.03*v,.1,.13*j)}
+  if(kind==='bell'){for(const d of [0,.16])tone(2350,2330,.09*v,.9,d),tone(3180,3160,.04*v,.6,d)}
+  if(kind==='tick'){noise(4200,.05*v,.02,'highpass',1)}
+  if(kind==='bump'){tone(140,60,.25*v,.18);noise(700,.25*v,.12,'lowpass',1)}
   if(kind==='plop'){tone(420,180,.2*v,.14);noise(1800,.2*v,.25,'bandpass')}
   if(kind==='card')[587,740,880,1175].forEach((hz,i)=>tone(hz,hz,.092,.84,.09*i))
  }

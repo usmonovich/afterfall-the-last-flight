@@ -185,7 +185,7 @@ export function graphics(g){
  const sky=new T.Mesh(new T.SphereGeometry(460,48,24),skymat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky)
 
  const surface=(group,o={})=>{
-  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
+  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
   const defines={...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
   return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`

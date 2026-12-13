@@ -4,7 +4,7 @@
 <div id="world"></div>
 <script type="module">
 // Renders fixed camera views with the WebGL renderer and posts JPEGs to the harness.
-import {textures,world} from '../dist/land.js'
+import {textures,world,terrain} from '../dist/land.js'
 import {renderer} from '../dist/render.js'
 import {wild} from '../dist/wild.js'
 const send=(path,body)=>fetch(path,{method:'POST',body})
@@ -32,6 +32,8 @@ try{
   ['night',0,1.64,4,0,.05,23]
  ]
  const zoo=wild(map),out=document.createElement('canvas')
+ {const b=map.bike,[x,z,yaw]=b.home,r=-yaw,y=terrain(x,z);Object.assign(b.frame,{rot:r,tilt:0,roll:0,active:true});b.frame.pos.set(x,y,z)
+  for(const [w,off] of b.wheels){Object.assign(w,{rot:r,tilt:.4,roll:0,active:true});w.pos.set(x+off*Math.sin(r),y+b.R,z+off*Math.cos(r))}}
  for(const [name,x,y,z,yaw,pitch,hour] of list){
   const cam={x,y,z,yaw,pitch,fov:68,fire:name==='night',lamp:false,hour,clear:()=>true}
   for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
