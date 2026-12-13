@@ -1,9 +1,13 @@
-"""Run the WebGL integration page until its async texture and pixel checks finish."""
+"""Run the WebGL integration page, or with `cpu` the software renderer page with WebGL switched
+off, until its checks finish."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from subprocess import Popen
 from tempfile import TemporaryDirectory
 import sys
+
+CPU = "cpu" in sys.argv[1:]
+PAGE, PASS = ("cpu.html", "CPU_PASS") if CPU else ("webgl.html", "WEBGL_PASS")
 
 finished = Event()
 verdict = ""
@@ -25,16 +29,16 @@ class Fixture(SimpleHTTPRequestHandler):
 
 with TemporaryDirectory() as profile, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as httpd:
     Thread(target=httpd.serve_forever, daemon=True).start()
-    chrome = Popen(["google-chrome", "--headless", "--disable-dev-shm-usage",
-                    "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    flags = ["--disable-3d-apis", "--disable-gpu"] if CPU else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    chrome = Popen(["google-chrome", "--headless", "--disable-dev-shm-usage", *flags,
                     "--user-data-dir="+profile, "--window-size=800,600",
-                    "http://127.0.0.1:%d/tests/webgl.html" % httpd.server_port])
+                    "http://127.0.0.1:%d/tests/%s" % (httpd.server_port, PAGE)])
     try:
-        if not finished.wait(95):
+        if not finished.wait(240 if CPU else 95):
             sys.exit("The rendering page never sent a result")
         print(verdict)
-        if verdict != "WEBGL_PASS":
-            sys.exit("WebGL verification failed")
+        if verdict != PASS:
+            sys.exit("Renderer verification failed")
     finally:
         chrome.terminate()
         chrome.wait(timeout=15)

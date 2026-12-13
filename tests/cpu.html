@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<base href="../dist/"><title>Software renderer test</title>
+<div id="world"></div><output id="result">PENDING</output>
+<script type="module">
+import { textures,world } from '../dist/land.js'
+import { renderer } from '../dist/render.js'
+const out=document.getElementById('result')
+const errors=[]
+console.error=(...args)=>errors.push(args.join(' '))
+window.addEventListener('error',e=>errors.push(String(e.message)))
+try{
+ const noop=()=>{}
+ const map=world(await textures(noop),noop)
+ map.splashes=[]
+ const r=renderer(map,document.querySelector('#world'),{q:0,rays:false,scale:.5})
+ if(!r.cpu)throw Error('WebGL was not disabled')
+ const cam={x:0,y:1.64,z:4,yaw:0,pitch:-.09,fov:68,fire:false,lamp:false,hour:7.5,clear:()=>true}
+ for(const [x,y,z,yaw,hour] of [[0,1.64,4,0,7.5],[-25,4,130,2.52,10],[152,1.8,84,2.36,15],[8,6.9,148,3.14,10]]){
+  r.draw({...cam,x,y,z,yaw,hour},1)
+ }
+ if(errors.length)throw Error(errors.join(' / '))
+ out.textContent='CPU_PASS'
+}catch(e){out.textContent=String(e&&e.stack||e).slice(0,1600)+' '+errors.join(' ').slice(0,1200)}
+await fetch("/report",{method:"POST",body:out.textContent})
+</script></html>
