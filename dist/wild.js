@@ -13,7 +13,9 @@ const kinds={
  crow:{alarm:13,walk:.7,flee:9,range:30,see:140,bird:true,leg:.07},
  gull:{alarm:8,walk:.6,flee:8,range:40,see:200,bird:true,leg:.08}
 }
-export const huntable=new Set(['hare','grouse'])
+export const huntable=new Set(['hare','grouse','deer'])
+// Body axis for arrow hits: [back z, front z, centre height, radius] in the animal's own frame.
+const hull={deer:[.5,-.62,.9,.24],hare:[.22,-.3,.17,.1],grouse:[.3,-.25,.04,.1]}
 export function wild(land){
  let seed=88211
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -31,9 +33,9 @@ export function wild(land){
   return {...b,k,heading:rnd()*TAU,speed:0,state:b.type==='gull'?'soar':'idle',timer:rnd()*4,goal:null,phase:rnd()*TAU,gait:0,head:0,alt:b.body.pos.y,perch:null,gone:0,calm:0,climb:0,tree:null,flap:0,cry:rnd()*20,seen:false,orbit:range(12,26),dirn:rnd()<.5?1:-1}
  })
  function pose(b){
-  const it=b.body,p=it.pos,ry=it.rot,rx=it.tilt||0,cy=cos(ry),sy=sin(ry),cx=cos(rx),sx=sin(rx)
+  const it=b.body,p=it.pos,ry=it.rot,rx=it.tilt||0,cy=cos(ry),sy=sin(ry),cx=cos(rx),sx=sin(rx),rz=it.roll||0,cz=cos(rz),sz=sin(rz)
   for(const L of b.limbs){
-   const [x,y,z]=L.off,y1=y*cx-z*sx,z1=y*sx+z*cx
+   const [x0,y0,z]=L.off,x=x0*cz-y0*sz,y=x0*sz+y0*cz,y1=y*cx-z*sx,z1=y*sx+z*cx
    L.it.pos.set(p.x+x*cy+z1*sy,p.y+y1,p.z-x*sy+z1*cy)
    L.it.rot=ry+(L.yaw||0);L.it.tilt=rx+(L.swing||0);L.it.roll=(it.roll||0)+(L.flap||0)
    L.it.active=it.active
@@ -86,6 +88,7 @@ export function wild(land){
   for(const b of list){
    const it=b.body,p=it.pos,k=b.k
    if(b.gone){b.gone=max(0,b.gone-dt);if(!b.gone&&hyp(b.home.x-cam.x,b.home.z-cam.z)>50){p.copy(b.home);b.state=b.type==='gull'?'soar':'idle'}else if(!b.gone)b.gone=5;show(b,false);continue}
+   if(b.down){show(b,true);it.roll=Math.PI/2*min(1,(b.fall=(b.fall||0)+dt*2.5));it.tilt=0;pose(b);continue}
    const dist=hyp(p.x-cam.x,p.y-cam.y,p.z-cam.z)
    const on=dist<k.see
    if(!on){if(it.active)show(b,false);continue}
@@ -217,13 +220,31 @@ export function wild(land){
  // A thrown stone or branch that reaches a hare or a grouse.
  function hit(pos,r){
   for(const b of list){
-   if(b.gone||!b.body.active||!huntable.has(b.type))continue
+   if(b.gone||b.down||b.type==='deer'||!b.body.active||!huntable.has(b.type))continue
    const c=b.body.pos,y=c.y+(b.type==='hare'?.16:0)
    if(hyp(pos.x-c.x,pos.y-y,pos.z-c.z)<r+b.size*.6)return b
   }
   return null
  }
- function remove(b){b.gone=240;show(b,false)}
+ // An arrow flying from a to b this step: the first animal whose body it passes through.
+ function shot(a,c){
+  let best=null,bt=2
+  for(const b of list){
+   if(b.gone||b.down||!b.body.active||!huntable.has(b.type))continue
+   const h=hull[b.type],p=b.body.pos,ry=b.body.rot,cy=cos(ry),sy=sin(ry)
+   if(hyp(p.x-a.x,p.z-a.z)>hyp(c.x-a.x,c.z-a.z)+2)continue
+   for(let i=0;i<=4;i++){
+    const z=h[0]+(h[1]-h[0])*i/4,cx=p.x+z*sy,cz=p.z+z*cy,cyy=p.y+h[2]
+    const dx=c.x-a.x,dy=c.y-a.y,dz=c.z-a.z,L=dx*dx+dy*dy+dz*dz||1
+    const u=clamp(((cx-a.x)*dx+(cyy-a.y)*dy+(cz-a.z)*dz)/L,0,1)
+    const ex=a.x+dx*u-cx,ey=a.y+dy*u-cyy,ez=a.z+dz*u-cz
+    if(ex*ex+ey*ey+ez*ez<h[3]*h[3]&&u<bt){bt=u;best=b}
+   }
+  }
+  return best
+ }
+ function down(b){b.down=true;b.fall=0;b.speed=0;b.state='idle';b.body.pos.y=terrain(b.body.pos.x,b.body.pos.z)+(b.k.bird?.05:b.type==='deer'?.22:.06)}
+ function remove(b){b.down=false;b.gone=240;show(b,false);b.body.roll=0}
  function scare(b,cam){if(b.k.bird)takeoff(b,cam,true);else b.alarm=4}
- return {step,hit,remove,scare,list}
+ return {step,hit,shot,down,remove,scare,list}
 }

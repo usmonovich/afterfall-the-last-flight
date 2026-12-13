@@ -1,6 +1,6 @@
 const key='afterfall.the-last-flight.'
-export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,fish:0,meat:0,harvest:0,time:0,times:[0,0,0,0,0]})
-const added=['fish','meat']
+export const initial=(mode=1)=>({version:1,mode,x:0,z:4,yaw:0,pitch:-.09,ground:0,hour:7.5,day:1,health:100,food:56,water:48,stamina:100,fire:false,lamp:false,flags:{},items:{},wood:0,berries:0,fish:0,meat:0,harvest:0,time:0,times:[0,0,0,0,0],hero:'',arrows:0})
+const added=['fish','meat','arrows']
 export function validate(data){
  if(!data||data.version!==1||![0,1,2].includes(data.mode))return null
  // Keys added after the first release may be missing from older saves; they start at zero.
@@ -14,7 +14,9 @@ export function validate(data){
  if(data.flags.shelter&&!data.items.shelter)return null
  for(const a of Object.values(data.items))if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a.some(v=>Math.abs(v)>1e5))return null
  const bike=Array.isArray(data.bike)&&data.bike.length===3&&data.bike.every(Number.isFinite)&&Math.abs(data.bike[0])<300&&Math.abs(data.bike[1])<400?data.bike:undefined
- return {...initial(),...data,bike}
+ // The chosen character ('f' or 'm'); older saves have none and ask once when loaded.
+ const hero=data.hero==='f'||data.hero==='m'?data.hero:''
+ return {...initial(),...data,bike,hero}
 }
 export function get(slot='auto'){
  try{return validate(JSON.parse(localStorage.getItem(key+slot)))}catch{return null}

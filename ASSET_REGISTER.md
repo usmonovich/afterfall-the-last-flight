@@ -4,6 +4,14 @@
 
 Полный перечень исходных материалов и лицензий доступен в [credits.txt](dist/credits.txt). Текстуры, растительность и панорама взяты из [Poly Haven](https://polyhaven.com/license) на условиях CC0 и подготовлены для сайта в WebP. Отдельные карты нормалей загружаются только в режиме WebGL. Включены лицензии [Three.js](dist/three-license.txt), [Manrope](dist/manrope-license.txt) и [Oswald](dist/oswald-license.txt). Шрифты подготовлены через Fontsource. Обозначение модели самолёта служит для идентификации.
 
+## Персонажи и животные (версия 0.9.0)
+
+| Источник | Что это | Файл в игре | Лицензия |
+|---|---|---|---|
+| [MakeHuman](https://github.com/makehumancommunity/makehuman) | базовая сетка, скелет и веса для двух персонажей | hero-f.bin, hero-m.bin | CC0 1.0 |
+| tools/human.py | кожа, волосы, одежда, глаза, текстуры | hero-*.webp, cloth-*.webp | оригинальная работа проекта |
+| tools/beasts.py | модели, скелеты и окраска животных, птиц, рыб и акул, текстура меха | beasts.bin, fur*.webp | оригинальная работа проекта |
+
 <!-- scans -->
 ## Фотосканы Poly Haven (версия 0.3.0)
 

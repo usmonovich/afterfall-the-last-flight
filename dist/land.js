@@ -228,6 +228,16 @@ export function world(tex,progress){
   else if(type==='tip'){radius=.35;foil(face,pt,[{o:[-.42,.01,-.728],c:1.43,t:.1},{o:[.41,.01,-.6],c:1.23,t:.09}],{col:(x,up)=>up?(x>.76?[.74,.71,.65]:[.9,.87,.8]):[.72,.72,.7]});plain(.42,.01,-.5,.035,.05,.13,[.2,.75,.35])}
   else if(type==='rod'){radius=.1;rod([-.82,0,0],[.6,0,0],.009,0x3a3f36);rod([.6,0,0],[.86,0,0],.017,0x8a6a44);rod([.5,-.03,0],[.5,-.03,.05],.032,0x5c6366);rod([-.82,0,0],[.86,0,0],.0015,0xd9d4c4)}
   else if(type==='float'){radius=.03;rod([0,-.035,0],[0,0,0],.022,0xd8392b);rod([0,0,0],[0,.025,0],.02,0xf2efe6);rod([0,.025,0],[0,.07,0],.003,0xd8392b)}
+  else if(type==='arrow'){
+   // Shaft along -z: a dark steel point, birch shaft, three grey fletchings at the back.
+   radius=.05;rod([0,0,-.33],[0,0,.36],.0045,0xb89a6a);rod([0,0,-.4],[0,0,-.33],.0075,0x3a3d40);rod([0,0,.355],[0,0,.37],.006,0x2b2320)
+   for(let i=0;i<3;i++){const a=i*TAU/3,x=cos(a)*.022,y=sin(a)*.022,g=[.62,.6,.56];face('white',[0,0,.22],[x,y,.27],[x,y,.35],[0,0,.35],g);face('white',[0,0,.35],[x,y,.35],[x,y,.27],[0,0,.22],g)}
+  }else if(type==='bow'){
+   // A simple recurve bow, grip at the origin, limbs bending away from the archer (-z), string at +z.
+   radius=.2;const P=y=>[0,y,.13*(y/.72)**2-.02*(abs(y)>.62?(abs(y)-.62)*10:0)]
+   for(let i=-8;i<8;i++){const a=i*.09,b=(i+1)*.09,w=.017-abs(a+.045)*.012;rod(P(a),P(b),max(.006,w),abs(a)<.1?0x2c2420:0x6e4a2c)}
+   rod(P(-.72),P(.72),.0012,0xd9d4c4);rod([0,-.06,-.004],[0,.06,-.004],.021,0x2c2420)
+  }
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}
   items.push(item);if(type==='card')places.push(item)
@@ -775,6 +785,7 @@ export function world(tex,progress){
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
  prop('Законцовка «Авроры»',163.46,2.62,89.55,'tip')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
+ for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
   if(!g.ground&&g.mat!=='sand')continue

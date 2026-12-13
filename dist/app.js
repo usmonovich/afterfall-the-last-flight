@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
 import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
-const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true})
+const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true,view:'first'})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
 let game,active=false,tab='',drag=null,stickID=null,tipTimer,wasLock=false,locking=false,changed=false,lastMessage,chapterTimer,guideTimer,started=false,preview=0,playingIntro=false,token=0,loading=false,menuContext=false,hide=false,previousChapter
 const pad=n=>String(n).padStart(2,'0'),clock=h=>pad(Math.floor(h))+':'+pad(Math.floor(h%1*60))
@@ -126,10 +126,12 @@ async function prepare(){
  }finally{loading=false;$('loading').hidden=true}
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
+let heroWait=null
 async function begin(data,newGame=false){
  sound.start()
  if(!await prepare())return
  home.hidden=modal.hidden=$('tools').hidden=gallery.hidden=true;started=true;menuContext=false;hide=false;previousChapter='';$('chapter').style.opacity=0;$('notice').hidden=true;tab=''
+ if(!data.hero){heroWait=[data,newGame];started=false;open('hero');return}
  game.restore(data,newGame);playingIntro=newGame
  if(!newGame){game.save();resume();return}
  film.hidden=false;film.style.background='#000';const text=film.querySelector('p')
@@ -161,7 +163,7 @@ function back(){
  if(menuContext||!started)front()
  else open('pause')
 }
-const actions=[['resume','Вернуться в игру'],['save','Сохранить игру'],['load','Загрузить игру'],['journal','Дневник'],['map','Карта'],['inventory','Рюкзак'],['atlas','Атлас природы'],['build','Поставить укрытие'],['episodes','Эпизоды'],['settings','Настройки'],['controls','Управление'],['home','Главное меню']]
+const actions=[['resume','Вернуться в игру'],['save','Сохранить игру'],['load','Загрузить игру'],['journal','Дневник'],['map','Карта'],['inventory','Рюкзак'],['atlas','Атлас природы'],['build','Поставить укрытие'],['hero','Персонаж и вид'],['episodes','Эпизоды'],['settings','Настройки'],['controls','Управление'],['home','Главное меню']]
 function open(k){
  const s=started?game.snapshot():latest()||initial(),i=chapter(s),h=mission(s)
  const p=(title,text,wide)=>panel(k,title,text,wide)
@@ -194,11 +196,17 @@ function open(k){
   if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.keys(pages).filter(q=>s.flags[q]).map(q=>'<p>'+pages[q]+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
   p(k==='journal'?'Дневник':'Достижения',txt)
  }
- if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Рыба',(s.fish||0)+' шт.')+line('Мясо дичи',(s.meat||0)+' порц.')+line('Удочка',s.flags.rod?'Есть':'Нет')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
+ if(k==='hero'){
+  const cur=started?game.state.hero:''
+  p('Персонаж',(started?'<p>Сейчас: '+(cur==='f'?'женщина':cur==='m'?'мужчина':'не выбран')+'. Вид: '+(game.view()==='third'?'от третьего лица':'от первого лица')+'. Переключение вида · V</p>':'<p>Кем ты очнёшься на берегу? Выбор можно поменять позже в меню паузы.</p>')+
+   choice('heroF','Женщина','Молодая, спортивная, тёмные волосы собраны в хвост')+choice('heroM','Мужчина','Высокий, атлетичного сложения, короткая стрижка')+
+   (started?choice('viewFirst','Вид от первого лица')+choice('viewThird','Вид от третьего лица','Камера за спиной персонажа · нужна видеокарта с WebGL'):''))
+ }
+ if(k==='inventory')p('Рюкзак',line('Сухие ветки',s.wood)+line('Ягоды',s.berries+' порц.')+line('Рыба',(s.fish||0)+' шт.')+line('Мясо дичи',(s.meat||0)+' порц.')+line('Лук',s.flags.bow?'Есть':'Нет')+line('Стрелы',(s.arrows||0)+' шт.')+line('Удочка',s.flags.rod?'Есть':'Нет')+line('Фонарь',s.flags.van?'Есть':'Нет')+(s.berries?choice('eat','Съесть ягоды'):'')+(s.flags.bow?choice('craftarrows','Смастерить стрелы','Одна ветка · до четырёх стрел'):choice('craftbow','Смастерить лук','Две сухие ветки · лук и шесть стрел'))+choice('build','Поставить укрытие','Нужно три ветки и ровная площадка'))
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
  if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join(''),true)
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Скрыть интерфейс · снимок','V · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
@@ -271,6 +279,13 @@ document.addEventListener('click',e=>{
   if(latest())put('prev',latest())
   return begin(initial(+k.at(-1)),true)
  }
+ if(k==='heroF'||k==='heroM'){
+  const h=k==='heroF'?'f':'m'
+  if(heroWait){const [d,n]=heroWait;heroWait=null;return begin({...d,hero:h},n)}
+  if(started){game.setHero(h);open('hero');return}
+  return
+ }
+ if(k==='viewFirst'||k==='viewThird'){if(started){game.setView(k==='viewThird'?'third':'first');prefs(opts);resume()}return}
  if(k.startsWith('read-'))return begin(get(k.split('-')[1]))
  if(k.startsWith('write-')){
   const slot=k.at(-1)
@@ -283,6 +298,7 @@ document.addEventListener('click',e=>{
   a.href=URL.createObjectURL(new Blob([JSON.stringify(started?game.snapshot():latest())],{type:'application/json'}));a.download='Afterfall-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2500);return
  }
  if(k==='import')return $('import').click()
+ if(k==='craftbow'||k==='craftarrows'){if(started){const m=game.craft(k==='craftbow'?'bow':'arrows');open('inventory');content.insertAdjacentHTML('afterbegin','<p class="note">'+m+'</p>')}return}
  if(k==='eat'){game.eat();open('inventory');return}
  if(k==='build'){resume();game.key('KeyB',true);game.key('KeyB',false);return}
  open(k)
@@ -297,7 +313,7 @@ $('import').onchange=async e=>{
 }
 
 $('pauseBtn').onclick=()=>pause();$('atlas').onclick=()=>pause('map')
-$('use').onclick=()=>game.interact();$('toss').onclick=()=>game.release(true);$('leap').onclick=()=>game.jump()
+$('use').onclick=()=>game.interact();$('toss').onclick=()=>{if(!game.bow())game.release(true)};$('toss').onpointerdown=()=>{if(game.bow())game.pull(true)};$('toss').onpointerup=$('toss').onpointercancel=()=>{if(game.drawing())game.pull(false)};$('leap').onclick=()=>game.jump()
 document.addEventListener('pointerlockchange',()=>{
  locking=false
  if(document.pointerLockElement){wasLock=true;if(active)hint();else document.exitPointerLock()}
@@ -312,6 +328,7 @@ world.onpointerdown=e=>{
  if(e.pointerType==='touch'){touch=true;hud.classList.add('touch');if(drag){zoomFinger=e.pointerId;game.aim(true);return}}
  if(e.button===2){game.aim(true);return}
  if(e.button!==0)return
+ if(game.bow()){game.pull(true);if(!document.pointerLockElement){world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0,bow:true}}return}
  if(document.pointerLockElement){if(game.held())game.release(true);else game.interact();return}
  world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
 }
@@ -323,8 +340,9 @@ world.onpointermove=e=>{
 window.addEventListener('pointerup',e=>{
  if(!active)return
  if(e.button===2||e.pointerId===zoomFinger){game.aim(false);zoomFinger=null}
+ if(e.button===0&&game.drawing())game.pull(false)
  if(drag?.id===e.pointerId){
-  if(drag.total<6&&!touch){if(game.held())game.release(true);else game.interact();pointer()}
+  if(drag.total<6&&!touch&&!drag.bow){if(game.held())game.release(true);else game.interact();pointer()}
   drag=null
  }
 })
@@ -362,9 +380,10 @@ window.onkeydown=e=>{
  if(key==='Escape')return pause()
  if(tabs[key])return pause(tabs[key])
  if(key==='F3')$('debug').hidden=!$('debug').hidden
- if(key==='KeyV')hud.hidden=hide=!hide
+ if(key==='KeyU')hud.hidden=hide=!hide
  if(key==='KeyC')game.photo()
  game.key(key,true)
+ if(key==='KeyV')prefs(opts)
 }
 window.onkeyup=e=>{if(active)game.key(e.code,false)}
 window.onresize=()=>game?.refresh()

@@ -3,6 +3,8 @@
 // volumetric light, bloom and a filmic grade. The scene geometry comes from land.js batches.
 import * as T from './three.js'
 import {splatArea} from './land.js'
+import {body,bowParts,bowPlace} from './hero.js'
+import {species,creature,animate} from './beasts.js'
 const {sin,cos,max,min,abs,PI}=Math
 const clamp=(x,l=0,h=1)=>max(l,min(x,h)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
@@ -191,19 +193,28 @@ export function graphics(g){
   return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},coat:{value:coat},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
+  #ifdef USE_SKINNING
+  #include <skinning_pars_vertex>
+  #endif
   void main(){
    mat4 m=modelMatrix;
    #ifdef USE_INSTANCING
    m=m*instanceMatrix;
    #endif
-   pos=(m*vec4(position,1.)).xyz;
+   vec3 transformed=position,objectNormal=normal;
+   #ifdef USE_SKINNING
+   #include <skinbase_vertex>
+   #include <skinnormal_vertex>
+   #include <skinning_vertex>
+   #endif
+   pos=(m*vec4(transformed,1.)).xyz;
    pos.x+=plant*(1.-uv.y)*.034*sin(pos.x*2.+pos.z*1.3+tick*1.8);
    #ifdef SCAN
    al=vec3(1.);
    #else
    al=tint;
    #endif
-   texUV=uv;nn=mat3(m)*(normal/vec3(dot(m[0].xyz,m[0].xyz),dot(m[1].xyz,m[1].xyz),dot(m[2].xyz,m[2].xyz)));
+   texUV=uv;nn=mat3(m)*(objectNormal/vec3(dot(m[0].xyz,m[0].xyz),dot(m[1].xyz,m[1].xyz),dot(m[2].xyz,m[2].xyz)));
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,fragmentShader:COMMON+`
   varying vec3 al,nn; varying vec2 texUV;
@@ -326,11 +337,19 @@ export function graphics(g){
  }
  const depthMat=(group,o={})=>new T.ShaderMaterial({uniforms:{albedo:{value:o.map||maps[group.mat]||blank},plant:{value:group.fine&&!o.map?1:0},tick:uni.tick,cut:{value:group.leaves?1:0}},side:T.DoubleSide,
   vertexShader:`uniform float plant,tick;varying vec2 texUV;
+  #ifdef USE_SKINNING
+  #include <skinning_pars_vertex>
+  #endif
   void main(){mat4 m=modelMatrix;
   #ifdef USE_INSTANCING
   m=m*instanceMatrix;
   #endif
-  vec3 p=(m*vec4(position,1.)).xyz;p.x+=plant*(1.-uv.y)*.034*sin(p.x*2.+p.z*1.3+tick*1.8);texUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  vec3 transformed=position;
+  #ifdef USE_SKINNING
+  #include <skinbase_vertex>
+  #include <skinning_vertex>
+  #endif
+  vec3 p=(m*vec4(transformed,1.)).xyz;p.x+=plant*(1.-uv.y)*.034*sin(p.x*2.+p.z*1.3+tick*1.8);texUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader:`uniform sampler2D albedo;uniform float cut;varying vec2 texUV;
   void main(){if(cut>.5&&texture2D(albedo,texUV).a<.4)discard;gl_FragColor=vec4(1.);}`})
  const add=(group,item)=>{
@@ -394,6 +413,88 @@ export function graphics(g){
   })
   if(made)for(const m of meshes)if(m.userData.group.scan)m.userData.group.hide=true
  }).catch(e=>console.warn('scans',e))
+ // The player's body for the third-person view: one of two skinned characters
+ // (tools/human.py), fetched when first shown.
+ const people={},heroInfo=fetch('models/hero.json').then(r=>r.ok?r.json():null).catch(()=>null)
+ function person(key){
+  if(people[key])return people[key]
+  const slot=people[key]={ready:false}
+  heroInfo.then(async info=>{
+   const I=info?.people?.[key];if(!I)return
+   const buf=await fetch('models/'+I.file).then(r=>r.arrayBuffer())
+   const cloth={top:'knit',pants:'twill',boots:'leather'}
+   const tex={skin:'hero-'+key+'-skin',hair:'hero-'+key+'-hair',strands:'hero-'+key+'-strands',eye:'hero-'+key+'-eye'}
+   const made=body(T,I,buf,pt=>{
+    const c=cloth[pt.mat],group={mat:'hero-'+pt.mat,leaves:pt.mat==='strands'||pt.mat==='hair'}
+    const map=c?image('models/cloth-'+c+'.webp',repeat):tex[pt.mat]?image('models/'+tex[pt.mat]+'.webp',t=>{t.anisotropy=4}):blank
+    const normal=c?image('models/cloth-'+c+'-n.webp',repeat):null
+    const main=surface(group,{map,normal,cutoff:group.leaves?.45:-1,defines:{HERO:1}})
+    if(pt.mat==='eye')main.uniforms.coat.value=1
+    if(pt.mat==='skin')main.uniforms.fur.value=0
+    return [main,depthMat(group,{map})]
+   })
+   const bowGroup={mat:'hero-bow'},bow=new T.Group()
+   for(const g of bowParts(T)){const main=surface(bowGroup,{map:blank}),m=new T.Mesh(g,main);m.userData={main,depth:depthMat(bowGroup),part:'bow'};m.frustumCulled=false;bow.add(m);made.parts.push(m)}
+   bow.visible=false;scene.add(bow)
+   Object.assign(slot,made,{bow,ready:true});made.root.visible=false;scene.add(made.root)
+  }).catch(e=>console.warn('hero',e))
+  return slot
+ }
+ const heroParts=()=>Object.values(people).filter(p=>p.ready).flatMap(p=>p.parts)
+ function placeHero(h,dt){
+  for(const [k,p] of Object.entries(people))if(p.ready){p.root.visible=!!h?.show&&k===h.key;p.bow.visible=p.root.visible&&!!h.bow}
+  if(!h)return
+  const p=person(h.key);if(!p.ready||!h.show)return
+  p.root.position.set(h.x,h.y,h.z);p.root.rotation.set(0,-h.yaw,0)
+  p.pose(h,dt);p.root.updateMatrixWorld(true)
+  if(h.bow){bowPlace(T,p.bones,h.yaw,p.bow);p.bow.updateMatrixWorld(true)}
+ }
+ // Skinned animals (tools/beasts.py). Until they load, or if they fail to, the jointed stand-ins
+ // from land.js stay in place.
+ const herd=[],chains={shark:['snout','head','chest','mid','hips','tail','fluke'],fish:['head','body','tail'],herring:['head','body','tail']}
+ let herdInfo=null,herdBuilt=false
+ const loadTex=path=>new Promise(ok=>{const t=new T.Texture();t.flipY=false;repeat(t);const i=new Image();i.onload=()=>{t.image=i;t.needsUpdate=true;ok(t)};i.onerror=()=>ok(null);i.src=path})
+ fetch('models/beasts.json').then(r=>r.ok?r.json():null).then(async info=>{
+  if(!info)return
+  const [buf,fur,furN]=await Promise.all([fetch('models/beasts.bin').then(r=>r.arrayBuffer()),loadTex('models/fur.webp'),loadTex('models/fur-n.webp')])
+  const geos={};for(const [k,a] of Object.entries(info.animals))geos[k]=species(T,a,buf)
+  const mats={}
+  const material=kind=>mat=>{
+   const sea=!!chains[kind],key=mat==='eye'?'eye':sea&&mat!=='eye'?'hide':'fur'
+   if(!mats[key]){
+    const group={mat:key==='fur'?'fur':'beast-'+key}
+    const main=surface(group,key==='fur'?{map:fur||blank,normal:furN}:{map:blank})
+    if(key==='eye')main.uniforms.coat.value=1
+    mats[key]=[main,depthMat(group)]
+   }
+   return mats[key]
+  }
+  herdInfo={info,geos,material}
+ }).catch(e=>console.warn('beasts',e))
+ function buildHerd(){
+  const {info,geos,material}=herdInfo
+  const add=(kind,item,z,extra)=>{
+   if(!info.animals[kind])return
+   const c=creature(T,info.animals[kind],geos[kind],material(kind))
+   c.root.visible=false;scene.add(c.root);herd.push({kind,item,z,c,...extra})
+   item.skinned=true;for(const L of z?.limbs||[])L.it.skinned=true
+  }
+  for(const z of land.zoo)add(z.type,z.body,z)
+  land.swimmers.forEach((it,i)=>add(it.type,it,null,{phase:i*1.7}))
+ }
+ const herdParts=()=>herd.flatMap(h=>h.c.parts)
+ function placeHerd(t){
+  if(!herdBuilt){if(!herdInfo||!land.zoo)return;herdBuilt=true;buildHerd()}
+  for(const h of herd){
+   const it=h.item,r=h.c.root
+   r.visible=!!it.active;if(!it.active)continue
+   r.position.copy(it.pos);r.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')
+   if(camera.position.distanceToSquared(it.pos)>90*90)continue
+   if(h.z)(animate[h.kind]||animate.bird)(h.c.by,h.z,t)
+   else animate.swim(h.c.by,it,t,chains[h.kind],it.speed||0,it.phase??h.phase,h.kind==='shark')
+  }
+ }
+ let lastHero=0
  const ready=Promise.all([skyInfo,scanned]).then(()=>Promise.all(pending))
 
  // Sea surface with refraction tint from the analytic sea floor, foam and reflections.
@@ -465,11 +566,18 @@ export function graphics(g){
    const it=m.userData.item
    m.material=m.userData.depth
    const group=m.userData.group
-   m.visible=it?it.active:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
+   m.visible=it?it.active&&!it.skinned:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
    if(it){m.position.copy(it.pos);m.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')}
   }
+  for(const m of heroParts())m.material=m.userData.depth
+  for(const m of herdParts())m.material=m.userData.depth
+  const shown=Object.values(people).filter(p=>p.ready&&p.root.visible)
+  if(target!==near)for(const p of shown)p.root.visible=false
   gl.setRenderTarget(target);gl.clear();gl.render(scene,cam);gl.setRenderTarget(null)
   for(const m of meshes)m.material=m.userData.main
+  for(const m of heroParts())m.material=m.userData.main
+  for(const m of herdParts())m.material=m.userData.main
+  for(const p of shown)p.root.visible=true
   sky.visible=sea.visible=true;motes.visible=uni.submerged.value>.5
  }
  function aim(center,radius,size){
@@ -558,6 +666,8 @@ export function graphics(g){
  }
  function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
+  placeHero(cam.hero,min(.1,max(0,g.t-lastHero)));lastHero=g.t
+  placeHerd(g.t)
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)
   setSky(L)
@@ -583,7 +693,7 @@ export function graphics(g){
   const nearRange=[9,13,19,25,31,42][q],farRange=[110,140,170,210,260,340][q]
   for(const m of meshes){
    const {item,group}=m.userData
-   if(item){m.visible=item.active;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
+   if(item){m.visible=item.active&&!item.skinned;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
    if(g.room&&group.room!==g.room){m.visible=false;continue}
    if(group.rotor){m.visible=true;m.rotation.z=cam.spin||0;continue}
    if(group.hide||group.interior&&!(deck&group.interior)||group.dynamic&&!!cam.flags?.[group.dynamic]!==group.powered){m.visible=false;continue}

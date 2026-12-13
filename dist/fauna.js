@@ -50,7 +50,7 @@ export function fauna(land){
    a.pitch+=(clamp(lift/max(.4,a.speed),-.5,.5)-a.pitch)*min(1,dt*3)
    p.set(nx,ny,nz)
    const wag=sin(t*(a.shark?3:11)*(.6+a.speed*.25)+a.phase)
-   it.rot=-a.heading+wag*(a.shark?.08:.14);it.tilt=a.pitch;it.roll=0
+   it.rot=-a.heading+wag*(a.shark?.04:.07);it.tilt=a.pitch;it.roll=0;it.speed=a.speed;it.phase=a.phase
   }
   return events
  }

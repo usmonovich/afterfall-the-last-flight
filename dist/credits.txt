@@ -39,3 +39,5 @@ https://polyhaven.com/a/coast_sand_01
 https://polyhaven.com/a/rusty_metal_sheet
 https://polyhaven.com/a/metal_plate_02
 Оригинальные иллюстрации меню и эпизодов созданы с помощью OpenAI.
+Базовая модель персонажей: MakeHuman, CC0 1.0. https://github.com/makehumancommunity/makehuman
+Животные, птицы, рыбы и акулы созданы программно для этой игры (tools/beasts.py).

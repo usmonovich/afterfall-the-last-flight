@@ -162,6 +162,23 @@ console.log('bite after',waited);assert.match(tip,/Подсечь/,tip);action()
 Math.random=rnd
 warp(-3.9,-2.2);move(-4.72,-3.48);console.log(tip);if(!/Пожарить/.test(tip)){action()}
 assert.match(tip,/Пожарить мясо/,tip);action();assert.equal(game.state.meat,0);assert.match(tip,/Пожарить рыбу/,tip);action();assert.equal(game.state.fish,0)
+// Bow hunting: craft the bow, creep up crouched, draw, shoot a roe deer, collect it and the arrow.
+game.state.wood=2;console.log(game.craft('bow'));assert(game.state.flags.bow&&game.state.arrows===6)
+Math.random=()=>.05
+let roe=zoo.filter(b=>b.type==='deer'&&!b.alarm&&b.home.z<100)[0];roe.body.pos.copy(roe.home)
+const clear=(x0,z0,x1,z1)=>{for(let i=0;i<=40;i++){const x=x0+(x1-x0)*i/40,z=z0+(z1-z0)*i/40;if(game.land.solid.some(b=>x>b.x0-.1&&x<b.x1+.1&&z>b.z0-.1&&z<b.z1+.1&&b.lo<2&&b.hi>.3))return false}return true}
+let side=[0,1,2,3,4,5,6,7].map(k=>k*Math.PI/4).find(a=>clear(roe.home.x,roe.home.z,roe.home.x+15*Math.cos(a),roe.home.z+15*Math.sin(a)))
+game.key('ControlLeft',true);warp(roe.home.x+15*Math.cos(side),roe.home.z+15*Math.sin(side));roe.body.pos.copy(roe.home);roe.goal=null;roe.timer=30;run(.4)
+game.key('KeyT',true);game.key('KeyT',false);run(.2);assert(game.bow(),'bow out');assert.match(tip,/Натянуть/,tip)
+game.pull(true);run(.9);aim({x:roe.body.pos.x,y:roe.body.pos.y+1.15,z:roe.body.pos.z});game.pull(false);run(1)
+run(1)
+game.key('ControlLeft',false)
+console.log('bow',notice,roe.down);assert(roe.down,'deer brought down');assert.equal(game.state.arrows,5)
+warp(roe.body.pos.x+1.2,roe.body.pos.z);run(.3);assert.match(tip,/Забрать добычу/,tip);action()
+assert.equal(game.state.meat,3);assert(game.state.flags.deer&&!roe.body.active);assert.equal(game.state.arrows,6)
+assert.equal(validate(game.snapshot()).arrows,6)
+assert(!game.bow(),'warp puts the bow away');game.key('KeyT',true);game.key('KeyT',false);run(.1);assert(game.bow());game.key('KeyT',true);game.key('KeyT',false);run(.1);assert(!game.bow())
+Math.random=rnd
 assert(Object.keys(game.state.flags).some(k=>k.startsWith('seen:')),'atlas')
 console.log('atlas',Object.keys(game.state.flags).filter(k=>k.startsWith('seen:')).join(' '))
 const old={...game.snapshot()};delete old.fish;delete old.meat;assert(validate(old)?.fish===0,'older saves still load')
