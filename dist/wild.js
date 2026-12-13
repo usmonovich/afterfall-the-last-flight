@@ -90,7 +90,7 @@ export function wild(land){
    const on=dist<k.see
    if(!on){if(it.active)show(b,false);continue}
    it.active=true
-   const near=hyp(p.x-cam.x,p.z-cam.z)<k.alarm*loud&&!cam.under
+   const near=!me.calm&&hyp(p.x-cam.x,p.z-cam.z)<k.alarm*loud&&!cam.under
    b.cry-=dt
    if(b.type==='gull'){
     // Gulls glide in wide circles over the beach, flap now and then and call.
@@ -120,7 +120,7 @@ export function wild(land){
     }else{
      // On the ground or a branch: hop, peck, look around.
      const gy=b.state==='perch'?p.y:terrain(p.x,p.z)+.08*b.size+k.leg
-     if(near&&dist<k.alarm*loud){if(b.state!=='perch'||dist<4){takeoff(b,cam,true);events.push(['wings',dist]);b.seen=true}}
+     if(near){if(b.state!=='perch'||dist<4){takeoff(b,cam,true);events.push(['wings',dist]);b.seen=true}}
      else{
       b.timer-=dt
       if(b.timer<0){

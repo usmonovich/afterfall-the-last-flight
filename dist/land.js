@@ -685,7 +685,7 @@ export function world(tex,progress){
  spawn('Косуля','deer',3,[-55,60,20,88],(x,z)=>grassAt(x,z)>2.5)
  spawn('Заяц-беляк','hare',10,[-60,136,-4,300],(x,z)=>grassAt(x,z)>1.5)
  const pines=trees.filter(t=>t[2]>.3)
- for(let i=0;i<10;i++){const [tx,tz]=pick(pines),a=rand()*TAU,x=tx+cos(a)*1.4,z=tz+sin(a)*1.4;if(open(x,z))animal('Белка','squirrel',x,z)}
+ for(let i=0,n=0;i<80&&n<10;i++){const [tx,tz]=pick(pines),a=rand()*TAU,x=tx+cos(a)*1.5,z=tz+sin(a)*1.5;if(open(x,z)||terrain(x,z)>.03&&z-shore(x)>4&&!solid.some(b=>x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2)){animal('Белка','squirrel',x,z);n++}}
  spawn('Рябчик','grouse',5,[-32,32,-5,90],(x,z)=>grassAt(x,z)>1.5)
  spawn('Певчий дрозд','thrush',12,[-32,32,-10,92],(x,z)=>grassAt(x,z)>.6)
  spawn('Серая ворона','crow',6,[60,140,62,100])
