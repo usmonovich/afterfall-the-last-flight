@@ -195,7 +195,7 @@ export function graphics(g){
    vec2 uv=pos.xz*.42;
    float k=smoothstep(.3,.7,vnoise(pos.xz*.07)),br=vnoise(pos.xz*.55)*.5+vnoise(pos.xz*.13)*.5;
    vec3 m=layer(gMeadow,uv,k),t=layer(gTrail,uv*1.15,k),e=layer(gNeedles,uv,k),u=layer(gMud,uv,k);
-   m*=mix(vec3(1.),vec3(1.14,1.02,.72),clamp((w.a-.5)*1.5+(br-.5)*1.2,0.,1.)*.75);
+   m*=vec3(.86,1.,.8);m*=mix(vec3(1.),vec3(1.14,1.02,.72),clamp((w.a-.5)*1.5+(br-.5)*1.2,0.,1.)*.75);
    float hm=dot(m,vec3(.33));
    float a1=smoothstep(.42,.62,w.r+(dot(t,vec3(.33))-hm)*.9+(br-.5)*.3);
    float a2=smoothstep(.38,.62,w.g*1.25+(dot(e,vec3(.33))-hm)*.6+(br-.5)*.35);
@@ -205,7 +205,7 @@ export function graphics(g){
    sn=sn*2.-1.;
    vec3 X=normalize(vec3(n.y,-n.x,0.)),Z=cross(X,n);
    n=normalize(n*max(sn.z,.2)+X*sn.x-Z*sn.y);
-   base=c*1.12;
+   base=c*.74;
   }
   #endif
   void main(){
@@ -242,7 +242,7 @@ export function graphics(g){
    amb+=(groundAmb*.55+skyAmb*.25)*(1.-sky)*occl;
    amb+=lightColor*vec3(.11,.1,.09)*(1.-sky)*occl;
    vec3 direct=lightColor*ndl*vis;
-   if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.75*vec3(.9,1.,.55);
+   if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.45*vec3(.9,1.,.6);
    vec3 col=base*(amb*1.05+direct*1.12);
    vec3 hv=normalize(lightDir-dir);
    float gloss=metal>.5?60.:soil>.5?18.+70.*smoothstep(.2,-.4,pos.y):24.;
@@ -284,9 +284,9 @@ export function graphics(g){
  // load (or if they fail to), the hand-built stand-ins tagged 'scan' in land.js stay visible.
  const scanned=fetch('models/models.json').then(r=>r.json()).then(async info=>{
   const mats={},bins={}
-  for(const [name,m] of Object.entries(info.materials||{})){
-   mats[name]={map:image('models/'+m.map,repeat),normal:m.normal?image('models/'+m.normal,repeat):null,alpha:m.alpha}
-  }
+  const material=name=>mats[name]||=(info.materials?.[name]?{map:image('models/'+info.materials[name].map,repeat),normal:info.materials[name].normal?image('models/'+info.materials[name].normal,repeat):null,alpha:info.materials[name].alpha}
+   :{map:image('models/'+name+'.webp',repeat),normal:image('models/'+name+'-n.webp',repeat),alpha:/fern/.test(name)})
+  let made=0
   const want={rock:['rocks1','rocks2'],trunk1:['trunk1'],trunk2:['trunk2'],fern:['fern'],twigs:['twigs']}
   for(const set of Object.values(want))for(const k of set)if(info[k]&&!bins[k])bins[k]=fetch('models/'+info[k].file).then(r=>r.arrayBuffer())
   for(const k in bins)bins[k]=await bins[k]
@@ -311,7 +311,7 @@ export function graphics(g){
   }
   const range={fern:[16,22,30,38,48,60],twigs:[11,15,20,26,32,42]}
   for(const {model,v,list} of cells.values())v.parts.forEach((pt,i)=>{
-   const mat=mats[pt.mat];if(!mat)return
+   const mat=material(pt.mat);made++
    const small=model==='fern'||model==='twigs',group={mat:pt.mat,leaves:model==='fern',fine:small,scanned:true,range:range[model]}
    const key='scan/'+pt.mat
    if(!materials[key]){
@@ -329,7 +329,7 @@ export function graphics(g){
    mesh.frustumCulled=true;mesh.userData={group,depth:depthMats[key],main:materials[key]}
    scene.add(mesh);meshes.push(mesh)
   })
-  for(const m of meshes)if(m.userData.group.scan)m.userData.group.hide=true
+  if(made)for(const m of meshes)if(m.userData.group.scan)m.userData.group.hide=true
  }).catch(e=>console.warn('scans',e))
  const ready=Promise.all([skyInfo,scanned]).then(()=>Promise.all(pending))
 
