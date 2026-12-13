@@ -32,11 +32,25 @@ try{
   ['night',0,1.64,4,0,.05,23]
  ]
  const zoo=wild(map),out=document.createElement('canvas')
+ map.zoo=zoo.list
+ await new Promise(f=>setTimeout(f,1500))
  {const b=map.bike,[x,z,yaw]=b.home,r=-yaw,y=terrain(x,z);Object.assign(b.frame,{rot:r,tilt:0,roll:0,active:true});b.frame.pos.set(x,y,z)
   for(const [w,off] of b.wheels){Object.assign(w,{rot:r,tilt:.4,roll:0,active:true});w.pos.set(x+off*Math.sin(r),y+b.R,z+off*Math.cos(r))}}
- for(const [name,x,y,z,yaw,pitch,hour] of list){
-  const cam={x,y,z,yaw,pitch,fov:68,fire:name==='night',lamp:false,hour,clear:()=>true}
-  for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
+ for(let [name,x,y,z,yaw,pitch,hour,o={}] of list){
+  // o.look: frame the first animal of that type from o.dist metres at o.side radians.
+  // o.hero: show the player's character standing at o.at=[x,z,yaw] (third-person views).
+  if(o.look){
+   const it=o.look==='shark'||o.look==='fish'?map.swimmers.find(f=>f.type===o.look):zoo.list.find(b=>b.type===o.look)?.body
+   const b=zoo.list.find(e=>e.body===it)
+   if(b){b.speed=o.speed??0;for(let i=0;i<45;i++)zoo.step(1/30,{x:it.pos.x+30,y:it.pos.y+1,z:it.pos.z,hour},i/30,{calm:true,view:()=>false})}
+   const a=(o.side??1.57),d=o.dist??4
+   x=it.pos.x+Math.sin(a)*d;z=it.pos.z-Math.cos(a)*d;y=it.pos.y+(o.up??.9)
+   yaw=Math.atan2(it.pos.x-x,-(it.pos.z-z));pitch=Math.atan2(it.pos.y+(o.aimY??.5)-y,Math.hypot(it.pos.x-x,it.pos.z-z))
+  }
+  const cam={x,y,z,yaw,pitch,fov:o.fov??68,fire:name==='night',lamp:false,hour,clear:()=>true,under:y<-.48}
+  if(o.hero){const [hx,hz,hy]=o.at,gy=terrain(hx,hz);cam.hero={key:o.hero,show:true,x:hx,y:gy,z:hz,yaw:hy,speed:o.speed||0,ground:1,swim:0,under:0,ride:0,pedal:0,crouch:0,aim:o.aim?1:0,bow:o.bow?1:0,pitch:0,turn:0,run:o.speed>4?1:0}}
+  if(!o.look)for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
+  if(o.hero){r.draw(cam,.9);await new Promise(f=>setTimeout(f,2500))}
   for(let i=0;i<3;i++){r.draw(cam,1+i*.016);await new Promise(f=>setTimeout(f,30))}
   r.draw(cam,1.05)
   const fx=r.canvas.parentElement.children[1]
