@@ -440,10 +440,10 @@ export function world(tex,progress){
   const y=terrain(x,z),col=color(pick([0x8fb062,0x7fa25a,0xa3b86b]),range(1,1.35)),n=3+(rand()*3|0)
   for(let i=0;i<n;i++){const s=range(.8,1.5),dx=range(-.5,.5),dz=range(-.5,.5);for(let j=0;j<2;j++)sprout('leaf',x+dx,y-.1,z+dz,s*1.3,s,rand()*TAU+j*1.57,col,range(-.2,.2))}
  }
- for(let j=0;j<240;j++){
+ for(let j=0;j<560;j++){
   const x=range(-46,46),z=range(-10,124)
-  if(!clear(x,z,1.8)||terrain(x,z)<.05)continue
-  if(j%3===0)birch(x,z,range(8,13));else bush(x,z)
+  if(!clear(x,z,1.6)||terrain(x,z)<.05)continue
+  if(j%5<2)birch(x,z,range(8,13));else bush(x,z)
  }
  for(let j=0;j<70;j++){
   const x=range(-40,40),z=range(-6,110)
