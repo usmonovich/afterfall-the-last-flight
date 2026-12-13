@@ -14,11 +14,11 @@ export function sunlight(hour){
  const moon=new T.Vector3(.42,.62,-.66).normalize()
  const key=e>-.035?new T.Vector3(sun.x,max(.075,sun.y),sun.z).normalize():moon
  const sunColor=mix3([1.25,.5,.2],[1.32,1.24,1.1],noon).map(v=>v*up)
- const moonColor=[.16,.22,.38]
+ const moonColor=[.24,.31,.5]
  const color=e>-.035?sunColor:moonColor
  const night=1-smooth(-.16,.06,e)
- let sky=mix3(mix3([.42,.42,.5],[.5,.61,.76],noon),[.045,.065,.12],night)
- let ground=mix3(mix3([.3,.22,.18],[.34,.32,.26],noon),[.03,.035,.05],night)
+ let sky=mix3(mix3([.42,.42,.5],[.5,.61,.76],noon),[.085,.11,.2],night)
+ let ground=mix3(mix3([.3,.22,.18],[.34,.32,.26],noon),[.05,.058,.08],night)
  return {sun,key,color,sky,ground,elevation:e,day:smooth(-.14,.16,e),warm:up*(1-noon)}
 }
 
@@ -180,8 +180,8 @@ export function graphics(g){
    float occl=max(step(31.9,max(abs(pos.x),abs(pos.z))),texture2D(aoMap,pos.xz/64.+.5).r);
    occl=mix(occl,1.,smoothstep(.46,1.15,pos.y));
    float ndl=leaf>.5?.35+.65*abs(dot(n,lightDir)):max(0.,dot(lightDir,n));
-   vec3 amb=mix(groundAmb,skyAmb,n.y*.5+.5)*(.16+.84*sky)*occl;
-   amb+=groundAmb*.18*(1.-sky)*occl;
+   vec3 amb=mix(groundAmb,skyAmb,n.y*.5+.5)*(.36+.64*sky)*occl;
+   amb+=(groundAmb*.55+skyAmb*.25)*(1.-sky)*occl;
    vec3 direct=lightColor*ndl*vis;
    if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.75*vec3(.9,1.,.55);
    vec3 col=base*(amb*1.05+direct*1.12);
@@ -307,16 +307,16 @@ export function graphics(g){
   void main(){
    vec3 c=texture2D(src,uv0).rgb;
    c+=(texture2D(glowA,uv0).rgb*.55+texture2D(glowB,uv0).rgb*.75)*glow;
-   c=pow(max(c,0.),vec3(2.2))*exposure;
+   c=pow(max(c,0.),vec3(2.2))*exposure;c+=.004;
    c=aces(c);
    c=pow(c,vec3(1./2.2));
    float l=dot(c,vec3(.2126,.7152,.0722));
-   c=mix(vec3(l),c,.93-night*.25);
+   c=mix(vec3(l),c,.88-night*.22);
    c=mix(c,c*vec3(1.03,1.,.95),smoothstep(.45,1.,l));
    c=mix(c,c*vec3(.93,.98,1.06),smoothstep(.45,0.,l));
    vec2 v=uv0-.5;c*=1.-dot(v,v)*.62;
    c+=(fract(sin(dot(uv0*vec2(1371.,977.)+tick,vec2(12.9898,78.233)))*43758.5)-.5)*grain;
-   gl_FragColor=vec4(c,1.);}`,{glowA:{value:null},glowB:{value:null},glow:{value:1},grain:{value:.018},tick:{value:0},night:{value:0},exposure:{value:1.05}})
+   gl_FragColor=vec4(c,1.);}`,{glowA:{value:null},glowB:{value:null},glow:{value:1},grain:{value:.018},tick:{value:0},night:{value:0},exposure:{value:1.22}})
  function run(material,src,target,w,h,setup){
   quad.material=material;material.uniforms.src.value=src;material.uniforms.texel.value.set(1/w,1/h);setup&&setup(material.uniforms)
   gl.setRenderTarget(target);gl.render(post,flat)
