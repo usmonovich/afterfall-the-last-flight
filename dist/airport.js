@@ -1,6 +1,8 @@
 // Metres, Y up. The two hangars share structural bays and corrugated roof panels.
+import {hull,rings,foil,lathe,skin,airlinerKeys,auroraKeys} from './craft.js'
 export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label,lights,color,rand,range,white}){
  const {sin,cos,PI}=Math, paint=[1.28,1.33,1.35],steel=[.56,.72,.79],black=0x161d20,amber=0xc09549
+ const mul=(a,f)=>a.map(v=>v*f)
  const tube=(a,b,r=.085,mat='rust')=>beam(a,b,r,white,mat,5)
  const plane=(mat,x,z,w,d,y,tint=white,scale=4)=>face(mat,pt(x-w/2,y,z+d/2),pt(x+w/2,y,z+d/2),pt(x+w/2,y,z-d/2),pt(x-w/2,y,z-d/2),tint,w/scale,d/scale,[0,1,0])
  const plate=(x,y,z,w,h,d,c=steel,block=false)=>box(x,y,z,w,h,d,c,'tin',block)
@@ -103,70 +105,33 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   beam([x-w*.53,y,z],[x+w*.53,y,z],r*.58,paint,'tin',12)
   beam([x-w*.56,y,z],[x+w*.56,y,z],r*.27,0x424043,'white',9)
  }
- function loft(sections,N,mat,col,cut=()=>false){
-  function at([z,y,w,h],a){return pt(w*Math.sin(a*2*PI/N),y+h*Math.cos(a*2*PI/N),z)}
-  for(let j=1;j<sections.length;j++)for(let i=0;i<N;i++){
-    if(cut(j,i))continue
-    const a=sections[j-1],b=sections[j],u=at(a,i),v=at(a,i+1),w=at(b,i+1),p=at(b,i)
-    const l=2*PI/N
-    const tone=m=>{
-     const y=cos(m*l),x=sin(m*l),r=(a[0]+b[0])/2
-     const f=.73+.59*y-.23*x+Math.max(0,1-Math.abs(y-.47)*7)*.58
-     let base=col
-     if(N===40&&r>-31&&r<28&&m>=11&&m<=12||N===40&&r>-31&&r<28&&m>=28&&m<=29)base=[.29,.57,.64]
-     if(N===24&&m>=7&&m<=8||N===24&&m>=16&&m<=17)base=[1.46,.63,.17]
-     return base.map(v=>v*Math.max(.38,f)*1.39)
-    }
-    face(mat,u,v,w,p,[tone(i),tone(i+1),tone(i+1),tone(i)],.32,Math.max(.1,(b[0]-a[0])*.23),[sin((i+.5)*l),cos((i+.5)*l),0])
-  }
- }
- function wing(sections,s,paint){
-  const outline=[[0,0],[.1,.84],[.34,1],[.71,.57],[1,0],[.71,-.32],[.22,-.49],[.06,-.39]]
-  const p=([x,y,z,l,h],j)=>pt(s*x,y+outline[j][1]*h,z+l*outline[j][0])
-  for(let j=0;j<sections.length-1;j++)for(let i=0;i<8;i++){
-   let k=(i+1)%8,a=sections[j],b=sections[j+1]
-   face('tin',p(a,i),p(b,i),p(b,k),p(a,k),paint,3,1.2)
-  }
- }
  function airliner(){
   set(8,176)
-  const rings=[[-36.35,5.39,.05,.07],[-36,5.38,.94,.89],[-35,5.38,1.96,1.67],[-34,5.69,2.5,2.44],[-32,5.96,3.16,3.56],[-30,6.21,3.47,4],[-28.15,6.31,3.57,4.16],[-25.85,6.31,3.57,4.16]]
-  for(let z=-24;z<=20;z+=4)rings.push([z,6.31,3.57,4.16])
-  rings.push([24,6.5,3.34,3.89],[28,6.89,2.73,3.26],[31,7.38,1.96,2.27],[34,7.77,1.05,1.21],[36.35,7.95,.22,.28])
-  loft(rings,40,'tin',paint,(j,i)=>j===7&&i>=28&&i<=32)
-  // Flight deck windshield and anti-glare mullions
+  const sky=[.86,.88,.9],flap=[.7,.72,.74],edge=[.8,.81,.83],under=[.75,.77,.79],navy=[.1,.21,.36]
+  // Smooth painted hull: the livery carries the windows, doors, cheatline and titles.
+  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180})
+  const wingCol=(x,up)=>up?(x<.05?edge:x>.8?flap:sky):under
+  foil(face,pt,[{o:[0,8.7,16.3],c:16.9,t:.9},{o:[0,24.1,29],c:5.9,t:.26}],{up:[1,0,0],low:1,col:x=>x>.7?mul(navy,1.25):navy})
   for(let s of [-1,1]){
-   const pts=[[0,6.24,-35.96],[1.16,6.24,-35.65],[2.27,6.32,-34.34],[2.79,6.37,-33.31],[3.08,6.4,-32.46]]
-   const strip=(j,t)=>[s*(pts[j][0]+.03),pts[j][1]+t*.82,pts[j][2]+t*(j<2?.42:.2)]
-   for(let j=0;j<4;j++){
-    face('white',pt(...strip(j,0)),pt(...strip(j+1,0)),pt(...strip(j+1,1)),pt(...strip(j,1)),0x1c323c)
-    rod(strip(j,0),strip(j,1),.052,0x758582)
-   }
    for(let k=0;k<2;k++)for(let j=0;j<65;j++){
-    let z=-25+j*.69
-    if(j%16===0){plate(s*(k?2.96:3.574),k?8.78:6.24,z,.063,1.93,.94,[.9,.83,.64]);continue}
-    let X=s*(k?2.91:3.58),Y=k?8.85:6.43
-    plate(X,Y,z,.09,.39,.305,steel)
-    plain(X+s*.051,Y,z,.05,.31,.238,0x203036)
-    if(j%4===0)box(X-s*.055,Y-.78,z,.063,1.14,.17,[.82,.64,.45],'rust')
+    if(j%16===0||j%4)continue
+    box(s*(k?2.91:3.58)-s*.055,(k?8.85:6.43)-.78,-25+j*.69,.063,1.14,.17,[.82,.64,.45],'rust')
    }
-   wing([[2.72,4,-10,19,1.35],[13.5,4.65,-5,12.4,.98],[26,5.98,3.56,7,.57],[39.9,8.46,13.8,2.25,.15]],s,[.9,.97,1.04])
-   wing([[1.26,8,24.3,9.56,.7],[15.2,10,33.07,2.16,.15]],s,paint)
-   const fin=[[1,9,16],[.28,24.1,29],[.25,24.1,34.9],[.71,8.5,33.2]]
-   face('tin',...fin.map(([x,y,z])=>pt(s*x,y,z)),[.46,.63,.75],3,5)
-   plain(39.8*s,8.68,14.9,.13,1.36,2.22,0x486060)
-   for(const [x,y,z] of [[13.74,2.74,-7.26],[25.86,3.96,.74]]){
-    const X=x*s
-    beam([X,y,z],[X,y,z+5.91],1.88,paint,'tin',32,1.64)
-    beam([X,y,z-.09],[X,y,z+.21],1.909,0x778284,'white',32)
-    beam([X,y,z-.12],[X,y,z-.1],1.684,0x0d181d,'white',32)
-    for(let j=0;j<26;j++){
-     const p=(a,r)=>pt(X+r*cos(a*PI/13),y+r*sin(a*PI/13),z-.148-r*.025)
-     face('white',p(j,.26),p(j+.53,.26),p(j+2.12,1.61),p(j+1.32,1.61),0x445055)
+   const sec=(x,y,z,c,t)=>({o:[s*x,y,z],c,t})
+   foil(face,pt,[sec(2.72,4,-10,19,1.35),sec(13.5,4.65,-5,12.4,.98),sec(26,5.98,3.56,7,.57),sec(39.9,8.46,13.8,2.25,.15)],{col:wingCol})
+   foil(face,pt,[sec(1.26,8,24.3,9.56,.7),sec(15.2,10,33.07,2.16,.15)],{col:wingCol})
+   // Wing-tip fence above and below the tip.
+   foil(face,pt,[{o:[s*39.95,7.6,13.95],c:2.1,t:.07},{o:[s*39.95,10.1,15.05],c:1.1,t:.05}],{up:[1,0,0],low:1,col:x=>x<.05?edge:sky})
+   for(const [x,y,z,wy,wz] of [[13.74,2.74,-7.26,4.6,-5],[25.86,3.96,.74,5.93,3.56]]){
+    const X=x*s,cowl=[.92,.93,.94],lip=[.8,.82,.84],dark=[.1,.11,.12],core=[.46,.47,.48],hot=[.27,.24,.21],spin=[.62,.64,.66]
+    lathe(face,pt,[X,y,z],[[.7,1.28,dark],[.3,1.33,dark],[.04,1.4,dark],[-.04,1.48,lip],[.03,1.56,lip],[.22,1.6,cowl],[.9,1.62,cowl],[2.4,1.61,cowl],[3.9,1.52,cowl],[5,1.36,cowl],[5.7,1.2,cowl],[5.7,.98,dark],[6,.95,core],[6.9,.8,core],[7.4,.64,core],[7.4,.42,hot],[7.95,.18,hot],[8.15,0,hot]],{N:40})
+    lathe(face,pt,[X,y,z],[[.7,.45,dark],[.7,1.28,dark]],{N:40})
+    lathe(face,pt,[X,y,z],[[.1,0,spin],[.28,.25,spin],[.5,.4,spin],[.7,.45,spin]],{N:24})
+    for(let j=0;j<24;j++){
+     const p=(a,r)=>pt(X+r*cos(a*PI/12),y+r*sin(a*PI/12),z+.66-r*.03)
+     face('white',p(j,.45),p(j+.45,.45),p(j+1.9,1.27),p(j+1.2,1.27),0x3a4246)
     }
-    beam([X,y,z-.14],[X,y,z-.62],.34,steel,'tin',14,.09)
-    beam([X,y,z+5.92],[X,y,z+6.68],1.32,0x302f2b,'white',18,.8)
-    plate(X,y+1.83,z+3.83,.77,1.58,4.51,steel)
+    foil(face,pt,[{o:[X,y+1.35,z+1],c:5.6,t:.3},{o:[X,wy-y>1.9?wy:y+1.9,wz+.15],c:5,t:.34}],{up:[1,0,0],low:1,col:x=>x<.05?edge:sky})
     collide(X,y,z+2.82,3.28,3.51,6.4)
    }
    for(let [x,z,n] of [[2.27,4,3],[5.74,1.15,2]]){
@@ -237,11 +202,14 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
  airliner()
  // Fictional high-wing aircraft. Damaged tip, open side, stripped instruments.
  set(158,90)
- const blue=[.36,.59,.66]
- loft([[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.45,.67,.67],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]],24,'tin',paint,(j,i)=>j===4&&i>12&&i<23)
+ const blue=[.36,.59,.66],cream=[.9,.87,.8],creamDark=[.74,.71,.65],belly=[.72,.72,.7]
+ hull(face,pt,rings(auroraKeys,5),{N:48,mat:'livery2',cut:(z,a)=>z>-1.41&&z<.44&&a>195*PI/180&&a<345*PI/180})
+ const lit=(x,up)=>up?(x>.76?creamDark:cream):belly
  for(let s of [-1,1]){
-  wing([[0,2.52,-1.5,1.95,.15],[4.19,2.57,-1.31,1.68,.12],[s===1?5.04:5.87,2.63,-1.05,1.23,.09]],s,blue)
-  wing([[0,1.49,3.26,1.5,.08],[1.95,1.56,3.75,.96,.04]],s,paint)
+  const sec=(x,y,z,c,t)=>({o:[s*x,y,z],c,t})
+  // The right wing broke off past the second rib: its tip stays open until the new one is fitted.
+  foil(face,pt,[sec(0,2.52,-1.5,1.95,.15),sec(4.19,2.57,-1.31,1.68,.12),sec(s===1?5.04:5.87,2.63,s===1?-1.178:-1.05,s===1?1.43:1.23,s===1?.1:.09)],{col:lit,cap:s===-1})
+  foil(face,pt,[sec(0,1.49,3.26,1.5,.08),sec(1.95,1.56,3.75,.96,.04)],{col:lit})
   tube([.56*s,.91,-.91],[3.88*s,2.58,-.67],.056)
   tube([.31*s,1.04,-.31],[1.16*s,.38,.26],.081)
   wheel(1.16*s,.38,.26,.35,.22)
@@ -253,11 +221,20 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   plain(s*.64,1.3,.6,.1,.13,1.65,amber)
  }
  plate(0,1.31,-1.43,1.31,.48,.31,steel,true);label('panel',0,1.39,-1.26,1.25,.429)
- face('tin',pt(0,1.36,2.86),pt(0,3.14,4.26),pt(0,3.09,4.91),pt(0,1.22,4.8),blue)
- beam([0,1.31,-3.91],[0,1.31,-4.34],.32,white,'rust',12,.045)
- for(let a of [.52,3.66])beam([0,1.31,-4.01],[sin(a),1.31+cos(a),-4.04],.11,black,'white',6,.07)
- tube([0,.98,-3.14],[0,.33,-3.24],.074);wheel(0,.32,-3.24,.29,.171)
+ foil(face,pt,[{o:[0,1.3,2.9],c:1.95,t:.09},{o:[0,3.12,4.26],c:.66,t:.05}],{up:[1,0,0],low:1,col:x=>x>.72?blue:cream})
+ // Spinner and a two-blade propeller with painted tips.
+ lathe(face,pt,[0,1.31,-4.42],[[0,0,[.62,.1,.08]],[.1,.12,[.62,.1,.08]],[.26,.2,[.62,.1,.08]],[.44,.25,[.62,.1,.08]],[.5,.26,[.62,.1,.08]]],{N:24})
+ for(let a of [.52,3.66]){
+  const d=[sin(a),cos(a),0],t=[cos(a),-sin(a),0],st=[.2,.35,.55,.75,.9,1.02]
+  const ring=st.map(r=>{const ph=.9-.55*r,c=.17-.07*r,ch=[t[0]*cos(ph)*c,t[1]*cos(ph)*c,sin(ph)*c],o=[d[0]*r,1.31+d[1]*r,-4.12]
+   return [[o[0]-ch[0]/2,o[1]-ch[1]/2,o[2]-ch[2]/2],[o[0]+ch[0]/2,o[1]+ch[1]/2,o[2]+ch[2]/2]]})
+  for(let k=0;k<st.length-1;k++){
+   const [a0,a1]=ring[k],[b0,b1]=ring[k+1],col=st[k+1]>.95?[.86,.66,.1]:[.07,.07,.075]
+   const n=(()=>{const u=[a1[0]-a0[0],a1[1]-a0[1],a1[2]-a0[2]],l=Math.hypot(...u),c=[u[1]*d[2]-u[2]*d[1],u[2]*d[0]-u[0]*d[2],u[0]*d[1]-u[1]*d[0]];return c.map(v=>v/l)})()
+   skin(face,pt,'paint',[a0,a1,b1,b0],[0,1,2,3].map(()=>n),[col,col,col,col],[[0,0],[1,0],[1,1],[0,1]])
+  }
+ }
  for(let j=0;j<5;j++)tube([5.02,2.64,-1+j*.21],[5.34+rand()*.57,2.49,-.89+j*.23],.029)
  collide(0,1.41,-1.62,1.4,1.83,4.9);collide(0,1.47,2.41,.83,.68,3.54)
- signage('S–2',0,1.43,-3.98,.61,.19);set()
+ set()
 }

@@ -185,9 +185,9 @@ export function graphics(g){
  const sky=new T.Mesh(new T.SphereGeometry(460,48,24),skymat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky)
 
  const surface=(group,o={})=>{
-  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
+  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint|livery/.test(mat)?1:0,coat=/paint|livery/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
   const defines={...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
-  return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
+  return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},coat:{value:coat},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
   void main(){
@@ -206,7 +206,7 @@ export function graphics(g){
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,fragmentShader:COMMON+`
   varying vec3 al,nn; varying vec2 texUV;
-  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,soil,cutoff,fur;
+  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,coat,soil,cutoff,fur;
   #ifdef GROUND
   uniform sampler2D splatMap,gMeadow,gTrail,gNeedles,gMud,nMeadow,nTrail,nNeedles,nMud;uniform vec4 splatArea;
   float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -275,6 +275,12 @@ export function graphics(g){
    vec3 hv=normalize(lightDir-dir);
    float gloss=metal>.5?60.:soil>.5?18.+70.*smoothstep(.2,-.4,pos.y):24.;
    col+=lightColor*pow(max(dot(n,hv),0.),gloss)*vis*(metal>.5?.5:.12)*(1.-leaf)*(1.-fur);
+   // Clear coat on painted skins: a sharp highlight and the sky reflected at grazing angles.
+   if(coat>.5){
+    vec3 r=reflect(dir,n);float f=.04+.96*pow(1.-max(dot(-dir,n),0.),5.);
+    vec3 env=mix(groundAmb*.7,fogTint(r),smoothstep(-.15,.2,r.y))*mix(.22,1.,sky)*mix(.5,1.,occl);
+    col=mix(col,env,f*.55)+lightColor*pow(max(dot(n,hv),0.),220.)*vis*.9;
+   }
    if(under>0.){
     vec2 c=pos.xz*1.7;
     float caustic=pow(abs(sin(c.x+tick*1.1+sin(c.y*1.3+tick))*sin(c.y*1.1-tick*.8+sin(c.x*.9))),3.);
