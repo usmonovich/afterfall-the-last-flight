@@ -15,7 +15,7 @@ export async function create(opts,load,ui,audio){
  load(90);await engine.ready
  load(94)
  const sea=fauna(land),zoo=wild(land)
- let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false,stance={crouch:false,run:false},fishing=null,lastLook=0
+ let keys={},stick={x:0,y:0},active=false,t=0,pace=0,vy=0,floor=0,height=0,held=null,focus=null,grounded=true,speedX=0,speedZ=0,zoom=false,lastSound=-1,frame,then=performance.now(),lastSave=0,guide=0,nearLake=false,diving=false,air=1,breath=0,splashed=false,stance={crouch:false,run:false},fishing=null,lastLook=0,standing=null,riding=false,bikeV=0,spin=0,bumped=0
  const V=(...args)=>new T.Vector3(...args),dir=V(),eye=V(),diff=V(),right=V(),up=V()
  const grid=new Map(),cell=(x,z)=>Math.floor(x/8)*4096+Math.floor(z/8)
  for(let b of solid)for(let x=Math.floor(b.x0/8)-1;x<=Math.floor(b.x1/8)+1;x++)for(let z=Math.floor(b.z0/8)-1;z<=Math.floor(b.z1/8)+1;z++){
@@ -24,6 +24,24 @@ export async function create(opts,load,ui,audio){
   grid.get(k).push(b)
  }
  const local=(x,z)=>grid.get(cell(x,z))||[]
+ // Scanned rocks are walked on as flattened domes that match the mesh: low edges can be stepped
+ // on, anything taller needs a jump, and the top is a real place to stand.
+ const domeGrid=new Map()
+ for(const d of land.domes||[]){const r=max(d.a,d.b);for(let x=Math.floor((d.x-r)/8);x<=Math.floor((d.x+r)/8);x++)for(let z=Math.floor((d.z-r)/8);z<=Math.floor((d.z+r)/8);z++){const k=x*4096+z;if(!domeGrid.has(k))domeGrid.set(k,[]);domeGrid.get(k).push(d)}}
+ const domesAt=(x,z)=>domeGrid.get(cell(x,z))||[]
+ // The bike: placed on the ground by its two axles, pitched to the slope, wheels spinning as it rolls.
+ const {bike}=land,bikeAt={x:bike.home[0],z:bike.home[1],yaw:bike.home[2]}
+ const groundAt=(x,z)=>{let g=terrain(x,z);for(const d of domesAt(x,z))g=max(g,surf(d,x,z));return g}
+ function placeBike(){
+  const {x,z,yaw}=bikeAt,S=sin(yaw),C=cos(yaw),r=-yaw,R=bike.R
+  const gf=groundAt(x+S*.56,z-C*.56),gb=groundAt(x-S*.56,z+C*.56),tilt=Math.atan2(gf-gb,1.12),y=(gf+gb)/2
+  Object.assign(bike.frame,{rot:r,tilt,roll:0,active:true});bike.frame.pos.set(x,y,z)
+  for(const [w,off] of bike.wheels){
+   const yy=R*cos(tilt)-off*sin(tilt),zz=R*sin(tilt)+off*cos(tilt)
+   Object.assign(w,{rot:r,tilt:tilt+spin,roll:0,active:true});w.pos.set(x+zz*sin(r),y+yy,z+zz*cos(r))
+  }
+ }
+ function surf(d,x,z){const dx=x-d.x,dz=z-d.z,u=(dx*d.c-dz*d.s)/d.a,v=(dx*d.s+dz*d.c)/d.b,q=u*u+v*v;return q<1?d.lo+(d.top-d.lo)*Math.sqrt(1-q*q):-99}
  const canSee=(x,y,z)=>{
   const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z
   for(const b of local(cam.x,cam.z)){
@@ -59,7 +77,7 @@ export async function create(opts,load,ui,audio){
    if(it.creature||it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
    records[id(it)]=[...it.pos.toArray(),it.rot,+it.active]
   }
-  return {...state,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,date:Date.now()}
+  return {...state,x,z,yaw,pitch,fire,lamp,hour,ground:floor,items:records,bike:[bikeAt.x,bikeAt.z,bikeAt.yaw],date:Date.now()}
  }
  function save(slot='auto'){
   if(failed||opening)return false
@@ -71,7 +89,7 @@ export async function create(opts,load,ui,audio){
   state=structuredClone(data)
   const {x,z,yaw,pitch,ground,hour,fire,lamp}=state
   Object.assign(cam,{x,z,y:ground+1.64,yaw,pitch,hour,fire,lamp})
-  held=focus=null;seated=false;diving=false;air=1;fishing=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
+  held=focus=null;seated=false;riding=false;bikeV=0;diving=false;air=1;fishing=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=state.items[id(it)]
@@ -79,6 +97,8 @@ export async function create(opts,load,ui,audio){
    if(it.fixture){it.pos.copy(it.root);it.active=!!state.flags.repair;it.asleep=true}
    if(it.gear||it.creature)it.active=false
   }
+  const b=state.bike;if(Array.isArray(b)&&b.length===3&&b.every(Number.isFinite))[bikeAt.x,bikeAt.z,bikeAt.yaw]=b;else [bikeAt.x,bikeAt.z,bikeAt.yaw]=bike.home
+  placeBike()
   move(0);inspect();lastSave=t
  }
  function mark(flag,note){
@@ -136,21 +156,47 @@ export async function create(opts,load,ui,audio){
   state.stamina=clamp(state.stamina+dt*(run&&(f||s)?-6.5:swimming?1:10),0,100)
   const S=sin(cam.yaw),C=cos(cam.yaw),under=cam.y<WATER-.05
   const lean=swimming&&under?cos(cam.pitch):1
-  speedX+=((C*s+S*f*lean)*rate-speedX)*k;speedZ+=((S*s-C*f*lean)*rate-speedZ)*k
+  if(!riding){speedX+=((C*s+S*f*lean)*rate-speedX)*k;speedZ+=((S*s-C*f*lean)*rate-speedZ)*k}
+  if(riding){
+   // W pedals, S brakes then rolls back slowly, A/D and the mouse steer, Shift pedals hard.
+   const grade=(terrain(cam.x+S*.6,cam.z-C*.6)-terrain(cam.x-S*.6,cam.z+C*.6))/1.2
+   const push=f>0?(run?5.2:3.4)*f:f<0?(bikeV>.2?9*f:1.4*f):0
+   bikeV+=(push-bikeV*.16-Math.sign(bikeV)*.35-9.8*grade*.55)*dt
+   if(abs(bikeV)<.05&&!f)bikeV=0
+   bikeV=clamp(bikeV,-2,run?12:8.6)
+   cam.yaw+=s*dt*(1.7-min(.9,abs(bikeV)*.07))*(bikeV<-.1?-1:1)
+   speedX=sin(cam.yaw)*bikeV;speedZ=-cos(cam.yaw)*bikeV
+   if(run&&f>0)state.stamina=clamp(state.stamina-dt*4.5,0,100)
+   stance.run=abs(bikeV)>4
+  }
   const speed=hyp(speedX,speedZ),h=height
   function allowed(x,z){
    if(x< -112||x>245||z>329||z<-125)return false
+   for(const d of domesAt(x,z)){
+    const top=surf(d,x,z),rise=top-h;if(rise<=.005||surf(d,cam.x,cam.z)>h+.05)continue
+    // Walk up a gentle part, step onto a low edge, or pull up onto a top just reached in a jump.
+    const run=hyp(x-cam.x,z-cam.z)
+    if(rise<=.3&&(run>1e-4&&rise/run<=1||(grounded?top-terrain(x,z)<=.36:true)))continue
+    return false
+   }
    for(let b of local(x,z)){
+    if(b.rock)continue
     if(b.hi<=h+.018||b.lo>h+1.67||b.step&&b.hi-h<.24)continue
     if(x>b.x0-.235&&x<b.x1+.235&&z>b.z0-.235&&z<b.z1+.235)return false
    }
    return true
   }
   let x=cam.x+speedX*dt,z=cam.z+speedZ*dt
+  if(riding&&terrain(x,z)<WATER-.3){x=cam.x;z=cam.z;if(abs(bikeV)>.5)ui.notice('Дальше вода. Слезь с велосипеда · E');bikeV=0}
+  const ox=cam.x,oz=cam.z
   if(allowed(x,cam.z))cam.x=x
   if(allowed(cam.x,z))cam.z=z
+  if(riding&&abs(bikeV)>1&&hyp(cam.x-ox,cam.z-oz)<abs(bikeV)*dt*.5){if(t-bumped>.6){audio.effect('bump',min(1,abs(bikeV)*.12));bumped=t}bikeV*=.25}
   x=cam.x;z=cam.z;floor=terrain(x,z)
+  standing=null
+  for(const d of domesAt(x,z)){const top=surf(d,x,z);if(top<=height+(grounded||vy<1?.32:.06)&&top>floor){floor=top;standing=d}}
   for(const b of local(cam.x,cam.z)){
+   if(b.rock)continue
    if(x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22){
     if(b.hi<=height+(b.step?.24:.024))floor=max(floor,b.hi)
     if(b.lo>height+1.63&&b.lo<height+1.71&&vy>0)vy=0
@@ -172,26 +218,28 @@ export async function create(opts,load,ui,audio){
   }else{
    if(wet)vy=max(vy,-4)
    vy-=15.3*dt;height+=vy*dt
+   if(grounded&&vy<0&&!wet&&height>floor&&height-floor<.35)height=floor
   }
   if(height<=floor){
    if(vy<-3.6)audio.effect('step',.7)
    height=floor;vy=0;grounded=true
   }else grounded=false
   if(grounded)pace+=speed*dt*2.38
-  if(speed>.6&&grounded&&pace-lastSound>Math.PI){
+  if(speed>.6&&grounded&&!riding&&pace-lastSound>Math.PI){
    lastSound=pace;audio.effect(floor>.06?'wood':floor<-.31?'splash':'step',.4+speed*.086)
   }
   const bob=wet&&deep&&!diving&&height>WATER-1.8?sin(t*1.7)*.04:0
-  cam.y+=(height+(crouch&&!wet?1.02:1.64)+bob-cam.y)*(1-Math.exp(-dt*27))
+  cam.y+=(height+(riding?1.7:crouch&&!wet?1.02:1.64)+bob-cam.y)*(1-Math.exp(-dt*27))
+  if(riding){spin-=bikeV*dt/bike.R;bikeAt.x=cam.x+.3*sin(cam.yaw);bikeAt.z=cam.z-.3*cos(cam.yaw);bikeAt.yaw=cam.yaw;placeBike();if(abs(bikeV)>.8&&pace-lastSound>Math.PI*.5){lastSound=pace;audio.effect('tick',.4)}}
   if(wet&&!splashed){splashed=true;audio.effect('splash',.5+min(.5,abs(vy)*.1))}
   if(height>WATER-.15)splashed=false
   cam.under=cam.y<WATER-.02;cam.air=air
-  if(opts.bob&&grounded&&!wet)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
+  if(opts.bob&&grounded&&!wet&&!riding)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
   const baseFov=typeof innerWidth==='number'&&innerWidth<innerHeight*.85?84:68
   cam.fov+=((zoom?baseFov*.5:baseFov+(speed>4?4:0))-cam.fov)*min(1,dt*10)
   orient()
  }
- function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
+ function jump(){if(height<WATER-.35)return;if(grounded&&state.stamina>9){state.stamina-=9;vy=5.6;grounded=false;audio.effect('step',.28)}}
  function release(toss){
   if(!held)return
   let it=held;held=null;it.skips=0;it.hunted=false
@@ -199,6 +247,18 @@ export async function create(opts,load,ui,audio){
   it.vel.x+=speedX*.72;it.vel.z+=speedZ*.72
   it.pos.copy(eye).addScaledVector(dir,.19).addScaledVector(up,-.12)
   it.tilt=0;audio.effect('release',toss?.46:.22)
+ }
+ function mount(){
+  if(held)release(false)
+  riding=true;bikeV=0;cam.yaw=bikeAt.yaw;cam.pitch=-.14
+  cam.x=bikeAt.x-.3*sin(cam.yaw);cam.z=bikeAt.z+.3*cos(cam.yaw)
+  audio.effect('tick',.8);mark('bike','В седле. W — крутить педали, A/D — руль');inspect()
+ }
+ function dismount(){
+  riding=false;bikeV=0;speedX=speedZ=0
+  const lx=cam.x-cos(cam.yaw)*.75,lz=cam.z-sin(cam.yaw)*.75
+  if(terrain(lx,lz)>WATER-.3&&!local(lx,lz).some(b=>!b.rock&&lx>b.x0-.25&&lx<b.x1+.25&&lz>b.z0-.25&&lz<b.z1+.25&&b.hi>height+.3))cam.x=lx,cam.z=lz
+  state.bike=[bikeAt.x,bikeAt.z,bikeAt.yaw];placeBike();save();inspect()
  }
  function interact(stash=false){
   if(opening||failed)return
@@ -216,6 +276,8 @@ export async function create(opts,load,ui,audio){
    const code=it.record;mark(code);save();ui.read(it.name,pages[code]);return
   }else if(it.task){
    const q=it.task
+   if(q==='ride'){mount();return}
+   if(q==='dismount'){dismount();return}
    if(q==='cast'){cast();inspect();return}
    if(q==='reel'){reel();inspect();return}
    if(q==='water'){state.water=100;mark(q);audio.effect('splash',.52);ui.notice('Жажда утолена')}
@@ -287,7 +349,7 @@ export async function create(opts,load,ui,audio){
  }
  // Fishing: look at the sea with the rod in the backpack, cast with E, strike with E when it bites.
  const castPoint=()=>{
-  if(!state.flags.rod||seated||held||fishing||height<WATER-.35)return null
+  if(!state.flags.rod||seated||riding||held||fishing||height<WATER-.35)return null
   const S=sin(cam.yaw),C=cos(cam.yaw)
   for(const d of [clamp(9+cam.pitch*12,4,13),7,5]){const x=cam.x+S*d,z=cam.z-C*d;if(terrain(x,z)<WATER-.6)return [x,z]}
   return null
@@ -330,6 +392,7 @@ export async function create(opts,load,ui,audio){
  function inspect(){
   focus=null;let best=10
   if(seated){focus={task:'unseat',name:'Встать с кресла'};ui.tip('E  Встать с кресла    ·    Мышь — осмотр кабины',false);return}
+  if(riding){focus={task:'dismount',name:'Слезть с велосипеда'};ui.tip('E  Слезть    ·    W/S  Педали и тормоз    ·    A/D  Руль    ·    Shift  Быстрее    ·    R  Звонок',false);return}
   for(let [task,name,x,z,r] of targets){
    const d=hyp(cam.x-x,cam.z-z)
    if(d>r||d>=best||height>1.6)continue
@@ -340,6 +403,7 @@ export async function create(opts,load,ui,audio){
   }
   if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
   if(fishing)focus={task:'reel',name:fishing.bite>0?'Подсечь!':'Смотать удочку'}
+  else if(!held&&hyp(cam.x-bikeAt.x,cam.z-bikeAt.z)<1.8&&height<bike.frame.pos.y+.6)focus={task:'ride',name:'Сесть на велосипед'}
   best=focus?.task ? .38 : 10
   for(const it of items){
    if(it===held||!it.active||it===shelter||it.fixture||it.creature)continue
@@ -362,7 +426,7 @@ export async function create(opts,load,ui,audio){
   ui.tip(msg,!!held)
  }
  function survive(dt){
-  const s=state,effort=[.51,1,1.6][s.mode]*(1+hyp(speedX,speedZ)*.071)
+  const s=state,effort=[.51,1,1.6][s.mode]*(1+hyp(speedX,speedZ)*(riding?.025:.071))
   s.time+=dt;s.times[chapter(s)]+=dt
   cam.hour+=dt*(opts.timeScale||1)/148
   if(cam.hour>=24){cam.hour-=24;s.day++}
@@ -384,6 +448,7 @@ export async function create(opts,load,ui,audio){
    for(const b of zoo.list)if(b.seen)meet(b.type,b.name)
    if(cam.under)for(const f of land.swimmers)if(f.active&&hyp(f.pos.x-cam.x,f.pos.y-cam.y,f.pos.z-cam.z)<(f.type==='shark'?18:8))meet(f.type,f.name)
    if(Object.keys(s.flags).filter(k=>k.startsWith('seen:')).length>=5)mark('watch','Пять видов животных в атласе природы')
+   if(grounded&&standing?.peak)mark('ridge','Вершина каменной гряды. Отсюда видно лагерь')
   }
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
@@ -423,8 +488,8 @@ export async function create(opts,load,ui,audio){
   if(code==='KeyE'||code==='KeyF')interact(code==='KeyF')
   if(code==='KeyQ')release(true)
   if(code==='KeyG')release(false)
-  if(code==='KeyR')roll+=.55
-  if(code==='KeyB')build()
+  if(code==='KeyR'){if(riding)audio.effect('bell',.8);else roll+=.55}
+  if(code==='KeyB'&&!riding)build()
   if(code==='KeyL'){
    if(!state.flags.van)return ui.notice('Фонарь остался в фургоне у южной дороги')
    cam.lamp=!cam.lamp;audio.effect('wood',.25);ui.notice(cam.lamp?'Фонарь включён':'Фонарь выключен',1500)
@@ -437,5 +502,5 @@ export async function create(opts,load,ui,audio){
  }
  function refresh(){engine.update();if(!active)engine.draw(cam,t)}
  move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
- return {zoo,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+ return {zoo,riding:()=>riding,bikeAt,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
 }

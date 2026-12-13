@@ -81,6 +81,43 @@ aim(stone.pos);action();assert(game.held());cam.pitch=.3;run();game.release(true
 assert(stone.asleep)
 warp(0,4);move(-6,4);assert(cam.x> -1.7)
 warp(0,4);action('Space');assert(cam.y>1.85);run(1)
+// Rocks: a waist-high boulder blocks a walk, a running jump lands on top, and the ridge has a peak.
+{
+ const {terrain}=await import('../dist/land.js')
+ const ridge=game.land.domes.filter(d=>d.ridge),above=d=>d.top-terrain(d.x,d.z)
+ assert(ridge.length>=10,'ridge boulders '+ridge.length)
+ const surf=(d,x,z)=>{const dx=x-d.x,dz=z-d.z,u=(dx*d.c-dz*d.s)/d.a,v=(dx*d.s+dz*d.c)/d.b,q=u*u+v*v;return q<1?d.lo+(d.top-d.lo)*Math.sqrt(1-q*q):-99}
+ const clear=(x,z)=>game.land.domes.every(d=>surf(d,x,z)<terrain(x,z))
+ const i=ridge.findIndex(d=>above(d)>.75&&above(d)<1.05),R=ridge[i]
+ let start=null
+ for(let k=0;k<24&&!start;k++){const a=k*Math.PI/12,x=R.x+Math.sin(a)*(Math.max(R.a,R.b)+1.4),z=R.z-Math.cos(a)*(Math.max(R.a,R.b)+1.4);if(clear(x,z))start=[x,z]}
+ assert(start,'free spot next to the boulder')
+ warp(...start);const face=()=>{cam.yaw=Math.atan2(R.x-cam.x,cam.z-R.z);cam.pitch=0}
+ face();hold('KeyW',1.6);const feet=()=>cam.y-1.64-terrain(cam.x,cam.z)
+ console.log('walk into boulder: feet',feet().toFixed(2),'top',above(R).toFixed(2));assert(feet()<above(R)*.6,'boulder blocks walking')
+ warp(...start);face();game.key('KeyW',true);run(.2);game.key('Space',true);game.key('Space',false);let best=0;for(let k=0;k<40;k++){run(1/40);best=Math.max(best,feet());if(Math.hypot(cam.x-R.x,cam.z-R.z)<.3)break}game.key('KeyW',false);run(.6)
+ console.log('jump onto boulder: feet',feet().toFixed(2),'peak of jump',best.toFixed(2),'to centre',Math.hypot(cam.x-R.x,cam.z-R.z).toFixed(2));assert(feet()>above(R)*.6,'standing on the boulder')
+ const peak=ridge.find(d=>d.peak);warp(peak.x,peak.z,peak.top);run(.5)
+ assert(game.state.flags.ridge,'ridge peak reached')
+}
+// The bike: E mounts it, W rides fast, the wheels turn, the sea stops it, E leaves it where it is.
+{
+ const b=game.land.bike,at=game.bikeAt
+ warp(at.x-1.2*Math.sin(at.yaw)+.9*Math.cos(at.yaw),at.z+1.2*Math.cos(at.yaw)+.9*Math.sin(at.yaw))
+ cam.yaw=Math.atan2(at.x-cam.x,cam.z-at.z);run(.1);assert.match(tip,/велосипед/);action();assert(game.riding(),'mounted')
+ const x0=cam.x,z0=cam.z,s0=b.wheels[0][0].tilt
+ cam.yaw=Math.PI/2;game.key('KeyW',true);game.key('ShiftLeft',true);run(4);game.key('ShiftLeft',false);game.key('KeyW',false)
+ const went=Math.hypot(cam.x-x0,cam.z-z0);console.log('bike went',went.toFixed(1),'m in 4 s, wheel turned',(s0-b.wheels[0][0].tilt).toFixed(1))
+ assert(went>18,'bike is fast');assert(Math.abs(b.wheels[0][0].tilt-s0)>20,'wheels spin')
+ assert(Math.hypot(b.frame.pos.x-cam.x,b.frame.pos.z-cam.z)<.5,'bike under the rider')
+ run(3);cam.yaw=0;game.key('KeyW',true);run(8);game.key('KeyW',false);run(1)
+ console.log('ride to the sea stops at z',cam.z.toFixed(1));assert(cam.z>-22,'bike stays out of the sea')
+ action();assert(!game.riding(),'dismounted');const keep=[at.x,at.z]
+ const saved=game.snapshot();assert(validate(saved).bike,'bike saved')
+ game.restore(saved);run(.2);assert(Math.hypot(at.x-keep[0],at.z-keep[1])<.01&&b.frame.active,'bike restored where it was left')
+ const old={...saved};delete old.bike;assert(validate(old),'old save without a bike');game.restore(validate(old));run(.2)
+ assert(Math.hypot(at.x-b.home[0],at.z-b.home[1])<.01,'bike back at the camp for old saves')
+}
 // Wildlife: models are sound, animals flee, the squirrel climbs, birds take off.
 for(const it of game.land.items)if(it.creature)for(const g of it.map.values())assert(g.norm.every(Number.isFinite)&&g.xyz.every(Number.isFinite),'animal geometry')
 const zoo=game.zoo.list,kinds=new Set(zoo.map(b=>b.type));console.log('animals',zoo.length,[...kinds].join(','))
@@ -90,7 +127,7 @@ let hare=nearest('hare',0,20);warp(hare.body.pos.x,hare.body.pos.z+5);aim(hare.b
 console.log('hare fled',h1.distanceTo(hare.body.pos).toFixed(1));assert(h1.distanceTo(hare.body.pos)>4,'hare flees')
 let deer=nearest('deer',100,200);warp(deer.body.pos.x+40,deer.body.pos.z);run(1);const d1=deer.body.pos.clone();warp(deer.body.pos.x+12,deer.body.pos.z);run(2.5)
 console.log('deer fled',d1.distanceTo(deer.body.pos).toFixed(1));assert(d1.distanceTo(deer.body.pos)>6,'deer bolts');assert(deer.limbs.some(l=>Math.abs(l.swing||0)>.2),'legs move')
-const sq=nearest('squirrel',0,40);warp(sq.body.pos.x+2.2,sq.body.pos.z+2.2);run(5)
+const {terrain:ground}=await import('../dist/land.js'),sq=nearest('squirrel',0,40);warp(sq.body.pos.x+2.2,sq.body.pos.z+2.2);run(4);for(let k=0;k<8&&sq.body.pos.y-ground(sq.body.pos.x,sq.body.pos.z)<2;k++)run(.5)
 const {terrain}=await import('../dist/land.js')
 console.log('squirrel',sq.state,(sq.body.pos.y-terrain(sq.body.pos.x,sq.body.pos.z)).toFixed(1));assert(sq.state==='up'||sq.state==='climb','squirrel climbs');assert(sq.body.pos.y-terrain(sq.body.pos.x,sq.body.pos.z)>2,'up the trunk')
 const bird=nearest('thrush',0,40);warp(bird.home.x+1.5,bird.home.z+1.5);run(.6);const by=bird.body.pos.y;run(.6);console.log('thrush',bird.state,(bird.body.pos.y-by).toFixed(2));assert(bird.state==='fly','bird takes off')

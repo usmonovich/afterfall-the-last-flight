@@ -13,7 +13,8 @@ export function validate(data){
  if(data.x< -112||data.x>245||data.z< -125||data.z>329||data.ground< -16||data.ground>48||data.hour<0||data.hour>=24||data.health<=0||data.health>100)return null
  if(data.flags.shelter&&!data.items.shelter)return null
  for(const a of Object.values(data.items))if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||a.some(v=>Math.abs(v)>1e5))return null
- return {...initial(),...data}
+ const bike=Array.isArray(data.bike)&&data.bike.length===3&&data.bike.every(Number.isFinite)&&Math.abs(data.bike[0])<300&&Math.abs(data.bike[1])<400?data.bike:undefined
+ return {...initial(),...data,bike}
 }
 export function get(slot='auto'){
  try{return validate(JSON.parse(localStorage.getItem(key+slot)))}catch{return null}

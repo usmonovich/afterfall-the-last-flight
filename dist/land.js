@@ -42,7 +42,7 @@ export async function textures(progress){
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
- tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white
+ tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
  // from full-detail Poly Haven scans by tools/bake.py.
@@ -128,7 +128,16 @@ export function world(tex,progress){
  const hash=(x,z,k=0)=>{const v=sin(x*127.1+z*311.7+k*74.7)*43758.5453;return v-Math.floor(v)}
  const scan=(model,x,y,z,s,rot,v,extra={})=>scans.push({model,x,y,z,s,rot,v,...extra})
  // A moss-covered rock about as wide as a dodecahedron stone of radii w,d.
- const rock=(x,y,z,w,d)=>scan('rock',x,y,z,1.9*max(w,d),hash(x,z)*TAU,Math.floor(hash(z,x,1)*13))
+ // Each scanned rock variant as [half width, half depth, lowest y, highest y] in model units
+ // (rocks1 then rocks2, as models.json lists them), so the walkable top matches the mesh.
+ const shapes=[[1.12,1.68,-.66,.82],[1.33,1.63,-.47,.8],[1.05,1.04,-.41,.69],[1.06,.98,-.66,1.11],[.91,1.5,-.57,.63],[1.06,1.38,-.53,.73],[.6,.49,-.01,.52],[.81,.51,-.04,.57],[.79,.72,-.03,.7],[1.05,.57,-.32,.94],[1.1,.78,-.02,.74],[.98,.76,-.26,1.05],[.85,.61,-.09,.65]]
+ const domes=[]
+ function rock(x,y,z,w,d,tall=1){
+  const s=1.9*max(w,d),rot=hash(x,z)*TAU,v=Math.floor(hash(z,x,1)*13),[a,b,lo,hi]=shapes[v],k=s/(2*max(a,b)),sy=k*(.8+.4*hash(x,z,2))*tall
+  scan('rock',x,y,z,s,rot,v,{sy})
+  const top=y+hi*sy
+  if(top-terrain(x,z)>.18)domes.push({x,z,c:cos(rot),s:sin(rot),a:a*k*.9,b:b*k*.9,lo:y+lo*sy,top})
+ }
  let map=batches,ox=0,oz=0,s=0,c=1
  const set=(x=0,z=0,a=0)=>{ox=x;oz=z;s=sin(a);c=cos(a)}
  const pt=(x,y,z)=>[ox+c*x+s*z,y,oz+c*z-s*x]
@@ -480,7 +489,7 @@ export function world(tex,progress){
   let r=range(.15,.84)
   proxy='scan';stone(x,y+r*.1,z,r,r*.82,r*.88,color(0xebe3c7,1.21));proxy=''
   rock(x,y-.03*r,z,r,r*.88)
-  if(r>.45)collide(x,y+.32*r,z,r*1.49,.69*r,r*1.34)
+  if(r>.45){collide(x,y+.32*r,z,r*1.49,.69*r,r*1.34);solid[solid.length-1].rock=true}
  }
  for(let i=0;i<650;i++){
   let z=range(-10,23),x=range(-22,22)
@@ -492,7 +501,7 @@ export function world(tex,progress){
   const a=range(8,23)*x,b=shore(a)+range(.02,2.3)
   let r=range(.4,1.45);proxy='scan';stone(a,terrain(a,b)-.08,b,r,r*.66,r,white);proxy=''
   rock(a,terrain(a,b)-.12,b,r,r)
-  if(r>.68)collide(a,terrain(a,b)+r*.19,b,1.52*r,r*.48,1.43*r)
+  if(r>.68){collide(a,terrain(a,b)+r*.19,b,1.52*r,r*.48,1.43*r);solid[solid.length-1].rock=true}
  }
  for(let j=0;j<21700;j++){
   const x=range(-25,25),z=range(-14.5,j%2?24:87),d=grassAt(x,z)
@@ -547,7 +556,7 @@ export function world(tex,progress){
   const x=range(-120,240),z=shore(x)+range(-58,-7),y=terrain(x,z),r=range(.35,1.9)
   proxy='scan';stone(x,y-.1,z,r,r*.7,r*range(.8,1.2),[.62,.7,.66]);proxy=''
   rock(x,y-.15,z,r,r)
-  if(r>.6)collide(x,y+r*.2,z,1.45*r,r*.5,1.4*r)
+  if(r>.6){collide(x,y+r*.2,z,1.45*r,r*.5,1.4*r);solid[solid.length-1].rock=true}
  }
  for(let j=0;j<900;j++){
   const x=range(-80,200),z=shore(x)+range(-40,-6.5),y=terrain(x,z)-.05,h=min(range(.7,2.6),-.48-y-.35),col=mul(pick([[.42,.46,.2],[.36,.4,.17],[.5,.44,.22]]),range(.75,1.1)),a=rand()*TAU
@@ -691,6 +700,55 @@ export function world(tex,progress){
  spawn('Певчий дрозд','thrush',12,[-32,32,-10,92],(x,z)=>grassAt(x,z)>.6)
  spawn('Серая ворона','crow',6,[60,140,62,100])
  for(let i=0;i<10;i++){const x=range(-100,230),z=shore(x)+range(-6,8);animal('Серебристая чайка','gull',x,z,max(terrain(x,z),-.48)+range(5,14))}
+ // The boulder ridge: big scanned rocks in a curving line, low at both ends and
+ // highest in the middle, a jump apart. It follows the beach east of the camp. Own random stream, so nothing else on the island moves.
+ seed=70117
+ const ridge=[]
+ function boulder(x,z,r,H){
+  const g=terrain(x,z),v=Math.floor(hash(z,x,1)*13),[a,b,lo,hi]=shapes[v],rot=hash(x,z)*TAU,s=2*r,k=s/(2*max(a,b)),sy=(H+.3)/(hi-lo),y=g-.3-lo*sy
+  scan('rock',x,y,z,s,rot,v,{sy})
+  proxy='scan';stone(x,g+H/2-.15,z,r*.92,H/2+.15,r*.8,white);proxy=''
+  collide(x,g+H*.45,z,r*1.4,H*.9,r*1.3);solid[solid.length-1].rock=true
+  const d={x,z,c:cos(rot),s:sin(rot),a:a*k*.9,b:b*k*.9,lo:y+lo*sy,top:y+hi*sy,ridge:true};domes.push(d);ridge.push(d)
+ }
+ {
+  let x=14,z=26,heading=1.3,n=0
+  for(let i=0;i<90&&n<16;i++){
+   const r=range(.85,1.25),H=.5+.8*sin(Math.PI*min(1,n/15))+range(-.1,.1)
+   const free=!solid.some(b=>!b.rock&&x>b.x0-r-.3&&x<b.x1+r+.3&&z>b.z0-r-.3&&z<b.z1+r+.3)&&z-shore(x)>6&&!airportArea(x,z)
+   if(free){boulder(x,z,r,H);n++}
+   heading=1.3+.45*sin(i*.37)+range(-.15,.15)
+   const step=free?r+range(1.35,1.75)+1:.9
+   x+=sin(heading)*step;z+=cos(heading)*step
+  }
+ }
+ if(ridge.length){const top=ridge.reduce((m,d)=>d.top-terrain(d.x,d.z)>m.top-terrain(m.x,m.z)?d:m);top.peak=true}
+ // A mountain bike left by the camp: frame, two wheels that spin and a crank. Forward is -z, the
+ // origin is on the ground midway between the axles; the wheels' origins are their axles.
+ const bike=(()=>{
+  const paint=[.13,.36,.42],dark=[.06,.06,.065],steel=[.55,.56,.57],tyre=[.09,.085,.08],R=.355
+  const tube=(a,b,r,col=paint)=>sweep([a,b],[[r,r],[r,r]],col,10,'paint')
+  const frame=piece(()=>{
+   const bb=[0,.3,.08],seat=[0,.84,.3],head=[0,.9,-.36],low=[0,.7,-.4]
+   tube(bb,seat,.018);tube(seat,head,.017);tube(bb,low,.021);tube(low,head,.024)
+   for(const k of [-1,1]){tube([k*.012,.3,.1],[k*.06,R,.56],.011);tube([k*.012,.82,.3],[k*.06,R,.56],.009)}
+   for(const k of [-1,1])tube([k*.02,.7,-.4],[k*.055,R,-.56],.013,dark)
+   tube([0,.84,.3],[0,.98,.34],.014,steel);sweep([[0,1.0,.42],[0,1.01,.33],[0,1.0,.22],[0,.99,.16]],[[.025,.02],[.07,.025],[.05,.022],[.02,.018]],dark,10,'white')
+   tube([0,.9,-.36],[0,.97,-.39],.017,dark);tube([0,.97,-.39],[0,.99,-.44],.016,dark);tube([-.34,1.0,-.44],[.34,1.0,-.44],.012,dark)
+   for(const k of [-1,1])tube([k*.26,1.0,-.44],[k*.34,1.0,-.44],.018,[.18,.17,.16])
+   sweep([[0,.3,.0],[0,.3,.16]],[[.05,.05],[.05,.05]],steel,16,'paint')
+   for(const k of [-1,1]){tube([k*.035,.3,.08],[k*.035,.15,.06],.009,steel);sweep([[k*.06,.15,.0],[k*.06,.15,.1]],[[.012,.03],[.012,.03]],dark,4,'white')}
+   tube([.055,.3,.1],[.06,R,.56],.004,[.3,.3,.3])
+  },{name:'Велосипед',type:'bike',r:.9,bike:true})
+  const wheel=()=>piece(()=>{
+   const ring=(r,w,col,n=40,sides=8)=>{const P=[],W=[];for(let i=0;i<=n;i++){const a=i*TAU/n;P.push([0,sin(a)*r,cos(a)*r]);W.push([w,w])}sweep(P,W,col,sides,'white')}
+   ring(R-.025,.03,tyre,48,10);ring(R-.058,.012,steel,40,6)
+   tube([-.05,0,0],[.05,0,0],.022,steel)
+   for(let i=0;i<16;i++){const a=i*TAU/16,k=i%2?-1:1;rod([k*.04,0,0],[0,sin(a)*(R-.062),cos(a)*(R-.062)],.0025,steel)}
+  },{name:'Велосипед',type:'wheel',r:.36,bike:true})
+  const back=wheel(),front=wheel()
+  return {frame,wheels:[[back,.56],[front,-.56]],R,home:[3.4,1.3,-1.2]}
+ })()
  // Parts for the repair of the Aurora, and her new wing tip (shown once fitted).
  set()
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
@@ -705,7 +763,7 @@ export function world(tex,progress){
   }
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
- return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,splat:splat(trees)}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,
