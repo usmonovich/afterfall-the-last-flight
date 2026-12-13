@@ -392,7 +392,7 @@ export function world(tex,progress){
    let d=sin(a),e=cos(a),b=y+f*h,u=range(-.43,.24)*l
    const p=(length,lateral,rise)=>[x+d*length*l+e*lateral*l,b+u*length+rise*l,z+e*length*l-d*lateral*l]
    if(i<9&&!young)beam([x,b,z],p(.78,0,.01),.07,dark,'log',4,.022)
-   let col=mul(needles,.72+.3*rand()+.18*f)
+   let col=mul(needles,.52+.22*rand()+.16*f)
    face('spray',p(-.07,0,-.12),p(1.15,0,-.12),p(1.15,.05,.5),p(-.07,0,.5),col,1,1,[0,.94,0])
    face('spray',p(0,-.38,0),p(1.15,-.38,0),p(1.15,.38,.07),p(0,.38,.07),col,1,1,[0,.84,0])
   }

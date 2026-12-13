@@ -194,14 +194,15 @@ export function graphics(g){
    vec4 w=texture2D(splatMap,(pos.xz-splatArea.xy)/splatArea.zw);
    vec2 uv=pos.xz*.42;
    float k=smoothstep(.3,.7,vnoise(pos.xz*.07)),br=vnoise(pos.xz*.55)*.5+vnoise(pos.xz*.13)*.5;
-   vec3 m=layer(gMeadow,uv,k),t=layer(gTrail,uv*1.15,k),e=layer(gNeedles,uv,k),u=layer(gMud,uv,k);
-   m*=vec3(.86,1.,.8);m*=mix(vec3(1.),vec3(1.14,1.02,.72),clamp((w.a-.5)*1.5+(br-.5)*1.2,0.,1.)*.75);
+   vec3 m=layer(gMeadow,uv,k),t=layer(gTrail,uv*1.15,k),e=layer(gNeedles,uv*1.5,k)*vec3(.6,.55,.5),u=layer(gMud,uv,k);
+   e=mix(e,u*.8,smoothstep(.45,.7,vnoise(pos.xz*.3))*.6);
+   m*=vec3(.8,.95,.72);m*=mix(vec3(1.),vec3(1.14,1.02,.72),clamp((w.a-.5)*1.5+(br-.5)*1.2,0.,1.)*.75);
    float hm=dot(m,vec3(.33));
    float a1=smoothstep(.42,.62,w.r+(dot(t,vec3(.33))-hm)*.9+(br-.5)*.3);
    float a2=smoothstep(.38,.62,w.g*1.25+(dot(e,vec3(.33))-hm)*.6+(br-.5)*.35);
    float a3=smoothstep(.38,.62,w.b+(dot(u,vec3(.33))-hm)*.6+(br-.5)*.4);
    vec3 c=mix(m,e,a2);c=mix(c,t,a1);c=mix(c,u,a3);
-   vec3 sn=texture2D(nMeadow,uv).xyz;sn=mix(sn,texture2D(nNeedles,uv).xyz,a2);sn=mix(sn,texture2D(nTrail,uv*1.15).xyz,a1);sn=mix(sn,texture2D(nMud,uv).xyz,a3);
+   vec3 sn=texture2D(nMeadow,uv).xyz;sn=mix(sn,texture2D(nNeedles,uv*1.5).xyz,a2);sn=mix(sn,texture2D(nTrail,uv*1.15).xyz,a1);sn=mix(sn,texture2D(nMud,uv).xyz,a3);
    sn=sn*2.-1.;
    vec3 X=normalize(vec3(n.y,-n.x,0.)),Z=cross(X,n);
    n=normalize(n*max(sn.z,.2)+X*sn.x-Z*sn.y);
