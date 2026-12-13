@@ -36,7 +36,7 @@ export function creature(T,info,geos,material){
  info.bones.forEach((b,i)=>{if(b.parent<0)root.add(bones[i])})
  const parts=geos.map(g=>{
   const [main,depth]=material(g.mat),mesh=new T.SkinnedMesh(g.geo,main)
-  mesh.userData={main,depth};mesh.frustumCulled=false
+  mesh.userData={main,depth};mesh.frustumCulled=false;mesh.boundingSphere=g.geo.boundingSphere.clone();mesh.boundingSphere.radius*=1.5
   root.add(mesh);mesh.bind(skeleton,new T.Matrix4());return mesh
  })
  const by={};info.bones.forEach((b,i)=>by[b.name]=bones[i])

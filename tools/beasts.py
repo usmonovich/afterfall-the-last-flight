@@ -510,9 +510,13 @@ def pack(parts, blob):
         off = len(blob); blob.extend(arr.tobytes()); return off
     for p in parts:
         V, F, N, C, W = p['V'], p['F'], p['N'], p['C'], p['W']
+        nb = W.shape[1]
+        if W.shape[1] < 4:
+            W = np.concatenate([W, np.zeros((len(W), 4 - W.shape[1]))], 1)
         top = np.argsort(-W, 1)[:, :4]
         ww = np.take_along_axis(W, top, 1); ww /= np.maximum(ww.sum(1, keepdims=True), 1e-9)
         q = np.round(ww * 255).astype(np.int32); q[:, 0] += 255 - q.sum(1)
+        top = np.where((q > 0) & (top < nb), top, 0)
         n4 = np.concatenate([np.clip(np.round(N * 127), -127, 127), np.zeros((len(N), 1))], 1).astype(np.int8)
         c4 = np.concatenate([np.clip(np.round(np.clip(C, 0, 1) * 255), 0, 255), np.full((len(C), 1), 255)], 1).astype(np.uint8)
         # fur detail coordinates: along the body (z) and around it

@@ -28,7 +28,7 @@ export function body(T,info,buffer,material){
   geo.setAttribute('tint',new T.BufferAttribute(tint,3))
   geo.setIndex(new T.BufferAttribute(pt.wide?view(Uint32Array,pt.idx,pt.count):view(Uint16Array,pt.idx,pt.count),1))
   const [main,depth]=material(pt)
-  const mesh=new T.SkinnedMesh(geo,main);mesh.frustumCulled=false;mesh.userData={main,depth,part:pt.mat}
+  const mesh=new T.SkinnedMesh(geo,main);mesh.frustumCulled=false;if(!geo.boundingSphere)geo.computeBoundingSphere();mesh.boundingSphere=geo.boundingSphere.clone();mesh.boundingSphere.radius*=1.5;mesh.userData={main,depth,part:pt.mat}
   root.add(mesh);mesh.bind(skeleton,new T.Matrix4())
   return mesh
  })
