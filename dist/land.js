@@ -29,27 +29,16 @@ function canvas(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c
 }
 export async function textures(progress){
- const tex={},files={asphalt:'asphalt_02',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',sand:'coast_sand_01',sky:'sky',log:'pine_bark',wood:'rough_wood',planks:'brown_planks_03',roof:'grey_roof_01',soil:'forest_ground_04',rock:'mossy_rock',fern:'fern',grass:'grass',branch:'branch'}
+ const tex={},files={asphalt:'asphalt_02',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',sand:'coast_sand_01',sky:'sky',log:'pine_bark',wood:'rough_wood',planks:'brown_planks_03',roof:'grey_roof_01',soil:'forest_ground_04',rock:'mossy_rock',fern:'fern',grass:'grass',branch:'branch',spray:'spray',pine0:'pine0',pine1:'pine1',pine2:'pine2',leaf:'leaf',shrub0:'shrub0',shrub1:'shrub1'}
  let count=0
  await Promise.all(Object.keys(files).map(async k=>{
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
  tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)})
- for(let [k,w,h] of [['fern',128,512],['grass',256,128],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
- tex.spray=canvas(512,256,c=>{
-  c.lineCap='round';c.strokeStyle='#42392a';c.lineWidth=7;c.beginPath();c.moveTo(0,211);c.quadraticCurveTo(280,142,418,90);c.stroke()
-  for(let i=0;i<68;i++){
-   let x=range(26,393),y=203-.27*x,l=range(62,139)*min(1,(x+60)/155)
-   c.save();c.translate(x,y);c.rotate(range(-.8,1.7));c.drawImage(tex.branch,-l*.48,-l,l*.96,l);c.restore()
-  }
- })
- for(let k=0;k<3;k++)tex['pine'+k]=canvas(512,1024,c=>{
-  c.fillStyle='#483932';c.beginPath();c.moveTo(244,1024);c.lineTo(254,24);c.lineTo(267,1024);c.fill()
-  for(let j=0;j<136;j++){let y=range(66,915-k*100),w=range(.38,1)*min(246,12+y*.44)
-   c.save();c.translate(256+range(-15,15),y);c.scale(rand()<.5?-1:1,1);c.rotate(range(-.46,.45));c.drawImage(tex.spray,0,-w*.42,w,w*.65);c.restore()}
-  c.drawImage(tex.branch,201,0,103,142)
- })
+ for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
+ // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
+ // from full-detail Poly Haven scans by tools/bake.py.
  tex.flower=canvas(256,256,c=>{
   for(let i=0;i<13;i++){let x=range(18,238),y=range(19,174)
    c.strokeStyle='#737839';c.lineWidth=3;c.beginPath();c.moveTo(128,257);c.lineTo(x,y);c.stroke()
@@ -111,17 +100,7 @@ export async function textures(progress){
   }
   c.fillStyle='#3a3a30';c.font='bold 27px Arial';c.textAlign='center';c.fillText(['К А Р Т А   П Е Р Е В А Л А','М Е Т Е О Ж У Р Н А Л','С Х Е М А   А Э Р О Д Р О М А'][k],256,298)
  })
- // Broadleaf clusters for birches and undergrowth, and birch bark.
- tex.leaf=canvas(256,256,c=>{
-  c.strokeStyle='#4b3a26';c.lineWidth=3;c.lineCap='round'
-  for(let i=0;i<5;i++){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(128+range(-40,40),170,range(30,226),range(30,120));c.stroke()}
-  for(let i=0;i<260;i++){
-   const a=rand()*TAU,r=Math.sqrt(rand())*108,x=128+cos(a)*r,y=118+sin(a)*r*.9
-   const g=range(.75,1.15);c.fillStyle=`rgb(${(150*g)|0},${(196*g)|0},${(96*g)|0})`
-   c.save();c.translate(x,y);c.rotate(rand()*TAU);c.beginPath();c.ellipse(0,0,range(5,9),range(3,5),0,0,TAU);c.fill()
-   c.fillStyle='rgba(255,255,220,.25)';c.beginPath();c.ellipse(-1,-1,3,1.6,0,0,TAU);c.fill();c.restore()
-  }
- })
+ // Birch bark.
  tex.birch=canvas(128,256,c=>{
   c.fillStyle='#ece8dc';c.fillRect(0,0,128,256)
   for(let i=0;i<70;i++){c.fillStyle=`rgba(${20+rand()*30|0},${20+rand()*25|0},20,${range(.55,.95)})`;c.fillRect(range(-10,120),range(0,256),range(8,40),range(1.5,5))}
@@ -134,7 +113,15 @@ const V=(x,y,z)=>new T.Vector3(x,y,z)
 const up=V(0,1,0)
 export function world(tex,progress){
  seed=75391
- const batches=new Map(),solid=[],items=[],places=[],trees=[],lights=[]
+ const batches=new Map(),solid=[],items=[],places=[],trees=[],lights=[],scans=[]
+ // Geometry made while proxy is set belongs to a batch flagged with that name. The WebGL
+ // renderer hides 'scan' batches once the photoscanned models in land.scans are loaded and
+ // 'ground' batches get the blended terrain material; the software renderer draws all.
+ let proxy=''
+ const hash=(x,z,k=0)=>{const v=sin(x*127.1+z*311.7+k*74.7)*43758.5453;return v-Math.floor(v)}
+ const scan=(model,x,y,z,s,rot,v,extra={})=>scans.push({model,x,y,z,s,rot,v,...extra})
+ // A moss-covered rock about as wide as a dodecahedron stone of radii w,d.
+ const rock=(x,y,z,w,d)=>scan('rock',x,y,z,1.9*max(w,d),hash(x,z)*TAU,Math.floor(hash(z,x,1)*13))
  let map=batches,ox=0,oz=0,s=0,c=1
  const set=(x=0,z=0,a=0)=>{ox=x;oz=z;s=sin(a);c=cos(a)}
  const pt=(x,y,z)=>[ox+c*x+s*z,y,oz+c*z-s*x]
@@ -143,10 +130,10 @@ export function world(tex,progress){
  const mul=(a,f)=>a.map(v=>v*f)
  const white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
  function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false){
-  let id=mat
+  let id=mat+(proxy?'#'+proxy:'')
   if(map===batches)id+='/'+Math.floor(p[0]/18)+'/'+Math.floor(p[2]/18)
   let g=map.get(id)
-  if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf/.test(mat),fine:/grass|fern|flower/.test(mat)};map.set(id,g)}
+  if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
   const n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
   const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...n)}
@@ -222,6 +209,7 @@ export function world(tex,progress){
    const pts=[[x,z+d],[x+w,z+d],[x+w,z],[x,z]]
    if(z+d>=shore(x)-6){
     const sand=z<shore(x)+4
+    proxy=sand?'':'ground'
     const g=face(sand?'sand':'soil',...pts.map(([a,b])=>[a,terrain(a,b),b]),pts.map(a=>sand?white:terrainColor(...a)),w/4,d/4,[0,1,0])
     for(let i=g.uv.length-12;i<g.uv.length;i+=2){g.uv[i]+=x/4;g.uv[i+1]+=z/4}
    }
@@ -229,6 +217,7 @@ export function world(tex,progress){
   }
   z+=d
  }
+ proxy=''
  progress(60)
  function bed(x,z,col){
   box(x,.73,z,1.22,.18,2.2,dark,'wood',true)
@@ -327,18 +316,22 @@ export function world(tex,progress){
  }
  cabins.forEach((v,i)=>house(...v,i));progress(65)
  // Fire ring and picnic tables
- for(let j=0;j<17;j++){let a=j*TAU/17;stone(-6+cos(a),.13,-2+sin(a),.25,.25,.24,white)}
+ proxy='scan'
+ for(let j=0;j<17;j++){let a=j*TAU/17;stone(-6+cos(a),.13,-2+sin(a),.25,.25,.24,white);rock(-6+cos(a),.02,-2+sin(a),.21,.21)}
+ proxy=''
  for(let i=0;i<6;i++){let a=i*1.9;beam([-6+cos(a)*.72,.16,-2+sin(a)*.72],[-6-cos(a)*.45,.47,-2-sin(a)*.45],.125,color(0x563426),'log',7)}
  solid.push({x0:-6.75,x1:-5.25,z0:-2.75,z1:-1.25,lo:0,hi:.5})
  for(let j of [0,1,2]){let a=j*Math.PI*.5;set(-6+sin(a)*2.5,-2-cos(a)*2.5,-a);bench(0,0,2.2,false)}
  set()
  prop('Полено',-5.6,.09,-.38,'log');prop('Полено',-5.7,.09,-.14,'log')
  // Freshwater spring, blueberry thicket, eroded granite and salvaged timber.
- stone(-3.93,1.15,4.52,2.91,2.94,2.59,[.79,1.07,.67],'rock',1)
+ proxy='scan';stone(-3.93,1.15,4.52,2.91,2.94,2.59,[.79,1.07,.67],'rock',1);proxy=''
+ scan('rock',-3.9,.25,4.6,5.1,.4,3)
  collide(-4,1.36,4.52,4.95,3.62,4.43)
  for(let j=0;j<12;j++){
   let a=j*TAU/12
-  stone(1.28*cos(a),.05,-4+.87*sin(a),.37,range(.08,.38),.33,white)
+  proxy='scan';stone(1.28*cos(a),.05,-4+.87*sin(a),.37,range(.08,.38),.33,white);proxy=''
+  rock(1.28*cos(a),0,-4+.87*sin(a),.3,.27)
  }
  stone(0,.02,-4,1.24,.07,.9,[.33,.85,1.04],'slab',1)
  for(let x of [-3.1,-4.35,-5.6]){
@@ -389,17 +382,17 @@ export function world(tex,progress){
  }
  function pine(x,z,h,r,young=false){
   let y=terrain(x,z),k=range(.86,1.2)
-  beam([x,y-.33,z],[x,y+h,z],r,color(0xf4d5b0,1.27),'log',young?5:9,.05)
+  beam([x,y-.33,z],[x,y+h,z],r,[1.06,1,.94],'log',young?5:9,.05)
   collide(x,y+h*.5,z,r*1.67,h,r*1.67)
   trees.push([x,z,r])
   const start=young?.11:range(.34,.51)
-  const needles=color(pick([0xa2bd7e,0x86b7a2,0xc2cc99]),1.42)
+  const needles=blend(white,color(pick([0xa2bd7e,0x86b7a2,0xc2cc99])),.18)
   for(let i=0;i<(young?25:49);i++){
    let f=start+(1-start)*i/(young?25:49),a=i*2.4+rand(),l=(.44+min(1,(1-f)*2.6))*range(1.25,2.27)*k*(young?.61:1)
    let d=sin(a),e=cos(a),b=y+f*h,u=range(-.43,.24)*l
    const p=(length,lateral,rise)=>[x+d*length*l+e*lateral*l,b+u*length+rise*l,z+e*length*l-d*lateral*l]
    if(i<9&&!young)beam([x,b,z],p(.78,0,.01),.07,dark,'log',4,.022)
-   let col=mul(needles,.67+.43*rand()+.28*f)
+   let col=mul(needles,.72+.3*rand()+.18*f)
    face('spray',p(-.07,0,-.12),p(1.15,0,-.12),p(1.15,.05,.5),p(-.07,0,.5),col,1,1,[0,.94,0])
    face('spray',p(0,-.38,0),p(1.15,-.38,0),p(1.15,.38,.07),p(0,.38,.07),col,1,1,[0,.84,0])
   }
@@ -417,7 +410,7 @@ export function world(tex,progress){
   let x=range(-141,263),z=range(-22,354)
   if(abs(x)<22&&z<86||grassAt(x,z)<2.35||z<shore(x)+4)continue
   let h=range(9,23),a=rand()*TAU,y=terrain(x,z)
-  for(let i=0;i<2;i++)sprout('pine'+(j%3),x,y-.4,z,h*.49,h,a+i*1.57,color(pick([0x8db28c,0x9bada1,0x7c997e]),1.14))
+  for(let i=0;i<2;i++)sprout('pine'+(j%3),x,y-.4,z,h*.49,h,a+i*1.57,blend(white,color(pick([0x8db28c,0x9bada1,0x7c997e])),.22))
   if(x>-112&&x<245&&z<329)collide(x,y+h*.5,z,.44,h,.44)
  }
  // Birches, undergrowth, fallen trunks and stumps. A separate random stream keeps
@@ -428,17 +421,17 @@ export function world(tex,progress){
   const y=terrain(x,z),lean=[range(-.5,.5),range(-.5,.5)],top=[x+lean[0],y+h,z+lean[1]]
   beam([x,y-.2,z],top,.17,[1,1,1],'birch',7,.07)
   collide(x,y+h*.4,z,.45,h*.8,.45);trees.push([x,z,.17])
-  const leaves=color(pick([0xb9d27a,0xa6c86c,0xd2d47e]),1.25)
+  const leaves=blend(white,color(pick([0xb9d27a,0xa6c86c,0xd2d47e])),.2)
   for(let i=0;i<30;i++){
    const f=range(.45,1),a=i*2.4,r=(1.15-f)*range(1.6,2.8)+.5,cx=x+lean[0]*f+cos(a)*r*.7,cz=z+lean[1]*f+sin(a)*r*.7,cy=y+f*h
-   const s=range(1.3,2.1),col=mul(leaves,.7+.45*f)
+   const s=range(1.3,2.1),col=mul(leaves,.78+.26*f)
    if(i<10)beam([x+lean[0]*f,cy-.3,z+lean[1]*f],[cx,cy,cz],.035,[.85,.8,.74],'birch',3,.012)
    for(let j=0;j<2;j++)sprout('leaf',cx,cy-s*.45,cz,s,s,a+j*1.57,col,range(-.3,.3))
   }
  }
  function bush(x,z){
-  const y=terrain(x,z),col=color(pick([0x8fb062,0x7fa25a,0xa3b86b]),range(1,1.35)),n=3+(rand()*3|0)
-  for(let i=0;i<n;i++){const s=range(.8,1.5),dx=range(-.5,.5),dz=range(-.5,.5);for(let j=0;j<2;j++)sprout('leaf',x+dx,y-.1,z+dz,s*1.3,s,rand()*TAU+j*1.57,col,range(-.2,.2))}
+  const y=terrain(x,z),col=mul(blend(white,color(pick([0x8fb062,0x7fa25a,0xa3b86b])),.2),.55+.35*range(1,1.35)),n=3+(rand()*3|0)
+  for(let i=0;i<n;i++){const s=range(.8,1.5),dx=range(-.5,.5),dz=range(-.5,.5);for(let j=0;j<2;j++)sprout('shrub'+(i%2),x+dx,y-.1,z+dz,s*1.15,s*1.15,rand()*TAU+j*1.57,col,range(-.2,.2))}
  }
  for(let j=0;j<560;j++){
   const x=range(-46,46),z=range(-10,124)
@@ -452,8 +445,12 @@ export function world(tex,progress){
   if(j%2){
    const a=rand()*TAU,l=range(3.5,7.5),r=range(.18,.32),b=[x+cos(a)*l,terrain(x+cos(a)*l,z+sin(a)*l)+r*.6,z+sin(a)*l]
    if(grassAt(b[0],b[2])<2)continue
+   proxy='scan'
    beam([x,y+r*.6,z],b,r,color(0xb89a7c,1.05),'log',7,r*.8)
    stone(x+cos(a)*l*.5,y+r*1.2,z+sin(a)*l*.5,r*1.4,r*.5,r*1.6,[.5,.75,.38],'soil')
+   proxy=''
+   const mx=(x+b[0])/2,mz=(z+b[2])/2,long=l>5
+   scan(long?'trunk2':'trunk1',mx,(y+terrain(mx,mz)+b[1]-r*.6)/3-.04,mz,long?l/4.05:l/3.05,-a,0,{sy:long?r/.42:r/.14,sz:long?r/.5:r/.14})
    collide((x+b[0])/2,y+r*.6,(z+b[2])/2,abs(b[0]-x)+r*2,r*1.6,abs(b[2]-z)+r*2,true)
   }else{
    const r=range(.25,.42),h=range(.3,.6)
@@ -468,7 +465,8 @@ export function world(tex,progress){
   let x=range(-23,23),z=range(-15,25),y=terrain(x,z)
   if(hyp(x+3,z+4)<2||grassAt(x,z)<.46||hyp(x-3.5,z-9)<2.7||hyp(x+2.3,z-5)<2)continue
   let r=range(.15,.84)
-  stone(x,y+r*.1,z,r,r*.82,r*.88,color(0xebe3c7,1.21))
+  proxy='scan';stone(x,y+r*.1,z,r,r*.82,r*.88,color(0xebe3c7,1.21));proxy=''
+  rock(x,y-.03*r,z,r,r*.88)
   if(r>.45)collide(x,y+.32*r,z,r*1.49,.69*r,r*1.34)
  }
  for(let i=0;i<650;i++){
@@ -479,20 +477,32 @@ export function world(tex,progress){
  }
  for(let x of [-1,1])for(let j=0;j<28;j++){
   const a=range(8,23)*x,b=shore(a)+range(.02,2.3)
-  let r=range(.4,1.45);stone(a,terrain(a,b)-.08,b,r,r*.66,r,white)
+  let r=range(.4,1.45);proxy='scan';stone(a,terrain(a,b)-.08,b,r,r*.66,r,white);proxy=''
+  rock(a,terrain(a,b)-.12,b,r,r)
   if(r>.68)collide(a,terrain(a,b)+r*.19,b,1.52*r,r*.48,1.43*r)
  }
  for(let j=0;j<21700;j++){
   const x=range(-25,25),z=range(-14.5,j%2?24:87),d=grassAt(x,z)
   if(d<-.13||d<rand()*.25||abs(x+2.3)<1.23&&abs(z-5)<.38||abs(x-3.5)<1.33&&abs(z-9)<1.29)continue
   const h=range(.17,.47)*clamp(1+.36*sin(2*x+z)+d*.05,.55,1.28)
-  const y=terrain(x,z)-.032,a=TAU*rand(),col=color(pick([0xbec365,0xd9cb6b,0xd9ed96,0x9dc780]),range(1.6,2.9))
+  const y=terrain(x,z)-.032,a=TAU*rand(),col=mul(blend(white,color(pick([0xbec365,0xd9cb6b,0xd9ed96,0x9dc780])),.25),.06*range(1.6,2.9)+.72+.12*sin(x*.7+z*.45))
   if(j%39===1){
-   for(let i=0;i<9;i++)sprout('fern',x,y,z,.196,range(.29,.68),i*.7,col,range(.27,.63))
+   proxy='scan';for(let i=0;i<9;i++)sprout('fern',x,y,z,.196,range(.29,.68),i*.7,col,range(.27,.63));proxy=''
+   scan('fern',x,y+.03,z,.75+.5*hash(x,z),hash(z,x)*TAU,Math.floor(hash(x,z,2)*4))
   }else{
    for(let i=0;i<2;i++)sprout('grass',x,y,z,h*1.97,h,a+i*1.57,col,.065)
-   if(j%12===0) sprout('flower',x,y,z,h*1.25,h*1.27,a,[1.32,1.28,1.06])
   }
+ }
+ // Extra detail drawn only by the WebGL renderer: ferns in the shade, dry branches and
+ // pebble-sized rocks. None of it blocks movement, so the software renderer can omit it.
+ seed=91711
+ for(let j=0;j<2600;j++){
+  const x=range(-60,60),z=range(-12,140),d=grassAt(x,z)
+  if(d<1.2||terrain(x,z)<.05||hyp(x+4,z-5)<4||cabins.some(([a,b])=>abs(x-a)<7&&abs(z-b)<6))continue
+  const near=trees.some(t=>hyp(x-t[0],z-t[1])<5),y=terrain(x,z),k=rand()
+  if(near&&k<.45)scan('fern',x,y+.02,z,range(.6,1.25),rand()*TAU,Math.floor(rand()*4))
+  else if(k<.7)scan('twigs',x,y+.01,z,range(.7,1.3),rand()*TAU,Math.floor(rand()*3))
+  else if(k<.84)scan('rock',x,y-.04,z,range(.18,.5),rand()*TAU,Math.floor(rand()*13))
  }
  progress(82)
  function finish(map){
@@ -505,5 +515,5 @@ export function world(tex,progress){
   }
  }
  finish(batches);items.forEach(v=>finish(v.map))
- return {tex,batches,solid,items,places,trees,lights,shelter}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans}
 }
