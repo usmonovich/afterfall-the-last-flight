@@ -187,7 +187,7 @@ export function graphics(g){
  const surface=(group,o={})=>{
   const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
   const defines={...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
-  return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
+  return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
   void main(){
@@ -206,7 +206,7 @@ export function graphics(g){
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,fragmentShader:COMMON+`
   varying vec3 al,nn; varying vec2 texUV;
-  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,soil,cutoff;
+  uniform sampler2D albedo,aoMap,bumpMap; uniform float strength,leaf,metal,soil,cutoff,fur;
   #ifdef GROUND
   uniform sampler2D splatMap,gMeadow,gTrail,gNeedles,gMud,nMeadow,nTrail,nNeedles,nMud;uniform vec4 splatArea;
   float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -253,6 +253,8 @@ export function graphics(g){
     n=normalize(n+.8*(tx*sampleN.x-ty*sampleN.y)*inversesqrt(max(1e-12,max(dot(tx,tx),dot(ty,ty)))));
    }
    #endif
+   // Fur: fine strand noise in the colour and soft light that wraps round the body.
+   if(fur>.5){vec3 q=floor(pos*vec3(160.,260.,160.));base*=.82+.36*fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}
    float under=smoothstep(-.42,-.6,pos.y);
    if(soil>.5){
     float wet=smoothstep(.25,-.35,pos.y);base*=1.-wet*.42;
@@ -262,16 +264,17 @@ export function graphics(g){
    float sky=skyVis(pos);
    float occl=max(step(31.9,max(abs(pos.x),abs(pos.z))),texture2D(aoMap,pos.xz/64.+.5).r);
    occl=mix(occl,1.,smoothstep(.46,1.15,pos.y));
-   float ndl=leaf>.5?.35+.65*abs(dot(n,lightDir)):max(0.,dot(lightDir,n));
+   float ndl=leaf>.5?.35+.65*abs(dot(n,lightDir)):fur>.5?max(0.,(dot(lightDir,n)+.4)/1.4):max(0.,dot(lightDir,n));
    vec3 amb=mix(groundAmb,skyAmb,n.y*.5+.5)*(.36+.64*sky)*occl;
    amb+=(groundAmb*.55+skyAmb*.25)*(1.-sky)*occl;
    amb+=lightColor*vec3(.11,.1,.09)*(1.-sky)*occl;
    vec3 direct=lightColor*ndl*vis;
    if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.45*vec3(.9,1.,.6);
    vec3 col=base*(amb*1.05+direct*1.12);
+   if(fur>.5)col+=base*lightColor*vis*pow(1.-abs(dot(n,dir)),3.)*.45;
    vec3 hv=normalize(lightDir-dir);
    float gloss=metal>.5?60.:soil>.5?18.+70.*smoothstep(.2,-.4,pos.y):24.;
-   col+=lightColor*pow(max(dot(n,hv),0.),gloss)*vis*(metal>.5?.5:.12)*(1.-leaf);
+   col+=lightColor*pow(max(dot(n,hv),0.),gloss)*vis*(metal>.5?.5:.12)*(1.-leaf)*(1.-fur);
    if(under>0.){
     vec2 c=pos.xz*1.7;
     float caustic=pow(abs(sin(c.x+tick*1.1+sin(c.y*1.3+tick))*sin(c.y*1.1-tick*.8+sin(c.x*.9))),3.);

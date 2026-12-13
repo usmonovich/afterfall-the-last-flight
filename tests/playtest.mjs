@@ -101,7 +101,7 @@ hare=nearest('hare',60,150);warp(hare.home.x+30,hare.home.z);run(.3)
 const rock=game.land.items.find(a=>a.type==='rock');rock.pos.set(hare.body.pos.x+.4,hare.body.pos.y+.2,hare.body.pos.z);rock.asleep=false;rock.hunted=false;rock.vel.set(-8,0,0);run(.2)
 console.log('hunt',game.state.meat,notice);assert(game.state.meat===1&&game.state.flags.hunt&&!hare.body.active,'hare caught')
 // Fishing: pick up the rod, cast, strike when it bites, cook the catch.
-const rodItem=part('Удочка');warp(2.4,-3.6);move(2.4,-4.4);aim(rodItem.pos);assert.match(tip,/Удочка/,tip);action();assert(game.state.flags.rod)
+const rodItem=part('Удочка');warp(.9,-4.2);move(.9,-5.3);aim(rodItem.pos);assert.match(tip,/Удочка/,tip);action();assert(game.state.flags.rod)
 warp(0,-16);cam.yaw=0;cam.pitch=-.15;run(.3);assert.match(tip,/Закинуть/,tip);action();assert(game.fishing(),'cast')
 let waited=0;while(!(game.fishing()?.bite>0)&&waited<30){run(.25);waited+=.25}
 console.log('bite after',waited);assert.match(tip,/Подсечь/,tip);action();console.log(notice);assert(game.state.fish===1&&game.state.flags.fish,'fish caught')

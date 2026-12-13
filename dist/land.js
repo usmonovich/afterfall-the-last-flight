@@ -42,7 +42,7 @@ export async function textures(progress){
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
- tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)})
+ tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
  // from full-detail Poly Haven scans by tools/bake.py.
@@ -579,16 +579,16 @@ export function world(tex,progress){
  // body item plus jointed parts (legs, neck, tail, wings) that wild.js poses every frame.
  seed=63421
  const beasts=[]
- function sweep(path,rad,col,sides=10){
-  const P=path.map(p=>V(...p)),rings=[],n=P.length,C=p=>typeof col==='function'?col(p):col
+ function sweep(path,rad,col,sides=10,mat='fur'){
+  const P=path.map(p=>V(...p)),rings=[],n=P.length,C=p=>mul(typeof col==='function'?col(p):col,.9+.2*hash(p[0]*53+p[1]*17,p[2]*41))
   for(let i=0;i<n;i++){
    const d=P[min(i+1,n-1)].clone().sub(P[max(i-1,0)]).normalize()
    const X=V().crossVectors(abs(d.y)>.95?V(0,0,1):up,d).normalize(),Y=V().crossVectors(d,X),[rx,ry]=rad[i]
    rings.push([...Array(sides)].map((_,j)=>{const a=j*TAU/sides;return P[i].clone().addScaledVector(X,cos(a)*rx).addScaledVector(Y,sin(a)*ry).toArray()}))
   }
-  for(let i=0;i<n-1;i++)for(let j=0;j<sides;j++){const k=(j+1)%sides,A=rings[i],B=rings[i+1];face('white',A[j],A[k],B[k],B[j],[C(A[j]),C(A[k]),C(B[k]),C(B[j])])}
+  for(let i=0;i<n-1;i++)for(let j=0;j<sides;j++){const k=(j+1)%sides,A=rings[i],B=rings[i+1];face(mat,A[j],A[k],B[k],B[j],[C(A[j]),C(A[k]),C(B[k]),C(B[j])])}
   const a=P[0].toArray(),b=P[n-1].toArray()
-  for(let j=0;j<sides;j++){const k=(j+1)%sides;face('white',rings[0][k],rings[0][j],a,null,C(a));face('white',rings[n-1][j],rings[n-1][k],b,null,C(b))}
+  for(let j=0;j<sides;j++){const k=(j+1)%sides;face(mat,rings[0][k],rings[0][j],a,null,C(a));face(mat,rings[n-1][j],rings[n-1][k],b,null,C(b))}
  }
  const leaf=(p,q,r,col)=>{face('white',p,q,r,null,col);face('white',q,p,r,null,col)}
  const piece=(build,extra={})=>{
@@ -621,21 +621,22 @@ export function world(tex,progress){
    },{leg:lz<0?1:-1,side:lx>0?1:-1})
   }else if(type==='hare'){
    size=.22
-   const back=[.5,.42,.32],belly=[.84,.8,.72]
+   const back=[.48,.4,.3],belly=[.84,.8,.72],dark=[.1,.08,.07]
    body=piece(()=>{
-    sweep([[0,.12,.22],[0,.17,.12],[0,.19,0],[0,.19,-.1],[0,.2,-.15]],[[.04,.05],[.1,.11],[.095,.105],[.07,.08],[.04,.05]],shade(back,belly,.16))
-    sweep([[0,.22,-.12],[0,.25,-.19],[0,.24,-.26],[0,.22,-.3]],[[.045,.05],[.055,.058],[.04,.045],[.015,.018]],shade(back,belly,.22))
-    sweep([[0,.18,.22],[0,.19,.25],[0,.18,.27]],[[.025,.025],[.033,.033],[.012,.012]],[.95,.94,.92],6)
+    sweep([[0,.12,.22],[0,.17,.15],[0,.185,.05],[0,.175,-.04],[0,.18,-.1],[0,.2,-.14]],[[.045,.05],[.1,.11],[.095,.105],[.075,.09],[.06,.075],[.045,.055]],shade(back,belly,.15),12)
+    sweep([[0,.21,-.12],[0,.245,-.17],[0,.26,-.22],[0,.25,-.28],[0,.225,-.32],[0,.21,-.335]],[[.045,.05],[.05,.056],[.052,.056],[.04,.042],[.02,.024],[.006,.008]],shade(back,belly,.23),10)
+    sweep([[0,.19,.21],[0,.2,.245],[0,.19,.27]],[[.025,.025],[.035,.035],[.012,.012]],[.95,.94,.92],6)
     for(const k of [-1,1]){
-     sweep([[k*.02,.27,-.17],[k*.03,.38,-.13],[k*.04,.5,-.09],[k*.045,.53,-.08]],[[.02,.008],[.026,.008],[.016,.006],[.004,.003]],p=>p[1]>.47?[.12,.1,.08]:[.55,.46,.36],6)
-     sweep([[k*.06,.02,.16],[k*.065,.02,.06],[k*.06,.015,-.02]],[[.03,.035],[.025,.02],[.012,.01]],back,6)
-     sweep([[k*.04,.15,-.1],[k*.045,.06,-.12],[k*.045,.01,-.14]],[[.02,.022],[.014,.014],[.012,.01]],back,5)
-     face('white',[k*.045,.26,-.22],[k*.047,.265,-.2],[k*.046,.25,-.2],null,[.08,.06,.05])
+     sweep([[k*.025,.28,-.19],[k*.035,.38,-.15],[k*.045,.48,-.11],[k*.05,.53,-.095]],[[.018,.009],[.026,.009],[.018,.007],[.004,.003]],p=>p[1]>.47?dark:[.55,.46,.36],6)
+     sweep([[k*.055,.17,.15],[k*.07,.11,.13],[k*.07,.06,.1]],[[.05,.07],[.045,.05],[.03,.03]],back,8)
+     sweep([[k*.06,.025,.17],[k*.065,.018,.08],[k*.06,.014,-.01]],[[.026,.028],[.022,.018],[.012,.01]],back,6)
+     sweep([[k*.035,.14,-.1],[k*.038,.07,-.11],[k*.04,.012,-.13]],[[.019,.021],[.013,.013],[.011,.009]],back,6)
+     face('white',[k*.042,.265,-.24],[k*.044,.27,-.22],[k*.044,.252,-.22],null,dark)
     }
    })
   }else if(type==='squirrel'){
    size=.12
-   const back=[.56,.27,.11],belly=[.9,.8,.62]
+   const back=[.46,.24,.11],belly=[.88,.78,.6]
    body=piece(()=>{
     sweep([[0,.06,.09],[0,.09,.04],[0,.1,-.03],[0,.11,-.07]],[[.025,.03],[.045,.05],[.04,.045],[.025,.03]],shade(back,belly,.08))
     sweep([[0,.12,-.07],[0,.135,-.11],[0,.13,-.15],[0,.12,-.17]],[[.026,.028],[.031,.032],[.02,.022],[.006,.007]],shade(back,belly,.12))
@@ -694,7 +695,7 @@ export function world(tex,progress){
  set()
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
  prop('Законцовка «Авроры»',163.42,2.6,89.45,'tip')
- prop('Удочка',2.4,terrain(2.4,-5.6)+.03,-5.6,'rod');prop('Поплавок',0,-.4,0,'float')
+ prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
   if(!g.ground&&g.mat!=='sand')continue
