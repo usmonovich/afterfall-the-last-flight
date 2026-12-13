@@ -31,3 +31,5 @@
 | [rocky_trail](https://polyhaven.com/a/rocky_trail) | текстура поверхности | trail | CC0 1.0 |
 | [shrub_02](https://polyhaven.com/a/shrub_02) | фотоскан, запечён в карточку | shrub | CC0 1.0 |
 <!-- /scans -->
+
+В 0.8.0 добавлены карты нормалей CC0 из уже указанных наборов Poly Haven asphalt_02, brown_planks_03, concrete_floor_02, metal_plate_02 и rusty_metal_sheet. Они уменьшены до 640 × 640 и сжаты в WebP. Панели S-2 рисуются кодом, звук двигателя синтезируется средствами Web Audio. Встроенный модуль WebAssembly собирается из исходников этого проекта.

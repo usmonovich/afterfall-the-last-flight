@@ -1,7 +1,7 @@
 import {graphics,sunlight} from './gpu.js'
 import {kernel} from './software.js'
 import * as T from './three.js'
-import {clamp,sin,cos,hyp,abs,min,max,TAU} from './land.js'
+import {cabins,clamp,sin,cos,hyp,abs,min,max,TAU} from './land.js'
 const vec=(...v)=>new T.Vector3(...v)
 function pixels(img,w=img.width,h=img.height){
  const can=document.createElement('canvas');can.width=w;can.height=h
@@ -113,6 +113,20 @@ export function renderer(land,host,settings){
   if(name==='sky'){if(cpu)tex.sky=[pixels(img,3072,816)];continue}
   if(cpu||/^(net|spray|leaf|pine\d|shrub\d)$/.test(name))tex[name]=levels(img,cpu&&settings.q<2)
  }
+ // Cabins have openings only on the porch wall. Keep a margin around the
+ // door and windows and fall back to the whole world whenever any can be seen.
+ const portals=cabins.map(([x,z,sign])=>new T.Box3(vec(x+3*sign-.16,.36,z-3.24),vec(x+3*sign+.16,2.89,z+3.24)))
+ const frustum=new T.Frustum(),vp=new T.Matrix4()
+ G.room=0
+ function roomAt(cam){
+  for(let i=0;i<cabins.length;i++){
+   const [x,z]=cabins[i]
+   if(abs(cam.x-x)>2.75||abs(cam.z-z)>3.21||cam.y<.65||cam.y>3.18)continue
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   if(!frustum.intersectsBox(portals[i]))return i+1
+  }
+  return 0
+ }
  const engine=cpu?software(G):graphics(G)
  // On the fallback path the decoded mip atlas replaces the original DOM images.
  if(cpu)for(const name of Object.keys(land.tex))delete land.tex[name]
@@ -147,7 +161,8 @@ export function renderer(land,host,settings){
  function update(){
   ratio=1;dimensions()
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  fx.width=innerWidth;fx.height=innerHeight
+  const overlayScale=cpu?min(1,760/innerWidth,620/innerHeight):1
+  fx.width=Math.ceil(innerWidth*overlayScale);fx.height=Math.ceil(innerHeight*overlayScale)
   engine.resize()
  }
  sunshine(0,4,7.5,true);update()
@@ -172,7 +187,7 @@ export function renderer(land,host,settings){
   ctx.globalCompositeOperation='lighter'
   const dir=G.light?.sun||G.sun,eye=camera.position
   let screen=show(eye.x+dir.x,eye.y+dir.y,eye.z+dir.z),exposure=0
-  if(screen&&settings.rays&&G.day>.21){
+  if(!G.room&&screen&&settings.rays&&G.day>.21){
    let [x,y]=screen
    for(let i=0;i<13;i++)exposure+=G.shadow.test(eye.x+.14*cos(i*2.4),eye.y+.13*sin(i*2.4),eye.z)/13
    flare=flare*.74+exposure*.26
@@ -253,7 +268,7 @@ export function renderer(land,host,settings){
   camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ')
   if(camera.fov!==cam.fov){camera.fov=cam.fov;camera.updateProjectionMatrix()}
   camera.updateMatrixWorld()
-  G.cam=cam;G.t=t;G.snap=snap
+  G.cam=cam;G.t=t;G.snap=snap;G.room=roomAt(cam)
   sunshine(cam.x,cam.z,cam.hour,snap)
   G.day=clamp((min(cam.hour-4.7,20.3-cam.hour))/2.75)
   if(!cpu){G.light=sunlight(cam.hour);G.day=G.light.day}
@@ -275,9 +290,9 @@ export function renderer(land,host,settings){
   if(abs(next-ratio)>.01){ratio=next;dimensions();engine.resize()}
  }
  return {update,draw,timing,cpu,canvas,ready:engine.ready||Promise.resolve(),stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
-  const out=document.createElement('canvas');out.width=fx.width;out.height=fx.height
+  const out=document.createElement('canvas');out.width=innerWidth;out.height=innerHeight
   draw(cam,t,true)
-  const a=out.getContext('2d');a.drawImage(canvas,0,0,out.width,out.height);a.drawImage(fx,0,0)
+  const a=out.getContext('2d');a.drawImage(canvas,0,0,out.width,out.height);a.drawImage(fx,0,0,out.width,out.height)
   const link=document.createElement('a');link.download='Afterfall-'+Date.now()+'.jpg';link.href=out.toDataURL('image/jpeg',.94);link.click()
  }}
 }
@@ -457,9 +472,9 @@ function software(g){
   if(lastPosition&&(abs(lastPosition.x-ex)+abs(lastPosition.y-ey)+abs(lastPosition.z-ez)+abs(lastPosition.yaw-cam.yaw)+abs(lastPosition.pitch-cam.pitch)>.0009))movingUntil=start+210
   lastPosition={x:ex,y:ey,z:ez,yaw:cam.yaw,pitch:cam.pitch}
   const shouldLower=!g.snap&&g.settings.adaptive!==false&&average>24&&start<movingUntil
-  if(fast&&shouldLower&&motionFrames>=18){
+  if(fast&&shouldLower&&motionFrames>=10){
    const ms=motionTime/motionFrames,prev=budget
-   budget=ms>39?max(.48,budget-.15):ms<23?min(1,budget+.09):budget
+   budget=ms>39?max(.48,budget-(ms>70?.3:.15)):ms<23?min(1,budget+.09):budget
    if(prev!==budget)resize()
    motionTime=motionFrames=0
   }
@@ -467,7 +482,8 @@ function software(g){
   // Reuse the opaque layer when the camera and props are still. Sky, water,
   // sparks, dust and light shafts continue animating independently.
   let pose=[ex,ey,ez,cam.yaw,cam.pitch,cam.fov].map(n=>Math.round(n*1500)).join(',')+cam.lamp+cam.fire+g.hour+'|'+(cam.revision||0)+'|'+(cam.spin||0)
-  for(let it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<576)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
+  const inRange=g.room?80:576
+  for(let it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<inRange)pose+='|'+[it.pos.x,it.pos.y,it.pos.z,it.rot].map(n=>Math.round(n*550)).join(',')
   if(lastImage===pose&&!g.snap){
     if(visibleSky.length&&start>=nextSky){background();blit();nextSky=start+110}
     return
@@ -478,13 +494,14 @@ function software(g){
   fogColor=[139+95*gold,170+32*gold,184-47*gold]
   native?.setup(w,h,focal,fast,fogColor)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  for(const it of land.items)if(it.active&&it.pos.distanceTo(camera.position)<24)for(let b of it.map.values())batch(b,it)
+  for(const it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<inRange)for(let b of it.map.values())batch(b,it)
   const groups=[]
   const near=[5,7,8,10,13,16][g.settings.q],far=[96,110,126,140,159,192][g.settings.q]
   // Inside the closed central section of the two-deck cabin, distant exterior
   // meshes are hidden behind opaque walls. Keep the entire stair and door area.
   const cabin=abs(cam.x-8)<3&&cam.y>5.3&&cam.y<10.2&&cam.z>154&&cam.z<196
   for(const b of land.batches.values()){
+   if(g.room&&b.room!==g.room)continue
    if(b.rotor){
     if(hyp(ex-158,ez-85.88)<95)batch(b)
     continue
@@ -496,7 +513,7 @@ function software(g){
    if(b.mat==="tin"&&d>199)continue
    if(fast&&b.mat==='spray'&&d>43)continue
    if(fast&&b.fine&&d>10+b.bounds.radius*.54)continue
-   b.order=d-b.bounds.radius*.75+(b.leaves?3:0)+(b.mat==='soil'?10:0);groups.push(b)
+   b.order=(b.room?-18:0)+d-b.bounds.radius*.75+(b.leaves?3:0)+(b.mat==='soil'?10:0);groups.push(b)
   }
   groups.sort((a,b)=>a.order-b.order)
   for(const group of groups)batch(group)

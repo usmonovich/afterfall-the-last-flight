@@ -584,6 +584,7 @@ export function graphics(g){
   for(const m of meshes){
    const {item,group}=m.userData
    if(item){m.visible=item.active;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
+   if(g.room&&group.room!==g.room){m.visible=false;continue}
    if(group.rotor){m.visible=true;m.rotation.z=cam.spin||0;continue}
    if(group.hide||group.interior&&!(deck&group.interior)||group.dynamic&&!!cam.flags?.[group.dynamic]!==group.powered){m.visible=false;continue}
    const limit=group.bounds.radius+min(sub?60:1e9,group.range?.[q]??(group.fine?nearRange:farRange))
@@ -592,6 +593,7 @@ export function graphics(g){
   // Centre the sea ahead of the camera: an object exactly under a level camera projects to w=0.
 
   sea.position.x=camera.position.x+ahead.x*40;sea.position.z=camera.position.z+ahead.z*40
+  sea.visible=!g.room
   gl.setRenderTarget(hdr);gl.clear();gl.render(scene,camera)
   const w4=bloomA.width,h4=bloomA.height
   if(q>0){
@@ -602,7 +604,7 @@ export function graphics(g){
   run(blur,bloomC.texture,bloomD,bloomC.width,bloomC.height,u=>u.axis.value.set(1.6,0))
   run(blur,bloomD.texture,bloomC,bloomC.width,bloomC.height,u=>u.axis.value.set(0,1.6))
   }
-  run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=bloomA.texture;u.glowB.value=bloomC.texture;u.glow.value=q>0?1:0;u.tick.value=frame++%97;u.night.value=1-L.day;u.under.value=+sub;u.clock.value=g.t})
+  run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=q>0?bloomA.texture:blank;u.glowB.value=q>0?bloomC.texture:blank;u.glow.value=q>0?1:0;u.tick.value=frame++%97;u.night.value=1-L.day;u.under.value=+sub;u.clock.value=g.t})
  }
  return {resize,draw,ready}
 }

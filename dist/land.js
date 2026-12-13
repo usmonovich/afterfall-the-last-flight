@@ -143,7 +143,7 @@ export function world(tex,progress){
   const top=y+hi*sy
   if(top-terrain(x,z)>.18)domes.push({x,z,c:cos(rot),s:sin(rot),a:a*k*.9,b:b*k*.9,lo:y+lo*sy,top})
  }
- let interior=0,dynamic='',powered=false
+ let room=0,interior=0,dynamic='',powered=false
  const section=n=>interior=n
  const variant=(key='',active=false)=>{dynamic=key;powered=active}
  let map=batches,ox=0,oz=0,s=0,c=1
@@ -159,11 +159,12 @@ export function world(tex,progress){
    const tile=/grass|flower|fern/.test(mat)?6:18
    id+='/'+Math.floor(p[0]/tile)+'/'+Math.floor(p[2]/tile)
   }
+  if(room)id+='/hut'+room
   if(interior)id+='/deck'+interior
   if(dynamic)id+='/'+dynamic+powered
 
   let g=map.get(id)
-  if(!g){g={mat,interior,dynamic,powered,rotor:dynamic==="rotor",xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
+  if(!g){g={mat,room,interior,dynamic,powered,rotor:dynamic==="rotor",xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
   let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
   const each=Array.isArray(n[0])
@@ -285,6 +286,7 @@ export function world(tex,progress){
   box(x,1.96,z,1.56,.05,.12,trim);collide(x,1.96,z,1.7,1.4,.09)
  }
  function house(x,z,dir,index){
+  room=index+1
   set(x,z,dir*Math.PI/2)
   const side=[color(0x748878,1.41),color(0x774a36,1.61),color(0x667578,1.8)][index],h=.45
   box(0,.19,.7,7.16,.43,7.45,dark,'wood',2)
@@ -349,7 +351,7 @@ export function world(tex,progress){
   for(let j of [-1,1])box(2.59+j*.53,1.46,1.38,.067,2,.62,timber)
   for(let j=0;j<5;j++)box(2.59,.49+j*.49,1.38,1.1,.067,.62)
   collide(2.59,1.47,1.38,1.1,2,.62);prop('Термос',2.5,1.65,1.43,'bottle',0x488d78)
-  set()
+  room=0;set()
  }
  cabins.forEach((v,i)=>house(...v,i));progress(65)
  // Fire ring and picnic tables

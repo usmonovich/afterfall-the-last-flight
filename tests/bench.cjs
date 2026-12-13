@@ -17,6 +17,7 @@ const noop=()=>{},now=()=>performance.now()
  console.log('Textures, geometry, renderer (ms)',[built-start,end-built,now()-end].map(Math.round))
  const cam={x:0,y:1.64,z:4,yaw:0,pitch:-.09,fov:68,fire:false,lamp:false,hour:7.5,clear:()=>true}
  const scenes=[['coast',0,1.64,4,0,-.09],['road',0,1.64,18,3.1415,-.04],['hangar',-8,3.2,122,2.69,.14],['cabin',9.14,6.95,156,3.14159,-.14],['aurora',153,1.77,81,2.58,-.06],['shore',0,1.66,-12,.07,-.1]]
+ if(process.env.HUT)scenes.splice(0,scenes.length,['room',10.1,2.09,5.3,2.46,-.12],['window',10.1,2.09,5.3,-1.57,-.12])
  let avg=0,p95=0
  for(const [name,x,y,z,yaw,pitch] of scenes){
   let samples=[]
