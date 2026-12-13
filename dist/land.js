@@ -825,8 +825,8 @@ export function world(tex,progress){
  // pilings of the old pier off the beach with a case on the sea floor between them.
  for(const [x,z] of [[-43,42.6],[-45.4,45.1],[-42.2,46.3]])prop('Зверобой',x,terrain(x,z)+.15,z,'herb')
  for(let i=0;i<9;i++){
-  const x=3.6+i*.32+.12*sin(i*2.1),z=-7.8+i*.55,a=.35*sin(i*1.3),y=terrain(x,z)+.012,k=i%2?.07:-.07,col=[.24,.2,.16]
-  for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.035),cz=z-sin(a)*(k+side*.035);face('white',[cx-.025,y,cz+.05],[cx+.025,y,cz+.05],[cx+.022,y,cz-.04],[cx-.022,y,cz-.04],col)}
+  const x=3.6+i*.32+.12*sin(i*2.1),z=-7.8+i*.55,a=.35*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
+  for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
  }
  for(const [x,z,h] of [[3.5,-35,.5],[8.5,-35.4,.9],[3.3,-40.6,.2],[8.8,-41,.7],[3.6,-46,-.4],[8.6,-46.3,.4]]){
   const y=terrain(x,z);beam([x,y,z],[x,h,z],.17,[.38,.31,.25],'wood',7);collide(x,(y+h)/2,z,.34,h-y,.34)
