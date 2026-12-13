@@ -392,7 +392,7 @@ export async function create(opts,load,ui,audio){
  function inspect(){
   focus=null;let best=10
   if(seated){focus={task:'unseat',name:'Встать с кресла'};ui.tip('E  Встать с кресла    ·    Мышь — осмотр кабины',false);return}
-  if(riding){focus={task:'dismount',name:'Слезть с велосипеда'};ui.tip('E  Слезть    ·    W/S  Педали и тормоз    ·    A/D  Руль    ·    Shift  Быстрее    ·    B  Звонок',false);return}
+  if(riding){focus={task:'dismount',name:'Слезть с велосипеда'};ui.tip('E  Слезть    ·    W/S  Педали и тормоз    ·    A/D  Руль    ·    Shift  Быстрее    ·    R  Звонок',false);return}
   for(let [task,name,x,z,r] of targets){
    const d=hyp(cam.x-x,cam.z-z)
    if(d>r||d>=best||height>1.6)continue
@@ -485,12 +485,11 @@ export async function create(opts,load,ui,audio){
   if(!val)return
   if(opening){if(code==='Space'||code==='Escape')skip();return}
   if(code==='Space')jump()
-  if(code==='KeyB'&&riding)audio.effect('bell',.8)
   if(code==='KeyE'||code==='KeyF')interact(code==='KeyF')
   if(code==='KeyQ')release(true)
   if(code==='KeyG')release(false)
-  if(code==='KeyR')roll+=.55
-  if(code==='KeyB')build()
+  if(code==='KeyR'){if(riding)audio.effect('bell',.8);else roll+=.55}
+  if(code==='KeyB'&&!riding)build()
   if(code==='KeyL'){
    if(!state.flags.van)return ui.notice('Фонарь остался в фургоне у южной дороги')
    cam.lamp=!cam.lamp;audio.effect('wood',.25);ui.notice(cam.lamp?'Фонарь включён':'Фонарь выключен',1500)
