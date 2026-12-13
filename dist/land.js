@@ -821,11 +821,11 @@ export function world(tex,progress){
  prop('Законцовка «Авроры»',163.46,2.62,89.55,'tip')
  // Fuel for the last flight: by the old road, in hangar A's store room and in the western cabin.
  for(const [x,y,z] of [[-1.3,.225,39.5],[-26,.225,104.5],[-20.5,.625,31.5]])prop('Канистра с бензином',x,y,z,'can')
- // Side episodes: St John's wort on the hidden glade, hoof prints by the spring, and the
+ // Side episodes: St John's wort on the hidden glade, hoof prints on the path by the spring, and the
  // pilings of the old pier off the beach with a case on the sea floor between them.
  for(const [x,z] of [[-43,42.6],[-45.4,45.1],[-42.2,46.3]])prop('Зверобой',x,terrain(x,z)+.15,z,'herb')
  for(let i=0;i<9;i++){
-  const x=3.6+i*.32+.12*sin(i*2.1),z=-7.8+i*.55,a=.35*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
+  const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
   for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
  }
  for(const [x,z,h] of [[3.5,-35,.5],[8.5,-35.4,.9],[3.3,-40.6,.2],[8.8,-41,.7],[3.6,-46,-.4],[8.6,-46.3,.4]]){

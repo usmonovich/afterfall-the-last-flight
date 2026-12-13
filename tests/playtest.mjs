@@ -241,7 +241,7 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  warp(-38,44);move(-43,44.4);assert(sideOf('glade'),'glade '+cam.x.toFixed(1)+' '+cam.z.toFixed(1))
  for(const h of game.land.items.filter(a=>a.type==='herb')){warp(h.pos.x+1.2,h.pos.z,0);aim(h.pos);assert.match(tip,/Зверобой/,tip);action()}
  assert(sideOf('herbs')&&game.state.herbs===3&&game.state.health>=80,'herbs '+game.state.health)
- warp(4.6,-3.6);move(4.6,-5.2);assert.match(tip,/следы/,tip);action();assert(sideOf('tracks'))
+ warp(.6,2.6);move(.6,-.4);assert.match(tip,/следы/,tip);action();assert(sideOf('tracks'))
  const deer=game.zoo.list.find(b=>b.type==='deer'&&!b.down);assert(deer,'a deer to find');deer.seen=true;run(.7);assert(sideOf('herd'),'herd')
  game.state.wood=2;warp(-17.6,33,.45);move(-19.4,33);assert.match(tip,/щели/,tip);action();assert(!sideOf('mend'),'needs three branches')
  game.state.wood=3;action();assert(sideOf('mend')&&game.state.wood===0)
