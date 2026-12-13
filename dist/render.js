@@ -85,7 +85,7 @@ export function renderer(land,host,settings){
  if(cpu)G.contact=pixels(ao).data
  for(let [name,img] of Object.entries(land.tex)){
   if(name==='sky'){if(cpu)tex.sky=[pixels(img,3072,816)];continue}
-  if(cpu||name==='net'||name==='spray'||name==='pine0'||name==='pine1'||name==='pine2')tex[name]=levels(img)
+  if(cpu||name==='net'||name==='spray'||name==='leaf'||name==='pine0'||name==='pine1'||name==='pine2')tex[name]=levels(img)
  }
  const engine=cpu?software(G):graphics(G)
  function update(){
