@@ -533,7 +533,9 @@ export function graphics(g){
    if(item){m.visible=item.active;m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
    m.visible=!group.hide&&group.bounds.center.distanceTo(camera.position)<group.bounds.radius+min(sub?60:1e9,(group.range||(group.fine?[9,13,19,25,31,42]:[110,140,170,210,260,340]))[q])
   }
-  sea.position.x=camera.position.x;sea.position.z=camera.position.z
+  // Centre the sea ahead of the camera: an object exactly under a level camera projects to w=0.
+  const ahead=uni.front.value.clone().setY(0);if(ahead.lengthSq()<1e-6)ahead.set(0,0,-1);ahead.normalize()
+  sea.position.x=camera.position.x+ahead.x*40;sea.position.z=camera.position.z+ahead.z*40
   gl.setRenderTarget(hdr);gl.clear();gl.render(scene,camera)
   const w4=bloomA.width,h4=bloomA.height
   run(bright,hdr.texture,bloomA,g.w,g.h)
