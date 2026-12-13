@@ -1,7 +1,7 @@
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
-import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species} from './story.js'
+import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species,side,routeEpisodes} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
 const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true,view:'first'})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
@@ -180,8 +180,8 @@ function open(k){
   p(k==='load'?'Загрузить игру':'Сохранить игру',(rows||'<p>Сохранений пока нет.</p>')+((latest()||started)?choice('export','Скачать сохранение'):'')+choice('import','Импортировать из файла'))
  }
  if(k==='episodes'){
-  p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам.</p><div class="episodes">'+names.map((n,j)=>{
-   const late={13:4,16:5,19:6}[j],open=j<3||late!==undefined,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:j>=3||j>i
+  p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам. Побочные эпизоды можно проходить в любое время.</p><div class="episodes">'+names.map((n,j)=>{
+   const late={13:4,16:5,19:6}[j],route=routeEpisodes[j],open=j<3||late!==undefined||!!side[j]||!!route,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):side[j]?side[j]:route?goals.filter(([id])=>route.includes(id)):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:side[j]?false:route?i<3:j>=3||j>i
    return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
   }).join('')+'</div>',true)
  }
@@ -189,6 +189,7 @@ function open(k){
   let list=k==='journal'?goals.slice(boundaries[Math.min(i,4)],boundaries[Math.min(i+1,5)]):goals
   let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
   txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
+  txt+='<h3>Побочные эпизоды</h3>'+Object.entries(side).map(([j,list])=>'<div class="entry"><b></b><em>'+names[j]+'</em></div>'+list.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')).join('')
   txt+='<h3>Природа острова</h3>'+nature.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
   if(k==='journal'&&(s.flags.aurora||s.flags.seat||s.flags.strip)){
    const f=s.flags

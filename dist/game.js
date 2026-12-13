@@ -1,5 +1,5 @@
 import {initial,put} from './saves.js'
-import {chapter,names,pages} from './story.js'
+import {chapter,names,pages,sidePages} from './story.js'
 import * as T from './three.js'
 import {textures,world,terrain,shore,paths,cabins,clamp,sin,cos,hyp,max,min,abs,TAU} from './land.js'
 import {renderer} from './render.js'
@@ -66,7 +66,8 @@ export async function create(opts,load,ui,audio){
  ['aurora','Осмотреть «Аврору»',158,85.83,2.88],
  ['seat','Сесть в кресло «Авроры»',156.5,89.4,1.45],['repair','Установить детали',163.3,89.4,1.9],
  ...runway.map((z,i)=>['clear'+i,'Убрать завал',201,z,3.48]),
- ['refuel','Залить бензин в бак',152.5,89.4,1.9],['pack','Уложить припасы в багажник',158,95.2,1.6]
+ ['refuel','Залить бензин в бак',152.5,89.4,1.9],['pack','Уложить припасы в багажник',158,95.2,1.6],
+ ['tracks','Осмотреть следы',4.6,-5.6,2.1],['mend','Заделать щели ветками',-19.4,33,1.8]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
@@ -90,6 +91,10 @@ export async function create(opts,load,ui,audio){
  for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
  const books=['meteo','warehouse','archive','guide','form','flight']
  items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
+ items.filter(it=>it.type==='letter').forEach((it,i)=>{it.record='letter'+i})
+ for(const it of items)if(it.type==='case')it.record='sunken'
+ // A diary page of the main story, or of a side episode.
+ const page=code=>pages[code]??sidePages[code]
  const id=it=>it===shelter?'shelter':it.type+'@'+it.root.toArray().map(n=>n.toFixed(2)).join(',')
  function snapshot(){
   const {yaw,pitch,fire,lamp,hour}=cam,x=seated?156.3:cam.x,z=seated?89.4:cam.z
@@ -308,7 +313,14 @@ export async function create(opts,load,ui,audio){
    it.active=false;held=focus=null;mark(it.part,'В рюкзаке: '+it.name.toLowerCase());audio.effect('wood',.5);save();ui.read(it.name,pages[it.part]);return
   }
   else if(it.record){
-   const code=it.record;mark(code);save();ui.read(it.name,pages[code]);return
+   const code=it.record;mark(code);if(code==='sunken'){it.active=false;held=focus=null}
+   if(/^letter/.test(code)&&[0,1,2].every(i=>state.flags['letter'+i]))ui.notice('Все три письма прочитаны · Эпизод «Мёртвый город»',2600)
+   save();ui.read(code==='sunken'?'Ящик со дна':it.name,page(code));return
+  }
+  else if(it.type==='herb'){
+   it.active=false;held=focus=null;state.herbs=(state.herbs||0)+1;state.health=min(100,state.health+8);audio.effect('wood',.25)
+   if(state.herbs>=3){mark('herbs');save();ui.read('Зверобой',sidePages.herbs);return}
+   ui.notice('Пучок зверобоя · '+state.herbs+' / 3. Здоровье +8',2000);save();inspect();return
   }else if(it.task){
    const q=it.task
    if(q==='ride'){mount();return}
@@ -322,7 +334,12 @@ export async function create(opts,load,ui,audio){
     if(state.harvest===state.day)return ui.notice('Здесь снова будут ягоды завтра')
     state.harvest=state.day;state.berries+=2;state.food=min(100,state.food+36);mark(q);ui.notice('Две порции ягод в рюкзаке')
    }
-   if(q==='bed')sleep()
+   if(q==='bed'){if(state.flags.mend&&hyp(cam.x+21,cam.z-33)<4.6&&state.flags.water&&state.flags.food){mark('rest');sleep();ui.read('Свой дом',sidePages.rest);return}sleep()}
+   if(q==='tracks'){for(const b of zoo.list)if(b.type==='deer')b.seen=false;mark('tracks');audio.effect('card',.3);save();ui.read('Следы у родника',sidePages.tracks);return}
+   if(q==='mend'){
+    if(state.wood<3)return ui.notice('Нужно три ветки, в рюкзаке '+state.wood+'. Собирай их клавишей F',2400)
+    state.wood-=3;mark('mend');audio.effect('wood',.8);save();ui.read('Домик «Склад»',sidePages.mend);return
+   }
    if(q==='seat'){
     if(!grounded)return ui.notice('Встань на землю у открытой двери.')
     seated=true;cam.yaw=.15;cam.pitch=-.41;mark(q);move(0);inspect();save()
@@ -568,6 +585,7 @@ export async function create(opts,load,ui,audio){
    if(d>r||d>=best||height>1.6)continue
    if((task==='repair'||task.startsWith('clear'))&&state.flags[task])continue
    if((task==='refuel'||task==='pack')&&(state.flags[task]||!state.flags.landing))continue
+   if((task==='tracks'||task==='mend')&&state.flags[task])continue
    if(task==='food'&&state.harvest===state.day)continue
    if(task==='fire'&&cam.fire)name=state.meat?'Пожарить мясо':state.fish?'Пожарить рыбу':state.berries?'Приготовить ужин':'Потушить костёр'
    focus={task,name};best=d
@@ -584,7 +602,7 @@ export async function create(opts,load,ui,audio){
    if(dist>2.9)continue
    const off=Math.sqrt(max(0,dist*dist-along*along))-it.r
    let rank=off+dist*.062
-   if(it.record&&dist<2.15&&along>-.7)rank=-1
+   if(it.record&&dist<2.15&&along>-.7)rank=-1.5+min(max(off,0),1)*.4+dist*.05
    if(it.part&&off<.06&&along>0)rank=-2
    if(it.type==='log'&&dist<1.93&&along>-.18&&cam.pitch<-.09)rank=min(.22,rank)
    if((rank<.27+dist*.075&&along>0||rank<0)&&rank<best&&canSee(it.pos.x,it.pos.y,it.pos.z)){focus=it;best=rank}
@@ -623,6 +641,8 @@ export async function create(opts,load,ui,audio){
    if(cam.under)for(const f of land.swimmers)if(f.active&&hyp(f.pos.x-cam.x,f.pos.y-cam.y,f.pos.z-cam.z)<(f.type==='shark'?18:8))meet(f.type,f.name)
    if(Object.keys(s.flags).filter(k=>k.startsWith('seen:')).length>=5)mark('watch','Пять видов животных в атласе природы')
    if(grounded&&standing?.peak)mark('ridge','Вершина каменной гряды. Отсюда видно лагерь')
+   if(!s.flags.glade&&hyp(cam.x+44,cam.z-44.5)<7.5&&!seated){mark('glade');save();ui.read('Скрытая поляна',sidePages.glade)}
+   if(s.flags.tracks&&!s.flags.herd&&zoo.list.some(b=>b.type==='deer'&&b.seen&&!b.down)){mark('herd');save();ui.read('Хозяева леса',sidePages.herd)}
   }
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
