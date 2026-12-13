@@ -35,14 +35,20 @@ export async function create(opts,load,ui,audio){
  const targets=[
  ['water','Напиться из родника',0,-4,2.6],['food','Собрать ягоды',-4.3,-4,2.56],
  ['fire','Развести огонь',-6,-2,2.57],['van','Обыскать фургон',2.85,36.52,2.65],
- ['aurora','Осмотреть «Аврору»',158,85.83,2.88]
+ ['aurora','Осмотреть «Аврору»',158,85.83,2.88],
+ ['seat','Сесть в кресло «Авроры»',156.5,89.4,1.45],['repair','Установить детали',163.3,89.4,1.9]
  ]
+ const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
+ const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip'}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture=true}
+ let seated=false
+ const cockpit=()=>pages.seat+'<br><br>'+parts.map(([f,n])=>n[0].toUpperCase()+n.slice(1)+': '+(state.flags.repair?'установлен':state.flags[f]?'в рюкзаке':'нет')).join('<br>').replace('Законцовка крыла: установлен','Законцовка крыла: установлена').replace('Законцовка крыла: нет','Законцовка крыла: не найдена')
  for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
  const books=['meteo','warehouse','archive','guide','form','flight']
  items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
  const id=it=>it===shelter?'shelter':it.type+'@'+it.root.toArray().map(n=>n.toFixed(2)).join(',')
  function snapshot(){
-  const {x,z,yaw,pitch,fire,lamp,hour}=cam
+  const {yaw,pitch,fire,lamp,hour}=cam,x=seated?156.3:cam.x,z=seated?89.4:cam.z
   let records={}
   for(let it of items){
    if(it===shelter&&!it.active||it.active&&it.pos.equals(it.root))continue
@@ -60,11 +66,12 @@ export async function create(opts,load,ui,audio){
   state=structuredClone(data)
   const {x,z,yaw,pitch,ground,hour,fire,lamp}=state
   Object.assign(cam,{x,z,y:ground+1.64,yaw,pitch,hour,fire,lamp})
-  held=focus=null;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
+  held=focus=null;seated=false;vy=speedX=speedZ=roll=0;grounded=true;floor=height=ground;failed=false;opening=intro?6.5:0
   for(let it of items){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=state.items[id(it)]
    if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3];if(it!==shelter&&it.active)it.asleep=false}
+   if(it.fixture){it.pos.copy(it.root);it.active=!!state.flags.repair;it.asleep=true}
   }
   move(0);inspect();lastSave=t
  }
@@ -75,7 +82,7 @@ export async function create(opts,load,ui,audio){
   if(note)ui.notice(note)
   if(was!==chapter(state)){
    audio.effect('card',.65)
-   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы','Побережье исследовано'][chapter(state)])
+   ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13]][chapter(state)])
   }
  }
  function sleep(){
@@ -102,7 +109,15 @@ export async function create(opts,load,ui,audio){
   const scale=.0023*opts.sensitivity*(zoom?.54:1)
   cam.yaw+=dx*scale;cam.pitch=clamp(cam.pitch-dy*scale,-1.536,1.536)
  }
+ function orient(){
+  const S=sin(cam.yaw),C=cos(cam.yaw)
+  eye.set(cam.x,cam.y,cam.z);dir.set(S*cos(cam.pitch),sin(cam.pitch),-C*cos(cam.pitch));right.set(C,0,S);up.crossVectors(right,dir)
+ }
  function move(dt){
+  if(seated){
+   turn(670*dt*(!!keys.ArrowRight-!!keys.ArrowLeft),540*dt*(!!keys.ArrowDown-!!keys.ArrowUp))
+   speedX=speedZ=vy=0;cam.x=157.69;cam.z=89.75;height=floor=0;grounded=true;cam.y=1.84;orient();return
+  }
   let f=(+!!keys.KeyW-!!keys.KeyS)-stick.y,s=(+!!keys.KeyD-!!keys.KeyA)+stick.x
   turn(670*dt*(!!keys.ArrowRight-!!keys.ArrowLeft),540*dt*(!!keys.ArrowDown-!!keys.ArrowUp))
   let run=keys.ShiftLeft||keys.ShiftRight||hyp(stick.x,stick.y)>.95
@@ -145,7 +160,7 @@ export async function create(opts,load,ui,audio){
   if(opts.bob&&grounded)cam.y+=sin(pace*2)*min(1,speed*.26)*.038*(1-Math.exp(-dt*28))
   const baseFov=typeof innerWidth==='number'&&innerWidth<innerHeight*.85?84:68
   cam.fov+=((zoom?baseFov*.5:baseFov+(speed>4?4:0))-cam.fov)*min(1,dt*10)
-  eye.set(x,cam.y,z);dir.set(S*cos(cam.pitch),sin(cam.pitch),-C*cos(cam.pitch));right.set(C,0,S);up.crossVectors(right,dir)
+  orient()
  }
  function jump(){if(grounded&&state.stamina>9){state.stamina-=9;vy=4.8;grounded=false;audio.effect('step',.28)}}
  function release(toss){
@@ -165,6 +180,9 @@ export async function create(opts,load,ui,audio){
    ui.notice('Ветки в рюкзаке · '+state.wood)
    if(state.wood>=3)mark('timber')
   }else if(held)release(false)
+  else if(it.part){
+   it.active=false;held=focus=null;mark(it.part,'В рюкзаке: '+it.name.toLowerCase());audio.effect('wood',.5);save();ui.read(it.name,pages[it.part]);return
+  }
   else if(it.record){
    const code=it.record;mark(code);save();ui.read(it.name,pages[code]);return
   }else if(it.task){
@@ -175,6 +193,15 @@ export async function create(opts,load,ui,audio){
     state.harvest=state.day;state.berries+=2;state.food=min(100,state.food+36);mark(q);ui.notice('Две порции ягод в рюкзаке')
    }
    if(q==='bed')sleep()
+   if(q==='seat'){seated=true;cam.yaw=0;cam.pitch=-.16;mark(q);save();ui.read('Кабина «Авроры»',cockpit());return}
+   if(q==='unseat'){seated=false;cam.x=156.3;cam.z=89.4;cam.yaw=-Math.PI/2;cam.pitch=-.05;move(0);inspect();return}
+   if(q==='repair'){
+    if(state.flags.repair)return ui.notice('Детали уже на месте')
+    const miss=parts.filter(([f])=>!state.flags[f]).map(a=>a[1])
+    if(miss.length)return ui.notice('Не хватает: '+miss.join(', ')+'. Подсказки в дневнике · J')
+    mark('repair');for(const it of items)if(it.fixture)it.active=true
+    audio.effect('wood',.8);save();ui.read('«Аврора»',pages.repair);return
+   }
    if(q==='van'||q==='aurora'){mark(q);save();ui.read(it.name,pages[q]);return}
    if(q==='fire'){
     if(!cam.fire){
@@ -225,9 +252,11 @@ export async function create(opts,load,ui,audio){
  }
  function inspect(){
   focus=null;let best=10
+  if(seated){focus={task:'unseat',name:'Встать с кресла'};ui.tip('E  Встать с кресла    ·    Мышь — осмотр кабины',false);return}
   for(let [task,name,x,z,r] of targets){
    const d=hyp(cam.x-x,cam.z-z)
    if(d>r||d>=best||height>1.6)continue
+   if(task==='repair'&&state.flags.repair)continue
    if(task==='food'&&state.harvest===state.day)continue
    if(task==='fire'&&cam.fire)name=state.berries?'Приготовить ужин':'Потушить костёр'
    focus={task,name};best=d
@@ -235,14 +264,15 @@ export async function create(opts,load,ui,audio){
   if(shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.71)focus={task:'bed',name:'Отдохнуть в укрытии'}
   best=focus?.task ? .38 : 10
   for(const it of items){
-   if(it===held||!it.active||it===shelter)continue
+   if(it===held||!it.active||it===shelter||it.fixture)continue
    const d=diff.subVectors(it.pos,eye),dist=d.length(),along=d.dot(dir)
    if(dist>2.9)continue
    const off=Math.sqrt(max(0,dist*dist-along*along))-it.r
    let rank=off+dist*.062
    if(it.record&&dist<2.15&&along>-.7)rank=-1
+   if(it.part&&off<.06&&along>0)rank=-2
    if(it.type==='log'&&dist<1.93&&along>-.18&&cam.pitch<-.09)rank=min(.22,rank)
-   if((rank<.27+dist*.075&&along>0||rank===-1)&&rank<best&&canSee(it.pos.x,it.pos.y,it.pos.z)){focus=it;best=rank}
+   if((rank<.27+dist*.075&&along>0||rank<0)&&rank<best&&canSee(it.pos.x,it.pos.y,it.pos.z)){focus=it;best=rank}
   }
   if(held){
    held.pos.copy(eye).addScaledVector(dir,reach).addScaledVector(right,.246).addScaledVector(up,-.212+.013*sin(t*2.1))
@@ -311,5 +341,5 @@ export async function create(opts,load,ui,audio){
  }
  function refresh(){engine.update();if(!active)engine.draw(cam,t)}
  move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
- return {restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+ return {seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(cam,t),cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
 }

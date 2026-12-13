@@ -190,6 +190,9 @@ export function world(tex,progress){
   }else if(type==='log'){radius=.086;beam([-.27,0,0],[.27,0,0],.085,white,'log',8)}
   else if(type==='rock'){radius=.093;stone(0,0,0,.127,.092,.12,white)}
   else if(type==='card'){radius=.14;label('post',0,0,0,.375,.235)}
+  else if(type==='battery'){radius=.14;plain(0,0,0,.34,.2,.19,0x2b2f31);for(const k of [-1,1])rod([k*.1,.1,0],[k*.1,.135,0],.022,0xb0874a)}
+  else if(type==='gauge'){radius=.08;rod([0,-.03,0],[0,.03,0],.075,0x22272a);plain(0,.032,0,.1,.004,.1,0xe6e0cf)}
+  else if(type==='tip'){radius=.35;plain(0,0,0,.9,.08,1.15,[.36,.59,.66]);plain(.46,0,0,.06,.05,1.05,0x8e9496)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}
   items.push(item);if(type==='card')places.push(item)
@@ -514,6 +517,10 @@ export function world(tex,progress){
    geo.computeBoundingSphere();g.geo=geo;g.bounds=geo.boundingSphere
   }
  }
+ // Parts for the repair of the Aurora, and her new wing tip (shown once fitted).
+ set()
+ prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
+ prop('Законцовка «Авроры»',163.42,2.6,89.45,'tip')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
   if(!g.ground&&g.mat!=='sand')continue
