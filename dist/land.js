@@ -1,4 +1,5 @@
 import {airport} from './airport.js'
+import {airlinerLivery,auroraLivery,foil} from './craft.js'
 import * as T from './three.js'
 export const TAU=2*Math.PI,sin=Math.sin,cos=Math.cos,max=Math.max,min=Math.min,abs=Math.abs,hyp=Math.hypot,clamp=(x,l=0,h=1)=>max(l,min(x,h))
 let seed=625
@@ -43,6 +44,7 @@ export async function textures(progress){
   tex[k]=image;progress(5+Math.round(++count*50/Object.keys(files).length))
  }))
  tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
+ tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas)
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
  // from full-detail Poly Haven scans by tools/bake.py.
@@ -152,8 +154,9 @@ export function world(tex,progress){
   if(!g){g={mat,xyz:[],uv:[],rgb:[],norm:[],leaves:/spray|grass|pine|fern|flower|leaf|shrub/.test(mat),fine:/grass|fern|flower/.test(mat)};if(proxy)g[proxy]=true;map.set(id,g)}
   if(typeof col==='number')col=color(col)
   let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
-  if(!Number.isFinite(n[0]))n=[0,1,0]
-  const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...n)}
+  const each=Array.isArray(n[0])
+  if(!each&&!Number.isFinite(n[0]))n=[0,1,0]
+  const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...(each?n[i]:n))}
   vert(p,0,1,0);vert(q,1,1,1);vert(r,.5+!!t*.5,0,2);if(t){vert(p,0,1,0);vert(r,1,0,2);vert(t,0,0,3)}
   return g
  }
@@ -209,7 +212,7 @@ export function world(tex,progress){
   else if(type==='card'){radius=.14;label('post',0,0,0,.375,.235)}
   else if(type==='battery'){radius=.14;plain(0,0,0,.34,.2,.19,0x2b2f31);for(const k of [-1,1])rod([k*.1,.1,0],[k*.1,.135,0],.022,0xb0874a)}
   else if(type==='gauge'){radius=.08;rod([0,-.03,0],[0,.03,0],.075,0x22272a);plain(0,.032,0,.1,.004,.1,0xe6e0cf)}
-  else if(type==='tip'){radius=.35;plain(0,0,0,.9,.08,1.15,[.36,.59,.66]);plain(.46,0,0,.06,.05,1.05,0x8e9496)}
+  else if(type==='tip'){radius=.35;foil(face,pt,[{o:[-.42,.01,-.728],c:1.43,t:.1},{o:[.41,.01,-.6],c:1.23,t:.09}],{col:(x,up)=>up?(x>.76?[.74,.71,.65]:[.9,.87,.8]):[.72,.72,.7]});plain(.42,.01,-.5,.035,.05,.13,[.2,.75,.35])}
   else if(type==='rod'){radius=.1;rod([-.82,0,0],[.6,0,0],.009,0x3a3f36);rod([.6,0,0],[.86,0,0],.017,0x8a6a44);rod([.5,-.03,0],[.5,-.03,.05],.032,0x5c6366);rod([-.82,0,0],[.86,0,0],.0015,0xd9d4c4)}
   else if(type==='float'){radius=.03;rod([0,-.035,0],[0,0,0],.022,0xd8392b);rod([0,0,0],[0,.025,0],.02,0xf2efe6);rod([0,.025,0],[0,.07,0],.003,0xd8392b)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
@@ -752,7 +755,7 @@ export function world(tex,progress){
  // Parts for the repair of the Aurora, and her new wing tip (shown once fitted).
  set()
  prop('Аккумулятор',1.2,.1,37.3,'battery');prop('Высотомер',8.62,6.33,144.05,'gauge');prop('Законцовка крыла',196.6,.05,31,'tip')
- prop('Законцовка «Авроры»',163.42,2.6,89.45,'tip')
+ prop('Законцовка «Авроры»',163.46,2.62,89.55,'tip')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
