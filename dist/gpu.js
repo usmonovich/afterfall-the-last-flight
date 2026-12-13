@@ -22,13 +22,15 @@ export function sunlight(hour){
  return {sun,key,color,sky,ground,elevation:e,day:smooth(-.14,.16,e),warm:up*(1-noon)}
 }
 
-const COMMON=`
+const HEAD=`
 uniform vec3 lightDir,sunDir,lightColor,skyAmb,groundAmb,front;
 uniform float tick,fire,warm,lamp,day,rays,night;
 uniform sampler2D nearMap,farMap,topMap,skyTex;
 uniform mat4 nearMatrix,farMatrix,topMatrix;
 uniform vec4 shadowInfo;
 varying vec3 pos;
+`
+const COMMON=HEAD+`
 float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
 float tap(sampler2D map,vec2 uv,float z){return step(z,texture2D(map,uv).r);}
 float pcf(sampler2D map,vec3 p,float texel){
@@ -121,7 +123,7 @@ export function graphics(g){
   nearMatrix:{value:new T.Matrix4()},farMatrix:{value:new T.Matrix4()},topMatrix:{value:new T.Matrix4()},shadowInfo:{value:new T.Vector4(1/shadowSize,1/shadowSize,200,260)}}
 
  const skymat=new T.ShaderMaterial({uniforms:uni,side:T.BackSide,depthWrite:false,
-  vertexShader:COMMON+`void main(){pos=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`,
+  vertexShader:HEAD+`void main(){pos=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`,
   fragmentShader:COMMON+`
   void main(){
    vec3 d=normalize(pos);
@@ -147,7 +149,7 @@ export function graphics(g){
  const surface=(group)=>{
   const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab/.test(mat)?1:0
   return new T.ShaderMaterial({uniforms:{...uni,bumpMap:{value:normalMaps[mat]||blank},strength:{value:normalMaps[mat]?1:0},albedo:{value:maps[mat]||blank},plant:{value:group.fine?1:0},leaf:{value:leaves},metal:{value:metal},soil:{value:/soil|sand/.test(mat)?1:0}},side:T.DoubleSide,
-  vertexShader:COMMON+`
+  vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
   void main(){
    pos=(modelMatrix*vec4(position,1.)).xyz;
@@ -217,7 +219,7 @@ export function graphics(g){
 
  // Sea surface with refraction tint from the analytic sea floor, foam and reflections.
  const sea=new T.Mesh(new T.CircleGeometry(430,96).rotateX(-PI/2),new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,
-  vertexShader:COMMON+`void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
+  vertexShader:HEAD+`void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
   fragmentShader:COMMON+`
   float shore(float x){return -18.-3.2*sin(x*.128)-1.4*sin(x*.38);}
   float floorAt(vec2 p){float s=shore(p.x),d=p.y-s;return d>-6.?max(-1.5,min(0.,(d-1.6)*.28)):-1.5+(d+6.)*.55;}
