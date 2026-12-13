@@ -76,6 +76,11 @@ for name,out,width in cfg.get('skies',[]):
         return clipped[m].mean((0,1))
     norm=float(amb@np.array([.2126,.7152,.0722]))
     top=float(np.percentile(lum[away],99.95))/norm*1.08
+    ang=np.degrees(np.arccos(np.clip(cosang,-1,1)))
+    ring=(ang>7)&(ang<9)
+    ringcol=up[ring].mean(0) if ring.any() else up[away].mean(0)
+    w=np.clip((7-ang)/4,0,1)[...,None];w=w*w*(3-2*w)
+    up=np.where(ang[...,None]<7,clipped*(1-w)+ringcol*w,up)
     ldr=np.clip(up/norm/top,0,1)**(1/2.2)
     small=cv2.resize(ldr,(width,width//4),interpolation=cv2.INTER_AREA)
     webp(Image.fromarray((small*255+.5).astype(np.uint8)),'dist/art/sky/%s.webp'%out,90)
@@ -185,7 +190,7 @@ def export(spec,outdir,full):
             pos=acc(p['attributes']['POSITION']).astype(np.float64)
             pos=(np.c_[pos,np.ones(len(pos))]@M.T)[:,:3]
             nrm=acc(p['attributes']['NORMAL']).astype(np.float64)@M[:3,:3].T if 'NORMAL' in p['attributes'] else np.tile([0.,1.,0.],(len(pos),1))
-            uv=acc(p['attributes']['TEXCOORD_0']).astype(np.float64)
+            uv=acc(p['attributes']['TEXCOORD_0']).astype(np.float64) if 'TEXCOORD_0' in p['attributes'] else np.zeros((len(pos),2))
             idx=acc(p['indices']).reshape(-1).astype(np.int64) if 'indices' in p else np.arange(len(pos))
             parts.append([mat,pos,nrm,uv,idx])
         if not parts:continue
@@ -220,14 +225,18 @@ def export(spec,outdir,full):
 
 if cfg.get('meshes'):
     manifest={}
-    for spec in cfg['meshes']:manifest[spec.get('as',spec['name'])]=export(spec,'dist/models',False)
+    for spec in cfg['meshes']:
+        try:manifest[spec.get('as',spec['name'])]=export(spec,'dist/models',False)
+        except Exception as e:print('MODEL-ERROR',spec['name'],repr(e),flush=True)
     json.dump(manifest,open('dist/models/models.json','w'),separators=(',',':'))
 if cfg.get('bake'):
     os.makedirs('bake',exist_ok=True)
     manifest={}
     for spec in cfg['bake']:
-        manifest[spec.get('as',spec['name'])]=export(spec,'bake',True)
-        credits.append((spec['name'],'card',spec.get('as',spec['name'])))
+        try:
+            manifest[spec.get('as',spec['name'])]=export(spec,'bake',True)
+            credits.append((spec['name'],'card',spec.get('as',spec['name'])))
+        except Exception as e:print('MODEL-ERROR',spec['name'],repr(e),flush=True)
     json.dump(manifest,open('bake/models.json','w'))
     json.dump(cfg.get('cards',[]),open('bake/cards.json','w'))
 

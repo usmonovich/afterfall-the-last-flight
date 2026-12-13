@@ -1,30 +1,174 @@
 {
- "textures":[["leafy_grass","meadow"],["forrest_ground_03","needles"],["rocky_trail","trail"],["brown_mud_leaves_01","mud"]],
- "skies":[["evening_road_01_puresky","golden",4096],["kloofendal_38d_partly_cloudy_puresky","day",4096],["kloofendal_48d_partly_cloudy_puresky","noon",4096],["qwantani_moon_noon_puresky","night",2048]],
- "meshes":[
-  {"name":"rock_moss_set_01","as":"rocks1","tris":1400},
-  {"name":"rock_moss_set_02","as":"rocks2","tris":1200},
-  {"name":"boulder_01","as":"boulder","tris":3000},
-  {"name":"dead_tree_trunk","as":"trunk1","tris":2500},
-  {"name":"dead_tree_trunk_02","as":"trunk2","tris":3000},
-  {"name":"fern_02","as":"fern"},
-  {"name":"dry_branches_medium_01","as":"twigs","tris":1200}
+ "textures": [
+  [
+   "leafy_grass",
+   "meadow"
+  ],
+  [
+   "forrest_ground_03",
+   "needles"
+  ],
+  [
+   "rocky_trail",
+   "trail"
+  ],
+  [
+   "brown_mud_leaves_01",
+   "mud"
+  ]
  ],
- "bake":[
-  {"name":"fir_tree_01","as":"fir"},
-  {"name":"fir_sapling","as":"sapling","nodes":["fir_sapling_b"]},
-  {"name":"island_tree_01","as":"broadleaf","skip":["island_tree_01"]},
-  {"name":"shrub_02","as":"shrub"},
-  {"name":"grass_medium_01","as":"grass"}
+ "skies": [
+  [
+   "evening_road_01_puresky",
+   "golden",
+   4096
+  ],
+  [
+   "kloofendal_38d_partly_cloudy_puresky",
+   "day",
+   4096
+  ],
+  [
+   "kloofendal_48d_partly_cloudy_puresky",
+   "noon",
+   4096
+  ],
+  [
+   "qwantani_moon_noon_puresky",
+   "night",
+   2048
+  ]
  ],
- "cards":[
-  {"out":"pine0","model":"fir","variant":"_a_","w":256,"h":512,"frame":"tree","aspect":0.49},
-  {"out":"pine1","model":"fir","variant":"_b_","w":256,"h":512,"frame":"tree","aspect":0.49},
-  {"out":"pine2","model":"fir","variant":"_c_","w":256,"h":512,"frame":"tree","aspect":0.49},
-  {"out":"spray","model":"sapling","w":512,"h":256,"frame":"sprig"},
-  {"out":"leaf","model":"broadleaf","w":512,"h":512,"frame":"crown"},
-  {"out":"shrub0","model":"shrub","variant":"shrub_02_b","w":256,"h":256,"frame":"fit"},
-  {"out":"shrub1","model":"shrub","variant":"shrub_02_a","w":256,"h":256,"frame":"fit"},
-  {"out":"grass","model":"grass","exclude":["tiny","large"],"w":512,"h":256,"frame":"meadow","scatter":16,"spread":0.62,"fitHeight":0.34}
+ "meshes": [
+  {
+   "name": "rock_moss_set_01",
+   "as": "rocks1",
+   "tris": 1400
+  },
+  {
+   "name": "rock_moss_set_02",
+   "as": "rocks2",
+   "tris": 1200
+  },
+  {
+   "name": "dead_tree_trunk",
+   "as": "trunk1",
+   "tris": 2500
+  },
+  {
+   "name": "dead_tree_trunk_02",
+   "as": "trunk2",
+   "tris": 3000
+  },
+  {
+   "name": "fern_02",
+   "as": "fern"
+  },
+  {
+   "name": "dry_branches_medium_01",
+   "as": "twigs",
+   "tris": 1200
+  }
+ ],
+ "bake": [
+  {
+   "name": "fir_tree_01",
+   "as": "fir"
+  },
+  {
+   "name": "fir_sapling",
+   "as": "sapling",
+   "nodes": [
+    "fir_sapling_b"
+   ]
+  },
+  {
+   "name": "island_tree_01",
+   "as": "broadleaf",
+   "skip": [
+    "island_tree_01"
+   ]
+  },
+  {
+   "name": "shrub_02",
+   "as": "shrub"
+  },
+  {
+   "name": "grass_medium_01",
+   "as": "grass"
+  }
+ ],
+ "cards": [
+  {
+   "out": "pine0",
+   "model": "fir",
+   "variant": "_a_",
+   "w": 256,
+   "h": 512,
+   "frame": "tree",
+   "aspect": 0.49
+  },
+  {
+   "out": "pine1",
+   "model": "fir",
+   "variant": "_b_",
+   "w": 256,
+   "h": 512,
+   "frame": "tree",
+   "aspect": 0.49
+  },
+  {
+   "out": "pine2",
+   "model": "fir",
+   "variant": "_c_",
+   "w": 256,
+   "h": 512,
+   "frame": "tree",
+   "aspect": 0.49
+  },
+  {
+   "out": "spray",
+   "model": "sapling",
+   "w": 512,
+   "h": 256,
+   "frame": "sprig"
+  },
+  {
+   "out": "leaf",
+   "model": "broadleaf",
+   "w": 512,
+   "h": 512,
+   "frame": "crown"
+  },
+  {
+   "out": "shrub0",
+   "model": "shrub",
+   "variant": "shrub_02_b",
+   "w": 256,
+   "h": 256,
+   "frame": "fit"
+  },
+  {
+   "out": "shrub1",
+   "model": "shrub",
+   "variant": "shrub_02_a",
+   "w": 256,
+   "h": 256,
+   "frame": "fit"
+  },
+  {
+   "out": "grass",
+   "model": "grass",
+   "exclude": [
+    "tiny",
+    "large"
+   ],
+   "w": 512,
+   "h": 256,
+   "frame": "meadow",
+   "scatter": 16,
+   "spread": 0.62,
+   "fitHeight": 0.34
+  }
  ]
 }
