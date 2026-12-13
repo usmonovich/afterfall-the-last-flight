@@ -55,6 +55,18 @@ def node_mats(j):
     sc=j['scenes'][j.get('scene',0)]
     for r in sc['nodes']:walk(r,np.eye(4))
     return out
+if cfg.get('mode')=='keys':
+    def walk(o,pre,depth=0):
+        if isinstance(o,dict):
+            if 'url' in o:print('KEYS',pre,o['url'].split('/')[-1],o.get('size'));return
+            for k,v in o.items():
+                if depth<4:walk(v,pre+'/'+k,depth+1)
+    for name in cfg['keys']:
+        f=get('https://api.polyhaven.com/files/'+name)
+        for k,v in f.items():
+            if k in ('blend','fbx','usd','mtlx'):continue
+            walk(v,name+'/'+k)
+    sys.exit(0)
 if cfg.get('mode')=='inspect':
     for name in cfg['models']:
         try:
