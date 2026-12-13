@@ -112,7 +112,7 @@ export function foil(face,pt,S,{up=[0,1,0],low=.5,n=12,mat='paint',col=()=>[.8,.
 
 // Painted skins, drawn once into canvases when the textures load.
 const noise=seed=>{let s=seed>>>0;return()=>{s=s+0x6d2b79f5>>>0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
-export const airlinerKeys=[[-36.35,5.39,.05,.07],[-36,5.38,.94,.89],[-35,5.38,1.96,1.67],[-34,5.69,2.5,2.44],[-32,5.96,3.16,3.56],[-30,6.21,3.47,4],[-28.15,6.31,3.57,4.16],[-25.85,6.31,3.57,4.16],
+export const airlinerKeys=[[-36.42,5.42,.02,.02],[-36.3,5.4,.55,.5],[-35.95,5.39,1.05,.98],[-35,5.38,1.96,1.67],[-34,5.69,2.5,2.44],[-32,5.96,3.16,3.56],[-30,6.21,3.47,4],[-28.15,6.31,3.57,4.16],[-25.85,6.31,3.57,4.16],
  ...[-24,-20,-16,-12,-8,-4,0,4,8,12,16,20].map(z=>[z,6.31,3.57,4.16]),[24,6.5,3.34,3.89],[28,6.89,2.73,3.26],[31,7.38,1.96,2.27],[34,7.77,1.05,1.21],[36.35,7.95,.22,.28]]
 export const auroraKeys=[[-3.98,1.31,.3,.31],[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.45,.67,.67],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]]
 
@@ -140,7 +140,7 @@ function poly(c,pts,W,H,fill,stroke){c.beginPath();pts.forEach(([u,v],i)=>i?c.li
 export function airlinerLivery(canvas){
  const W=4096,H=1024,R=rings(airlinerKeys),rnd=noise(380)
  return canvas(W,H,c=>{
-  const U=z=>(z+36.35)/72.7*W
+  const Z0=R[0][0],U=z=>(z-Z0)/(R[R.length-1][0]-Z0)*W
   c.fillStyle='#e9ebea';c.fillRect(0,0,W,H)
   // Grey belly with a soft edge, then panel seams round and along the hull.
   const g=c.createLinearGradient(0,0,0,H)
@@ -178,15 +178,15 @@ export function airlinerLivery(canvas){
    }
   }
   // Flight deck windows, four panes a side, with dark frames.
-  for(const s of [1,-1])for(const [z0,z1] of [[-35.92,-35.3],[-35.22,-34.52],[-34.44,-33.76],[-33.68,-33.12]]){
-   const q=(z,a)=>angleUV(R,z,a*PI/180,s)
-   poly(c,[q(z0,76),q(z1,76),q(z1+.12,50),q(z0+.2,47)],W,H,'#121c22','#3b4448')
+  for(const s of [1,-1])for(const [z0,z1,b0,t0,b1,t1] of [[-35.4,-34.82,6.14,6.78,6.12,6.86],[-34.74,-34.14,6.1,6.86,6.1,6.84],[-34.06,-33.52,6.1,6.8,6.12,6.74],[-33.44,-33.02,6.16,6.68,6.2,6.62]]){
+   const q=(z,y)=>hullUV(R,z,y,s)
+   poly(c,[q(z0,b0),q(z1,b1),q(z1-.08,t1),q(z0+.12,t0)],W,H,'#111a20','#454d51')
   }
   // Titles, a fictional emblem near the nose and the registration aft.
   for(const s of [1,-1]){
-   sideText(c,'AFTERFALL',U(-10),s>0?.103:1-.103,H,62,'bold','#14365c',s)
-   sideText(c,'AF-380',U(27.5),s>0?.205:1-.205,H,30,'bold','#2a2f33',s)
-   sideText(c,'THE LAST FLIGHT',U(-10),s>0?.127:1-.127,H,20,'','#5a6168',s)
+   sideText(c,'AFTERFALL',U(-9),s>0?.094:1-.094,H,96,'bold','#14365c',s)
+   sideText(c,'AF-380',U(27.5),s>0?.2:1-.2,H,40,'bold','#2a2f33',s)
+   sideText(c,'THE LAST FLIGHT',U(6),s>0?.122:1-.122,H,24,'bold','#5a6168',s)
   }
   weather(c,W,H,rnd,{streaks:420,belly:1,soot:60})
   // Exhaust stain round the tail cone.

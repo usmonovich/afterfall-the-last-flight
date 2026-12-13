@@ -218,7 +218,6 @@ export function airport({pt,box,plain,beam,rod,face,collide,stone,prop,set,label
   plain(s*.31,1.07,-.21,.46,.22,.63,0x544438)
   plain(s*.31,1.38,.07,.48,.67,.16,0x53443a)
   plain(s*.49,1.34,-3.18,.16,.14,.59,black)
-  plain(s*.64,1.3,.6,.1,.13,1.65,amber)
  }
  plate(0,1.31,-1.43,1.31,.48,.31,steel,true);label('panel',0,1.39,-1.26,1.25,.429)
  foil(face,pt,[{o:[0,1.3,2.9],c:1.95,t:.09},{o:[0,3.12,4.26],c:.66,t:.05}],{up:[1,0,0],low:1,col:x=>x>.72?blue:cream})
