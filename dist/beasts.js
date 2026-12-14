@@ -66,6 +66,7 @@ export const animate={
   const twitch=sin(t*.9+z.phase*3)>.93?.5:0
   rot(by['ear.L'],alarm?-.2:.05,0,alarm?0:twitch*.6);rot(by['ear.R'],alarm?-.2:.05,0,alarm?0:-twitch*.4)
  },
+ lynx(by,z,t){animate.deer(by,z,t)},
  hare(by,z,t){
   const moving=z.speed>.1&&!z.down,p=z.gait*2,k=moving?clamp(z.speed/6,.35,1):0
   // A bound: hind feet push back while the forefeet reach out, then all gather under the body.

@@ -790,6 +790,26 @@ export function world(tex,progress){
     const knee=lz<0?.02:-.06
     sweep([[0,.06,0],[0,-.3,lz<0?0:.06],[0,-.56,knee],[0,-.79,0],[0,-.81,-.02]],[[.06,.075],[.034,.04],[.022,.026],[.02,.022],[.012,.012]],p=>p[1]<-.74?dark:p[1]>-.2?back:blend(back,[.3,.22,.16],.5),6)
    },{leg:lz<0?1:-1,side:lx>0?1:-1})
+  }else if(type==='lynx'){
+   // Stand-in for the software renderer; the WebGL view draws the skinned lynx from beasts.bin.
+   size=.45
+   const back=[.58,.46,.33],belly=[.86,.82,.74],dark=[.12,.1,.08],spot=p=>(Math.floor(p[0]*40)+Math.floor(p[2]*30))%4===0&&p[1]>.5?[.36,.27,.19]:null
+   body=piece(()=>{
+    sweep([[0,.5,.42],[0,.56,.3],[0,.58,.05],[0,.6,-.2],[0,.64,-.36]],[[.05,.06],[.12,.14],[.12,.14],[.12,.15],[.09,.11]],shade(back,belly,.54,spot))
+    sweep([[0,.56,.42],[0,.57,.5],[0,.55,.56]],[[.03,.03],[.032,.03],[.02,.02]],p=>p[2]>.52?dark:back,6)
+   })
+   L([0,.66,-.38],()=>{
+    sweep([[0,-.04,.04],[0,.06,-.04],[0,.12,-.1]],[[.07,.09],[.075,.085],[.07,.075]],shade(back,belly,.08))
+    sweep([[0,.12,-.08],[0,.15,-.15],[0,.14,-.22],[0,.11,-.26]],[[.07,.065],[.075,.07],[.055,.05],[.03,.03]],p=>p[1]>.12?back:belly)
+    for(const k of [-1,1]){
+     leaf([k*.03,.2,-.13],[k*.065,.27,-.12],[k*.06,.19,-.1],back)
+     sweep([[k*.062,.27,-.12],[k*.064,.31,-.12]],[[.004,.004],[.002,.002]],dark,4)
+     face('white',[k*.038,.17,-.23],[k*.04,.175,-.215],[k*.04,.16,-.215],null,dark)
+    }
+   },{neck:true})
+   for(const [lx,lz] of [[-.08,-.26],[.08,-.26],[-.08,.3],[.08,.3]])L([lx,.52,lz],()=>{
+    sweep([[0,.04,0],[0,-.22,lz<0?0:.05],[0,-.4,0],[0,-.5,-.02],[0,-.52,-.05]],[[.05,.06],[.032,.036],[.026,.028],[.032,.034],[.03,.03]],p=>p[1]>-.15?back:blend(back,belly,.3),6)
+   },{leg:lz<0?1:-1,side:lx>0?1:-1})
   }else if(type==='hare'){
    size=.22
    const back=[.48,.4,.3],belly=[.84,.8,.72],dark=[.1,.08,.07]
@@ -856,6 +876,9 @@ export function world(tex,progress){
  spawn('Косуля','deer',3,[86,136,100,300],(x,z)=>grassAt(x,z)>3)
  spawn('Косуля','deer',3,[-55,60,20,88],(x,z)=>grassAt(x,z)>2.5)
  spawn('Заяц-беляк','hare',10,[-60,136,-4,300],(x,z)=>grassAt(x,z)>1.5)
+ // Episode 05: the lynx keeps to the wood around the clawed snag west of the road (no random draw, so
+ // the rest of the island stays as it was).
+ for(const [x,z] of [[-40,20],[-38,14],[-44,28],[-36,8],[-30,22]])if(open(x,z)){animal('Рысь','lynx',x,z);break}
  const pines=trees.filter(t=>t[2]>.3)
  for(let i=0,n=0;i<80&&n<10;i++){const [tx,tz]=pick(pines),a=rand()*TAU,x=tx+cos(a)*1.5,z=tz+sin(a)*1.5;if(open(x,z)||terrain(x,z)>.03&&z-shore(x)>4&&!solid.some(b=>x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2)){animal('Белка','squirrel',x,z);n++}}
  spawn('Рябчик','grouse',5,[-32,32,-5,90],(x,z)=>grassAt(x,z)>1.5)

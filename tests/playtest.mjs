@@ -289,6 +289,14 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
   run(.2);assert.doesNotMatch(tip,/Осмотреть (сухой|перья|отпечатки)/i,tip)
  }
  assert(sideOf('predator'),'three lynx signs')
+ // The lynx hides by day and comes out at dusk once the signs are found.
+ const lynx=game.zoo.list.find(b=>b.type==='lynx'),hour0=game.state.hour;assert(lynx,'a lynx on the island')
+ game.restore({...game.snapshot(),hour:12},false);warp(lynx.body.pos.x+14,lynx.body.pos.z,0);run(.5);lynx.seen=false;delete game.state.flags.lynx;delete game.state.flags['seen:lynx'];run(.6);assert(!lynx.body.active&&!lynx.seen,'lynx hidden by day '+JSON.stringify([game.state.hour,lynx.body.active,lynx.seen,lynx.locked,lynx.gone]))
+ game.restore({...game.snapshot(),hour:18.6},false);run(.3)
+ {let ok=false;for(const [dx,dz] of [[14,0],[-14,0],[0,14],[0,-14],[10,10],[-10,-10],[10,-10],[-10,10]]){const l=lynx.body.pos;warp(l.x+dx,l.z+dz,0);aim({x:l.x,y:l.y+.5,z:l.z});run(.7);if(sideOf('lynx')){ok=true;break}}
+  assert(ok&&lynx.body.active!==undefined,'lynx seen at dusk')}
+ assert(game.state.flags['seen:lynx'],'lynx in the nature atlas')
+ game.restore({...game.snapshot(),hour:hour0},false);run(.3)
  // Airfield extras: the windsock, the check after the first landing, the barometer.
  const sock=game.land.items.find(a=>a.name==='Ветроуказатель'),folded=game.land.items.find(a=>a.name==='Сложенный ветроуказатель')
  assert(!sock.active&&folded.active,'windsock folded at first')

@@ -6,6 +6,7 @@ const turnTo=(a,b,k)=>{let d=((b-a+Math.PI)%TAU+TAU)%TAU-Math.PI;return a+clamp(
 // Alarm radius, walk speed, flee speed, home range, visible distance.
 const kinds={
  deer:{alarm:26,walk:1.1,flee:10,range:45,see:110},
+ lynx:{alarm:16,walk:.8,flee:9,range:22,see:90},
  hare:{alarm:11,walk:.9,flee:8.5,range:28,see:80},
  squirrel:{alarm:7,walk:.9,flee:4.6,range:12,see:60},
  grouse:{alarm:7,walk:.45,flee:6,range:16,see:80,bird:true,leg:.06},
@@ -88,6 +89,8 @@ export function wild(land){
   for(const b of list){
    const it=b.body,p=it.pos,k=b.k
    if(b.gone){b.gone=max(0,b.gone-dt);if(!b.gone&&hyp(b.home.x-cam.x,b.home.z-cam.z)>50){p.copy(b.home);b.state=b.type==='gull'?'soar':'idle'}else if(!b.gone)b.gone=5;show(b,false);continue}
+   // The lynx only comes out at dawn and dusk once the player has read its signs (game.js sets locked).
+   if(b.locked){if(b.body.active)show(b,false);continue}
    if(b.down){show(b,true);it.roll=Math.PI/2*min(1,(b.fall=(b.fall||0)+dt*2.5));it.tilt=0;pose(b);continue}
    const dist=hyp(p.x-cam.x,p.y-cam.y,p.z-cam.z)
    const on=dist<k.see
@@ -150,7 +153,7 @@ export function wild(land){
    }
    // Four-legged animals and the squirrel.
    const flee=near||b.alarm>0
-   if(near){b.alarm=b.type==='deer'?6:3.5;b.seen=true}
+   if(near){b.alarm=b.type==='deer'||b.type==='lynx'?6:3.5;b.seen=true}
    b.alarm=max(0,(b.alarm||0)-dt)
    let speed=0,goal=b.heading
    if(b.type==='squirrel'&&(b.state==='climb'||b.state==='up'||b.state==='down')){
@@ -178,6 +181,8 @@ export function wild(land){
     }
     speed=k.flee
     b.head=b.type==='deer'?.25:0
+    // A startled lynx slips away into the wood and stays hidden for a while.
+    if(b.type==='lynx'&&dist>30){b.gone=90;b.alarm=0;show(b,false);continue}
    }else{
     b.timer-=dt
     if(b.timer<0){
@@ -189,7 +194,7 @@ export function wild(land){
      if(hyp(dx,dz)<.6){b.goal=null;b.timer=range(3,9)}
      else{goal=Math.atan2(dx,-dz);speed=k.walk}
     }
-    const grazing=!b.goal&&sin(t*.31+b.phase)>-.2
+    const grazing=!b.goal&&sin(t*.31+b.phase)>-.2&&b.type!=='lynx'
     b.head+=((grazing?-1.25:b.goal?-.2:.15+.1*sin(t*.7))-b.head)*min(1,dt*1.5)
     b.tailSwing=b.type==='squirrel'?.25*sin(t*3+b.phase)*(sin(t*.5)>.5?1:0):0
    }

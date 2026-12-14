@@ -797,6 +797,8 @@ export async function create(opts,load,ui,audio){
    if(e==='shark')ui.notice('Акула рядом. На мелководье она не заплывёт')
   }
   const me={crouch:stance.crouch,run:stance.run,view:p=>{diff.subVectors(p,eye);const d=diff.length();return d>0&&diff.dot(dir)/d>.8&&canSee(p.x,p.y+.15,p.z)}}
+  // Episode 05: the lynx shows itself only at dawn or dusk, after the player has found its three signs.
+  for(const b of zoo.list)if(b.type==='lynx')b.locked=!s.flags.predator||cam.hour>=9&&cam.hour<17
   for(const [e,d] of zoo.step(dt,cam,t,me)){const v=1-d/60;if(v>0)audio.effect(e,v)}
   angle(dt)
   if(t-lastLook>.5){
@@ -809,6 +811,7 @@ export async function create(opts,load,ui,audio){
    if(!s.flags.hangarb&&!seated&&cam.x>144.6&&cam.x<171.4&&cam.z>78.6&&cam.z<101.4&&height<3){mark('hangarb');save();ui.notice(sidePages.hangarb,4200)}
    if(!s.flags.upper&&floor>7.6&&cam.z>143&&cam.z<200&&abs(cam.x-8)<3.2){mark('upper');save();ui.read('Верхняя палуба',sidePages.upper)}
    if(!s.flags.glade&&hyp(cam.x+44,cam.z-44.5)<7.5&&!seated){mark('glade');save();ui.read('Скрытая поляна',sidePages.glade)}
+   if(s.flags.predator&&!s.flags.lynx&&s.flags['seen:lynx']){mark('lynx');save();ui.read('Рысь в сумерках',sidePages.lynx)}
    if(s.flags.tracks&&!s.flags.herd&&zoo.list.some(b=>b.type==='deer'&&b.seen&&!b.down)){mark('herd');save();ui.read('Хозяева леса',sidePages.herd)}
   }
   if(s.health<=0){failed=true;ui.dead();return}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the island's animals as skinned meshes: roe deer, mountain hare, red squirrel,
+"""Builds the island's animals as skinned meshes: roe deer, lynx, mountain hare, red squirrel,
 hazel grouse, song thrush, hooded crow, herring gull, and in the sea the shark, perch and
 herring.
 
@@ -253,6 +253,66 @@ def roe_deer():
     s.earcol = np.array([.38, .25, .16])
     return s
 
+def lynx():
+    """Eurasian lynx: long legs, big paws, a short black-tipped tail, tufted ears and a ruff."""
+    s = Shape('lynx')
+    s.bone('root', (0, .6, .28)); s.bone('spine', (0, .6, 0), 'root'); s.bone('chest', (0, .6, -.25), 'spine')
+    s.bone('neck', (0, .64, -.38), 'chest'); s.bone('head', (0, .72, -.5), 'neck'); s.bone('tail', (0, .62, .42), 'root')
+    for sd, n in ((1, 'L'), (-1, 'R')):
+        x = .085 * sd
+        s.bone('ear.' + n, (.042 * sd, .79, -.5), 'head')
+        s.bone('arm.' + n, (x, .56, -.3), 'chest'); s.bone('fore.' + n, (x, .35, -.29), 'arm.' + n)
+        s.bone('cannon.' + n, (x, .14, -.3), 'fore.' + n); s.bone('hoof.' + n, (x, .035, -.31), 'cannon.' + n)
+        s.bone('thigh.' + n, (x, .58, .3), 'root'); s.bone('shank.' + n, (x, .38, .22), 'thigh.' + n)
+        s.bone('hock.' + n, (x, .2, .36), 'shank.' + n); s.bone('hind.' + n, (x, .035, .34), 'hock.' + n)
+    s.ell((0, .61, .3), (.1, .115, .13), 'root'); s.ell((0, .585, .03), (.118, .125, .25), 'spine')
+    s.ell((0, .585, -.25), (.115, .135, .15), 'chest'); s.ell((0, .51, -.02), (.085, .075, .2), 'spine')
+    for sd, n in ((1, 'L'), (-1, 'R')):
+        s.ell((.06 * sd, .56, .3), (.06, .12, .1), 'thigh.' + n)
+        s.ell((.065 * sd, .54, -.29), (.05, .1, .07), 'arm.' + n)
+    s.cone((0, .62, -.32), (0, .7, -.46), .085, .075, 'neck')
+    s.ell((0, .735, -.52), (.08, .074, .078), 'head'); s.ell((0, .705, -.583), (.042, .034, .04), 'head')
+    for sd in (1, -1):
+        s.ell((.055 * sd, .685, -.52), (.035, .055, .045), 'head')
+    s.cone((0, .635, .42), (0, .6, .58), .036, .03, 'tail')
+    for sd, n in ((1, 'L'), (-1, 'R')):
+        x = .085 * sd
+        s.cone((x, .55, -.29), (x * 1.05, .35, -.28), .062, .048, 'arm.' + n)
+        s.cone((x * 1.05, .35, -.28), (x, .15, -.3), .046, .038, 'fore.' + n)
+        s.cone((x, .15, -.3), (x, .05, -.31), .038, .037, 'cannon.' + n)
+        s.ell((x, .03, -.33), (.047, .03, .057), 'hoof.' + n)
+        s.cone((x, .58, .3), (x * 1.05, .38, .22), .08, .056, 'thigh.' + n)
+        s.cone((x * 1.05, .38, .22), (x, .2, .36), .05, .038, 'shank.' + n)
+        s.cone((x, .2, .36), (x, .05, .34), .037, .035, 'hock.' + n)
+        s.ell((x, .03, .32), (.045, .029, .055), 'hind.' + n)
+    s.ears = []
+    for sd, n in ((1, 'L'), (-1, 'R')):
+        base = np.array((.04 * sd, .785, -.5)); ax = np.array((.018 * sd, .078, .01)); w = np.cross(ax, (0, 0, 1)); w /= np.linalg.norm(w)
+        ol = [base + ax * t + w * (.024 * (1 - t) ** 1.2 + .002) * c + (0, 0, -.006 * math.sin(math.pi * t)) for c in (1, -1) for t in (np.linspace(0, 1, 10) if c > 0 else np.linspace(1, 0, 10))]
+        s.ears.append((ol, 'ear.' + n))
+    s.eyes = [((.03, .748, -.585), .0085), ((-.03, .748, -.585), .0085)]
+    s.h = .008; s.k = .022
+
+    def coat(P, N):
+        x, y, z = P[:, 0], P[:, 1], P[:, 2]
+        back = np.array([.6, .48, .34]); belly = np.array([.88, .84, .76]); dark = np.array([.2, .15, .11])
+        c = np.tile(back, (len(P), 1))
+        under = smoothstep(-.1, -.65, N[:, 1]) * smoothstep(.3, .5, y)
+        c = c * (1 - under[:, None]) + belly * under[:, None]
+        legs = smoothstep(.45, .25, y); c = c * (1 - legs[:, None] * .4) + np.array([.68, .58, .44]) * legs[:, None] * .4
+        spots = smoothstep(.6, .66, noise3(P, 26, 7)) * (1 - under) * (z > -.45) * (z < .5)
+        c = c * (1 - .7 * spots[:, None]) + dark * .7 * spots[:, None]
+        tip = smoothstep(.54, .57, z) * (y > .5); c = c * (1 - tip[:, None]) + np.array([.06, .05, .05]) * tip[:, None]
+        muzzle = smoothstep(-.56, -.6, z) * (y > .64); c = c * (1 - .7 * muzzle[:, None]) + belly * .7 * muzzle[:, None]
+        nose = smoothstep(-.615, -.625, z) * (y > .7); c = c * (1 - nose[:, None]) + np.array([.3, .2, .18]) * nose[:, None]
+        ruff = smoothstep(.05, .085, np.abs(x)) * (z < -.46) * (z > -.6) * (y < .74)
+        c = c * (1 - .5 * ruff[:, None]) + np.array([.92, .9, .85]) * .5 * ruff[:, None]
+        c *= (.88 + .24 * noise3(P, 60, 9))[:, None]
+        return c
+    s.coat = coat
+    s.earcol = np.array([.42, .34, .26]); s.eartip = np.array([.04, .035, .03])
+    return s
+
 def mountain_hare():
     s = Shape('hare')
     s.bone('root', (0, .17, .13)); s.bone('spine', (0, .19, 0), 'root'); s.bone('chest', (0, .19, -.1), 'spine')
@@ -465,7 +525,7 @@ def perch(kind):
     return s
 
 # ---------------------------------------------------------------- building
-TARGET = {'deer': 14000, 'hare': 5000, 'squirrel': 3000, 'grouse': 2500, 'thrush': 1800, 'crow': 2500, 'gull': 2500,
+TARGET = {'deer': 14000, 'lynx': 9000, 'hare': 5000, 'squirrel': 3000, 'grouse': 2500, 'thrush': 1800, 'crow': 2500, 'gull': 2500,
           'shark': 7000, 'fish': 1600, 'herring': 900}
 
 def build(s):
@@ -547,7 +607,7 @@ def fur_texture(size=256, seed=2):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    makers = {'deer': roe_deer, 'hare': mountain_hare, 'squirrel': red_squirrel,
+    makers = {'deer': roe_deer, 'lynx': lynx, 'hare': mountain_hare, 'squirrel': red_squirrel,
               'grouse': lambda: bird('grouse'), 'thrush': lambda: bird('thrush'), 'crow': lambda: bird('crow'), 'gull': lambda: bird('gull'),
               'shark': shark, 'fish': lambda: perch('fish'), 'herring': lambda: perch('herring')}
     blob = bytearray(); info = {'animals': {}, 'license': 'Generated by tools/beasts.py for AFTERFALL (original work)'}
