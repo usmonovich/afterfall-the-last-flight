@@ -191,6 +191,25 @@ export async function create(opts,load,ui,audio){
    else ui.notice('Гроза ушла на восток')
   }
  }
+ // Wet clothes and cold (episode 07). Rain and a swim soak the clothes; a roof, the sun and above
+ // all a campfire dry them. Soaked through, the body is cold: stamina recovers slowly, and at night
+ // or in a storm it drains. state.wet is 0..100 and is kept in the save.
+ let soaked=0,coldWarn=0
+ function warmth(dt){
+  const s=state,lvl=cam.storm||0,fire=cam.fire&&hyp(cam.x+6,cam.z+2)<4.2,under=covered()
+  let w=clamp(s.wet||0,0,100)
+  if(cam.y<WATER+.25)w=100
+  else if(lvl>.3&&!under)w=min(100,w+dt*16*lvl)
+  else w=max(0,w-dt*(fire?7:under?.9:cam.hour>8&&cam.hour<18&&!lvl?.7:.3))
+  if(w>=40)soaked=1
+  if(fire&&soaked&&w<=0){soaked=0;mark('warm','Одежда высохла у костра. Тепло вернулось');if(s.flags.storm&&s.flags.cover)save()}
+  s.wet=w;cam.wet=w
+  if(w>50&&!fire&&cam.y>=WATER+.25){
+   const cold=lvl>.3||cam.hour<6||cam.hour>21
+   s.stamina=clamp(s.stamina-dt*(cold?11:6),0,100)
+   if(t>coldWarn&&!lvl){coldWarn=t+60;ui.notice('Мокрая одежда холодит. Обсохни у костра',3000)}
+  }
+ }
  function build(){
   if(opening)return
   if(shelter.active)return ui.notice('Укрытие уже стоит. Его положение отмечено на карте.')
@@ -666,7 +685,7 @@ export async function create(opts,load,ui,audio){
   s.time+=dt;s.times[chapter(s)]+=dt
   cam.hour+=dt*(opts.timeScale||1)/148
   if(cam.hour>=24){cam.hour-=24;s.day++}
-  weather(dt)
+  weather(dt);warmth(dt)
   s.water=max(0,s.water-dt*.108*effort);s.food=max(0,s.food-dt*.071*effort)
   if(s.water===0||s.food===0)s.health=max(0,s.health-dt*effort*1.34)
   if(cam.y<WATER-.05){air=max(0,air-dt/20);if(!air)s.health=max(0,s.health-dt*9)}

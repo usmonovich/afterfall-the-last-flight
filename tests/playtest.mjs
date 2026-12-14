@@ -2,7 +2,11 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 const code=readFileSync('dist/game.js','utf8').replace("import {renderer} from './render.js'",'const renderer=()=>({draw(){},update(){},cpu:true,stats:()=>[1,1,0,0]})').replace("const tex=await textures(load)","const tex={}").replaceAll("from './","from '"+pathToFileURL(process.cwd()+'/dist/'))
-let cb,now=0,tip='',notice=''
+let cb,now=1000,tip='',notice=''
+// Fixed clock: frame times start at the same value on every machine, so the wildlife and
+// archery checks run exactly the same way locally and on CI.
+performance.now=()=>now
+{let a=20261214;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 globalThis.cancelAnimationFrame=()=>{}
 globalThis.document={getElementById(){}}
@@ -10,7 +14,7 @@ const {create}=await import('data:text/javascript;base64,'+Buffer.from(code).toS
 let credits=0
 const game=await create({sensitivity:1,bob:true},()=>{},{tip:t=>tip=t,notice:t=>notice=t,hud(){},guide(){},read(title){console.log(title)},credits(){credits++},chapter(v){console.log(v)},blink(){},fade(){},dead(){}},{effect(){},mix(){}})
 game.play()
-now=performance.now()
+now=1000
 let run=(sec=.05)=>{let t=now;while(now<t+sec*1000)cb(now+=1000/60)}
 let hold=(key,sec)=>{game.key(key,true);run(sec);game.key(key,false);run(.55)}
 let cam=game.cam
@@ -261,10 +265,14 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  game.restore({...game.snapshot(),day:2,hour:12.6,health:80,fire:true,storm:-1,stormDay:0},false);run(.3)
  assert(game.state.storm>=0&&/гроза/.test(notice),'storm begins: '+notice)
  warp(0,6);run(50)
- assert(cam.storm>.95&&!cam.fire&&game.state.health<80&&!cam.indoor,'outdoors in the storm '+cam.storm+' '+game.state.health)
+ assert(cam.storm>.95&&!cam.fire&&game.state.health<80&&!cam.indoor&&game.state.wet>95,'outdoors in the storm '+cam.storm+' '+game.state.health+' wet '+game.state.wet)
  warp(10,7,.45);run(14);assert(cam.indoor&&game.state.flags.cover,'sheltered in a cabin')
  assert(game.save('1'));game.restore(get('1'));run(.2);assert(cam.storm>.95,'the storm survives a reload')
  game.state.storm=236;run(5);assert(game.state.flags.storm&&game.state.storm===-1&&cam.storm===0&&game.state.stormDay===game.state.day,'storm passed')
  game.restore({...game.snapshot(),hour:13},false);run(.3);assert(game.state.storm===-1,'no second storm the same day')
+ // Soaked clothes dry by the campfire: episode 07's third goal.
+ const wet0=game.state.wet;assert(wet0>60,'still wet after the storm '+wet0)
+ game.restore({...game.snapshot(),fire:true,wet:wet0},false);warp(-4.4,-2.6);run(20)
+ assert(game.state.flags.warm&&game.state.wet===0,'dried at the fire '+game.state.wet)
 }
 console.log('All routes, physics and persistence passed')

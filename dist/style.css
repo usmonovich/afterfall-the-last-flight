@@ -102,6 +102,8 @@ kbd{font:inherit;font-size:.87em;background:#1118186b;border:1px solid #ebe8db7d
 #air i{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#bfe9f7 30%,#3c9cc3 75%,#1f6f93);box-shadow:0 0 4px #0006;border:1px solid #e8fbff}
 #air i.pop{opacity:.12;transform:scale(.6)}
 .touch #air{bottom:226px}
+#wet{bottom:calc(var(--gap) + 116px);left:var(--pad);font-size:.78em;letter-spacing:.04em;color:#bfe3f2;text-shadow:0 1px 3px #000a}
+.touch #wet{bottom:250px}
 #world.under{filter:hue-rotate(-12deg) saturate(.7) brightness(.62) sepia(.2) contrast(.9)}
 
 .roll{margin:26px 0 22px;text-align:center;display:grid;gap:14px;padding:24px 10px;border-top:1px solid #bec7b126;border-bottom:1px solid #bec7b126}
