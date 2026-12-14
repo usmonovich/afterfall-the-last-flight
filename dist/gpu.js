@@ -27,10 +27,10 @@ export function sunlight(hour,storm=0,flash=0){
  if(storm>0){
   tint=color.map(v=>v*(1-.86*storm))
   const g=(sky[0]+sky[1]+sky[2])/3
-  sky=mix3(sky,[g*.92,g,g*1.1],storm*.85).map(v=>v*(1-.32*storm))
-  ground=ground.map(v=>v*(1-.38*storm))
+  sky=mix3(sky,[g*.92,g,g*1.1],storm*.85).map(v=>v*(1-.45*storm))
+  ground=ground.map(v=>v*(1-.5*storm))
  }
- if(flash>0){sky=sky.map((v,i)=>v+flash*[1.5,1.6,1.9][i]);ground=ground.map(v=>v+flash*.45)}
+ if(flash>0){sky=sky.map((v,i)=>v+flash*[.55,.6,.75][i]);ground=ground.map(v=>v+flash*.15)}
  return {sun,key,color:tint,sky,ground,elevation:e,day:smooth(-.14,.16,e),warm:up*(1-noon)*(1-storm),storm,flash}
 }
 
@@ -105,8 +105,8 @@ vec3 skyColor(vec3 d){
  lin+=tint*(pow(s,5.)*.05+pow(s,48.)*.16+pow(s,500.)*.9)*day*(.4+warm*.6)*(1.-storm);
  if(storm>0.){
   float c=stormDeck(d),up=smoothstep(-.02,.45,d.y);
-  vec3 deck=skyTint*mix(skyRange.x,skyRange.y,skyRot.z)*.2*vec3(.9,.96,1.06)*mix(.62,1.,up)*(.42+.75*c);
-  lin=mix(lin,deck,storm*.96)+flash*vec3(.85,.9,1.15)*(.35+1.4*c*c)*mix(.5,1.,up);
+  vec3 deck=skyTint*mix(skyRange.x,skyRange.y,skyRot.z)*.115*vec3(.88,.94,1.05)*mix(.55,1.,up)*(.35+.85*c);
+  lin=mix(lin,deck,storm*.96)+flash*vec3(.85,.9,1.15)*(.15+.9*c*c)*mix(.4,1.,up);
  }
  float stars=step(.9988,hash(floor(d.xz/max(.05,d.y)*240.)))*smoothstep(.08,.4,d.y)*(.6+.4*sin(tick*3.+hash(floor(d.xz*400.))*40.));
  vec3 m=normalize(vec3(.42,.62,-.66));float mc=max(dot(d,m),0.);
@@ -612,7 +612,7 @@ export function graphics(g){
    pos=p;gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.);
   }`,
   fragmentShader:HEAD+`varying float fade;
-  void main(){gl_FragColor=vec4((skyAmb*.75+lightColor*.25+vec3(flash*1.4))*vec3(.85,.9,.95),fade*.32);}`}))
+  void main(){gl_FragColor=vec4((skyAmb*.9+lightColor*.25+vec3(flash*.8))*vec3(.85,.9,.95),fade*.32);}`}))
  rain.frustumCulled=false;rain.renderOrder=6;rain.visible=false;scene.add(rain)
  // Specks drifting in the water around the swimmer.
  const specks=new Float32Array(2400);for(let i=0;i<2400;i++)specks[i]=Math.random()*20
@@ -740,7 +740,7 @@ export function graphics(g){
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)
   setSky(L)
   uni.day.value=L.day;uni.warm.value=L.warm;uni.night.value=1-L.day
-  const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub;rain.visible=!sub&&(L.storm||0)>.02
+  const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub;rain.visible=!sub&&!g.room&&(L.storm||0)>.02
   uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.coast.value=cam.coast||0;uni.storm.value=L.storm||0;uni.flash.value=L.flash||0;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
   camera.getWorldDirection(uni.front.value)
   const ahead=uni.front.value.clone().setY(0)
