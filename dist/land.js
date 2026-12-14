@@ -241,7 +241,20 @@ export function world(tex,progress){
   else if(type==='card'){radius=.14;label('post',0,0,0,.375,.235)}
   else if(type==='battery'){radius=.14;plain(0,0,0,.34,.2,.19,0x2b2f31);for(const k of [-1,1])rod([k*.1,.1,0],[k*.1,.135,0],.022,0xb0874a)}
   else if(type==='gauge'){radius=.08;rod([0,-.03,0],[0,.03,0],.075,0x22272a);plain(0,.032,0,.1,.004,.1,0xe6e0cf)}
-  else if(type==='tip'){radius=.35;foil(face,pt,[{o:[-.42,.01,-.728],c:1.43,t:.1},{o:[.41,.01,-.6],c:1.23,t:.09}],{col:(x,up)=>up?(x>.76?[.74,.71,.65]:[.9,.87,.8]):[.72,.72,.7]});plain(.42,.01,-.5,.035,.05,.13,[.2,.75,.35])}
+  else if(type==='sock'){
+   // An airfield windsock: a striped fabric cone on a swivel hoop, hanging a little in a light wind.
+   radius=.3
+   for(let i=0;i<5;i++){
+    const r0=.27-i*.03,r1=.25-(i+1)*.03,a=[0,-.06*i*i*.25,.12+i*.3],b=[0,-.06*(i+1)*(i+1)*.25,.12+(i+1)*.3]
+    beam(a,b,r0,i%2?[1.25,1.24,1.18]:[1.35,.42,.12],'white',12,r1)
+   }
+   beam([0,0,.06],[0,0,.14],.285,[.3,.31,.3],'white',12,.285)
+   rod([0,0,-.02],[0,0,.1],.025,[.3,.31,.3])
+  }else if(type==='sockdown'){
+   radius=.3
+   for(let i=0;i<5;i++)beam([.09*sin(i*.9),.09-.012*i,.12+i*.28],[.09*sin((i+1)*.9),.09-.012*(i+1),.12+(i+1)*.28],.1-.012*i,i%2?[1.2,1.19,1.13]:[1.3,.42,.13],'white',9,.1-.012*(i+1))
+   plain(.32,.03,-.12,.5,.04,.05,0x4b4e4a)
+  }else if(type==='tip'){radius=.35;foil(face,pt,[{o:[-.42,.01,-.728],c:1.43,t:.1},{o:[.41,.01,-.6],c:1.23,t:.09}],{col:(x,up)=>up?(x>.76?[.74,.71,.65]:[.9,.87,.8]):[.72,.72,.7]});plain(.42,.01,-.5,.035,.05,.13,[.2,.75,.35])}
   else if(type==='rod'){radius=.1;rod([-.82,0,0],[.6,0,0],.009,0x3a3f36);rod([.6,0,0],[.86,0,0],.017,0x8a6a44);rod([.5,-.03,0],[.5,-.03,.05],.032,0x5c6366);rod([-.82,0,0],[.86,0,0],.0015,0xd9d4c4)}
   else if(type==='float'){radius=.03;rod([0,-.035,0],[0,0,0],.022,0xd8392b);rod([0,0,0],[0,.025,0],.02,0xf2efe6);rod([0,.025,0],[0,.07,0],.003,0xd8392b)}
   else if(type==='arrow'){
@@ -428,6 +441,10 @@ export function world(tex,progress){
   box(0,.916,-1.14,.71,.088,.48,trim,'wood',true);box(0,1.215,-1.016,.7,.138,.075,trim,'wood',true)
   prop('Эмалированная кружка',-.75,1.343,-2.25,'mug',0xffeeca);prop('Дневник',.63,1.305,-2.22,'book')
   prop('Письмо',-.55,.463,-.9,'letter')
+  if(index===0){
+   beam([1,1.85,2.925],[1,1.85,2.86],.17,0x8a6a2e,'white',16);beam([1,1.85,2.86],[1,1.85,2.845],.145,[1.25,1.2,1.05],'white',16)
+   rod([1,1.85,2.84],[.94,1.94,2.84],.006,0x1c1c1c);rod([1,1.85,2.84],[1.08,1.86,2.84],.006,0xb03020)
+  }
   for(let j=0;j<5;j++)plain(.15*j-2.3,1.04,1.7,.13,.5,.36,[0xb37855,0xb6ab83,0x465e53,0x885345,0xbf7832][j])
   box(-2,.624,1.7,1.2,.36,.53,dark,'wood',true)
   for(let j of [-1,1])box(2.59+j*.53,1.46,1.38,.067,2,.62,timber)
@@ -871,6 +888,14 @@ export function world(tex,progress){
  // Four plants to describe for the atlas: bracken by the spring trail, plantain on the road verge,
  // haircap moss behind the western cabin «Склад», fireweed on the clearing by the eastern cabin.
  for(const [n,x,z] of [['Папоротник',2.9,12.4],['Подорожник',-3.75,29],['Мох кукушкин лён',-24.6,37.2],['Иван-чай',13.6,46.5]])prop(n,x,terrain(x,z)+.15,z,'plant')
+  // Episode 16: a windsock mast beyond the west edge of the strip, near its northern end.
+ {
+  const x=181,z=20,y=terrain(x,z)
+  beam([x,y-.1,z],[x,y+5.2,z],.075,[.62,.64,.6],'white',8,.05);collide(x,y+2.6,z,.2,5.3,.2)
+  for(let i=0;i<4;i++){const a=i*TAU/4+.4;rod([x,y+1.6,z],[x+cos(a)*1.4,y,z+sin(a)*1.4],.012,0x5c5f5a)}
+  box(x,y+.06,z,.5,.12,.5,[.55,.56,.53],'white')
+  prop('Ветроуказатель',x,y+5.15,z,'sock');prop('Сложенный ветроуказатель',x+.55,y+.02,z-.9,'sockdown')
+ }
   // Episode 05: signs of a lynx. Claw gouges on a dead snag west of the main road, grouse feathers
  // under the birches, and a line of round four-toed paw prints in a mud patch beyond «Склад».
  {

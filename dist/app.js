@@ -1,7 +1,7 @@
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
-import {goals,chapter,mission,names,pages,scenes,intro,boundaries,nature,species,flora,side,routeEpisodes} from './story.js'
+import {goals,chapter,goalChapter,mission,names,pages,scenes,intro,boundaries,nature,species,flora,side,routeEpisodes,extra,lateEpisodes} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
 const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true,view:'first'})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
@@ -47,7 +47,7 @@ const ui={
  },
  read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
  credits(text){
-  const s=game.snapshot(),f=s.flags,goalsSide=Object.values(side).flat(),done=goalsSide.filter(([k])=>f[k]).length,seen=species.filter(([t])=>f['seen:'+t]).length,mins=Math.floor((s.time||0)/60)
+  const s=game.snapshot(),f=s.flags,goalsSide=[...Object.values(side).flat(),...extra],done=goalsSide.filter(([k])=>f[k]).length,seen=species.filter(([t])=>f['seen:'+t]).length,mins=Math.floor((s.time||0)/60)
   const roll=[['AFTERFALL','The Last Flight · часть первая'],['Проект и разработка','usmonovich'],['Движок и графика','Three.js, собственные шейдеры воды, неба и погоды'],['Текстуры и небо','Poly Haven, CC0'],['Персонажи','на основе MakeHuman, CC0'],['Животные, рыбы и самолёты','созданы программно для этой игры'],['Звук','синтезируется в браузере'],['Шрифты','Manrope и Oswald, SIL Open Font License']]
   pause('credits','Конец первой части','<p>'+text+'</p><h3>Твоё путешествие</h3>'+line('Дней на острове',s.day)+line('Время в игре',(mins>=60?Math.floor(mins/60)+' ч ':'')+mins%60+' мин')+line('Побочные цели',done+' / '+goalsSide.length)+line('Виды в атласе природы',seen+' / '+species.length)+line('Поймано рыбы',f['caught:fishing']||0)+'<div class="roll">'+roll.map(([a,b])=>'<p><small>'+a+'</small>'+b+'</p>').join('')+'<p><small>Спасибо, что долетел</small><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p></div>'+choice('resume','Остаться на острове','Сюжет пройден, остров остаётся открытым')+choice('home','Главное меню'))
  },
@@ -188,7 +188,7 @@ function open(k){
  }
  if(k==='episodes'){
   p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам. Побочные эпизоды можно проходить в любое время.</p><div class="episodes">'+names.map((n,j)=>{
-   const late={13:4,16:5,19:6}[j],route=routeEpisodes[j],open=j<3||late!==undefined||!!side[j]||!!route,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):side[j]?side[j]:route?goals.filter(([id])=>route.includes(id)):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:side[j]?false:route?i<3:j>=3||j>i
+   const lateIds=lateEpisodes[j],late=lateIds?goalChapter(goals.findIndex(([id])=>id===lateIds[0])):undefined,route=routeEpisodes[j],open=j<3||late!==undefined||!!side[j]||!!route,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):lateIds?lateIds.map(id=>goals.find(g=>g[0]===id)||extra.find(g=>g[0]===id)):side[j]?side[j]:route?goals.filter(([id])=>route.includes(id)):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:side[j]?false:route?i<3:j>=3||j>i
    return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':(count>0||!side[j])&&s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
   }).join('')+'</div>',true)
  }
@@ -197,6 +197,7 @@ function open(k){
   let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
   txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
   txt+='<h3>Побочные эпизоды</h3>'+Object.entries(side).map(([j,list])=>'<div class="entry"><b></b><em>'+names[j]+'</em></div>'+list.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')).join('')
+  if(s.flags.strip||i>=4)txt+='<h3>На аэродроме</h3>'+extra.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
   txt+='<h3>Природа острова</h3>'+nature.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
   if(k==='journal'&&(s.flags.aurora||s.flags.seat||s.flags.strip)){
    const f=s.flags

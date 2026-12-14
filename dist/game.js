@@ -69,11 +69,12 @@ export async function create(opts,load,ui,audio){
  ['refuel','Залить бензин в бак',152.5,89.4,1.9],['pack','Уложить припасы в багажник',158,95.2,1.6],
  ['tracks','Осмотреть следы',.6,-.6,1.8],['mend','Заделать щели ветками',-19.4,33,1.8],
  ['sign:claw','Осмотреть сухой ствол',-12,20,1.9],['sign:feathers','Осмотреть перья',-8.5,47,1.7],['sign:paws','Осмотреть отпечатки в грязи',-13.5,33.3,1.7],
- ['larder','Ящик для припасов',-17.35,35.6,1.45]
+ ['larder','Ящик для припасов',-17.35,35.6,1.45],
+ ['windsock','Поднять ветроуказатель',181,20,2.2],['forecast','Посмотреть на барометр',7.75,8,1.35]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
- for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture=true;if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
  const bobber=items.find(it=>it.gear)
  items.filter(it=>it.type==='can').forEach((it,i)=>it.part='fuel'+i)
  // Bow and arrows: eight arrow models reused for the quiver, the nocked arrow and arrows in flight
@@ -82,7 +83,7 @@ export async function create(opts,load,ui,audio){
  for(const it of [...quiver,bowView]){it.creature=it.gear=true;it.active=false}
  let bowOut=false,drawing=false,draw=0,lastPull=0
  // The restored «Аврора»: one movable aircraft with its propeller and the refitted wing tip.
- const aurora=land.crafts[0],tip=items.find(it=>it.fixture)
+ const aurora=land.crafts[0],tip=items.find(it=>it.fixture==='repair'),sock=items.find(it=>it.fixture==='windsock')
  tip.offset=[tip.root.x-aurora.root.x,tip.root.y-aurora.root.y,tip.root.z-aurora.root.z];aurora.riders=[tip]
  const fly=flight(aurora,{ground:(x,z)=>groundAt(x,z),local,water:WATER,boxes:aurora.boxes})
  const look={yaw:0,pitch:0},seatAt=[-.31,1.98,-.35],at=V()
@@ -91,6 +92,8 @@ export async function create(opts,load,ui,audio){
  // Episode 05: three signs of a lynx. Episode 06: a larder chest on the porch of «Склад».
  const signs=['claw','feathers','paws'],signTitles={claw:'Сухой ствол',feathers:'Перья в лесу',paws:'Отпечатки в грязи'}
  const portions=n=>n%10===1&&n%100!==11?'порция':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'порции':'порций'
+ let swing=0
+ const fixed=it=>it.fixture[0]==='!'?!state.flags[it.fixture.slice(1)]:!!state.flags[it.fixture]
  function larder(){
   const st=state.stock&&typeof state.stock==='object'?state.stock:{}
   for(const k of ['berries','fish','meat'])st[k]=Number.isFinite(st[k])?clamp(Math.floor(st[k]),0,999):0
@@ -135,7 +138,7 @@ export async function create(opts,load,ui,audio){
    it.pos.copy(it.root);it.rot=it.tilt=it.roll=0;it.asleep=true;it.vel.set(0,0,0);it.active=it!==shelter
    const a=it.craft?null:state.items[id(it)]
    if(a){it.pos.fromArray(a);it.active=!!a[4];it.rot=a[3];if(it!==shelter&&it.active)it.asleep=false}
-   if(it.fixture){it.pos.copy(it.root);it.active=!!state.flags.repair;it.asleep=true}
+   if(it.fixture){it.pos.copy(it.root);it.active=fixed(it);it.asleep=true}
    if(it.gear||it.creature)it.active=false
    it.flying=it.stuck=false
   }
@@ -171,6 +174,7 @@ export async function create(opts,load,ui,audio){
   cam.x>-60&&cam.x<76&&cam.z>98&&cam.z<254||cam.x>145&&cam.x<171&&cam.z>79&&cam.z<101
  function weather(dt){
   const s=state
+  if(sock.active){swing+=dt;sock.rot=.22*sin(swing*.6)+.07*sin(swing*1.9)+(cam.storm||0)*.4*sin(swing*3.1)}
   if(!(s.storm>=0)){
    cam.storm=cam.flash=0;cam.indoor=false
    const due=s.flags.storm?s.day>=(s.stormDay||0)+3:s.day>=2
@@ -424,6 +428,12 @@ export async function create(opts,load,ui,audio){
     if(n>=signs.length){mark('predator');save();ui.read('Рысь',sidePages.predator);return}
     save();ui.read(signTitles[key],sidePages['sign_'+key]);ui.notice('Знаки рыси · '+n+' / '+signs.length,2400);return
    }
+   if(q==='windsock'){
+    mark('windsock');for(const it of items)if(it.fixture?.endsWith('windsock'))it.active=fixed(it)
+    audio.effect('wood',.6);save();ui.read('Ветроуказатель',sidePages.windsock);return
+   }
+   if(q==='inspect'){mark('inspect');audio.effect('card',.3);save();ui.read('После посадки',sidePages.inspect);return}
+   if(q==='forecast'){mark('forecast');audio.effect('card',.3);save();ui.read('Барометр',sidePages.forecast);return}
    if(q==='larder'){
     const st=larder(),c=state.berries+state.fish+state.meat
     if(c){
@@ -476,7 +486,7 @@ export async function create(opts,load,ui,audio){
     if(state.flags.repair)return ui.notice('Детали уже на месте')
     const miss=parts.filter(([f])=>!state.flags[f]).map(a=>a[1])
     if(miss.length)return ui.notice('Не хватает: '+miss.join(', ')+'. Подсказки в дневнике · J')
-    mark('repair');for(const it of items)if(it.fixture)it.active=true
+    mark('repair');for(const it of items)if(it.fixture==='repair')it.active=true
     audio.effect('wood',.8);save();ui.read('«Аврора»',pages.repair);return
    }
    if(q==='van'||q==='aurora'){mark(q);save();ui.read(it.name,pages[q]);return}
@@ -687,7 +697,9 @@ export async function create(opts,load,ui,audio){
    if((task==='repair'||task.startsWith('clear'))&&state.flags[task])continue
    if((task==='refuel'||task==='pack')&&(state.flags[task]||!state.flags.landing))continue
    if((task==='tracks'||task==='mend')&&state.flags[task])continue
-   if(task.startsWith('sign:')&&state.flags[task])continue
+   if((task.startsWith('sign:')||task==='windsock')&&state.flags[task])continue
+   if(task==='forecast'&&(state.flags.forecast||!state.flags.landing))continue
+   if(task==='aurora'&&state.flags.landing&&!state.flags.inspect){task='inspect';name='Осмотреть «Аврору» после полёта'}
    if(task==='larder'){const st=larder(),n=st.berries+st.fish+st.meat,c=state.berries+state.fish+state.meat;name=c?'Сложить еду в ящик · с собой '+c:n?'Взять порцию из ящика · в ящике '+n:'Ящик для припасов · пусто'}
    if(task==='food'&&state.harvest===state.day)continue
    if(task==='fire'&&cam.fire)name=state.meat?'Пожарить мясо':state.fish?'Пожарить рыбу':state.berries?'Приготовить ужин':'Потушить костёр'
