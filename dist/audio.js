@@ -1,5 +1,5 @@
 export function soundscape(opts){
- let ac,out,buf,wind,water,fire,chirp=0,pop=0,motor,hum
+ let ac,out,buf,wind,water,fire,rain,drum,chirp=0,pop=0,motor,hum
  function noise(freq,gain,secs=0,type='lowpass',q=.53){
   const o=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain()
   o.buffer=buf;o.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q
@@ -31,6 +31,7 @@ export function soundscape(opts){
      osc.connect(amp).connect(motor);osc.start();return {osc,k}
     })
     wind=noise(410,.13);noise(1600,.023,0,'bandpass');water=noise(1050,.01);fire=noise(3200,.001,0,'bandpass')
+    rain=noise(3400,.0001,0,'highpass',.3);drum=noise(900,.0001,0,'bandpass',.6)
    }
    ac.resume().catch(()=>{});volume()
   }catch{}
@@ -43,12 +44,15 @@ export function soundscape(opts){
    for(const {osc,k} of hum)osc.frequency.setTargetAtTime(k*(32+51*cam.motor+1.5*Math.sin(12*t)),at,.044)
    motor.gain.setTargetAtTime(cam.motor*proximity*(.47+.052*Math.sin(t*28)),at,.07)
   }else if(motor.gain.value>.0001)motor.gain.setTargetAtTime(0,at,.06)
-  wind.setTargetAtTime(.145+.06*Math.sin(t*.34)+.03*Math.cos(t*1.31),at,.24)
+  const storm=cam.storm||0,roof=cam.indoor?1:0
+  wind.setTargetAtTime(.145+.06*Math.sin(t*.34)+.03*Math.cos(t*1.31)+storm*(.2+.09*Math.sin(t*.53))*(1-.6*roof),at,.24)
+  // Rain hisses outside; under a roof it is a softer drumming overhead.
+  rain.setTargetAtTime(.0001+storm*.19*(1-.75*roof),at,.3);drum.setTargetAtTime(.0001+storm*.12*roof,at,.3)
   water.setTargetAtTime(.012+k*(.155+.065*Math.sin(t*1.71)+.035*Math.sin(t*2.13)),at,.18)
   let heat=cam.fire?Math.max(0,1-Math.hypot(cam.x+6,cam.z+2)/7):0
   fire.setTargetAtTime(.127*heat,at,.14)
   if(heat&&t>pop){pop=t+.06+.36*Math.random();noise(1500+Math.random()*2400,heat*.32,.024,'bandpass')}
-  if(t>chirp){
+  if(t>chirp&&storm<.4){
    chirp=t+2+Math.random()*6
    const f=1830+Math.random()*1110
    for(let j=0;j<3+Math.random()*3;j++)tone(f*(1+Math.random()*.2),f*(j%2?.81:1.5),.022,.112+Math.random()*.078,.17*j)
@@ -70,6 +74,7 @@ export function soundscape(opts){
   if(kind==='tick'){noise(4200,.05*v,.02,'highpass',1)}
   if(kind==='bump'){tone(140,60,.25*v,.18);noise(700,.25*v,.12,'lowpass',1)}
   if(kind==='plop'){tone(420,180,.2*v,.14);noise(1800,.2*v,.25,'bandpass')}
+  if(kind==='thunder'){noise(1900,.28*v,.35,'bandpass',.7);noise(160,.9*v,3.8);noise(70,.7*v,5.2);noise(420,.25*v,2.4,'lowpass',1.2)}
   if(kind==='card')[587,740,880,1175].forEach((hz,i)=>tone(hz,hz,.092,.84,.09*i))
  }
  return {start,volume,effect,mix,quiet(){motor?.gain.setTargetAtTime(0,ac.currentTime,.04)},suspend(){ac?.suspend().catch(()=>{})}}

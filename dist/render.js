@@ -187,7 +187,7 @@ export function renderer(land,host,settings){
   ctx.globalCompositeOperation='lighter'
   const dir=G.light?.sun||G.sun,eye=camera.position
   let screen=show(eye.x+dir.x,eye.y+dir.y,eye.z+dir.z),exposure=0
-  if(!G.room&&screen&&settings.rays&&G.day>.21){
+  if(!G.room&&screen&&settings.rays&&G.day>.21&&(G.cam?.storm||0)<.3){
    let [x,y]=screen
    for(let i=0;i<13;i++)exposure+=G.shadow.test(eye.x+.14*cos(i*2.4),eye.y+.13*sin(i*2.4),eye.z)/13
    flare=flare*.74+exposure*.26
@@ -271,7 +271,7 @@ export function renderer(land,host,settings){
   G.cam=cam;G.t=t;G.snap=snap;G.room=roomAt(cam)
   sunshine(cam.x,cam.z,cam.hour,snap)
   G.day=clamp((min(cam.hour-4.7,20.3-cam.hour))/2.75)
-  if(!cpu){G.light=sunlight(cam.hour);G.day=G.light.day}
+  if(!cpu){G.light=sunlight(cam.hour,cam.storm||0,cam.flash||0);G.day=G.light.day}
   if(cpu&&(!G.wasDay||abs(G.wasDay-G.day)>.008)){G.wasDay=G.day;canvas.style.filter=G.day>.99?'none':'brightness('+(.27+G.day*.73)+') saturate('+(.4+.6*G.day)+')'}
   engine.draw()
   overlay(cam,t)
