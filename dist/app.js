@@ -36,6 +36,7 @@ const ui={
   }
   let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
   if($('compass').textContent!==txt)$('compass').textContent=txt
+  hud.classList.toggle('flying',!!game?.seated())
   for(const k of ['health','water','food','stamina']){let n=Math.ceil(s[k]);if($(k).style.width!==n+'%'){$(k).style.width=n+'%';$(k+'N').textContent=n}}
   const air=cam.air??1,show=cam.under||air<1,el=$('air')
   if(el.hidden===show)el.hidden=!show
@@ -182,7 +183,7 @@ function open(k){
  if(k==='episodes'){
   p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам. Побочные эпизоды можно проходить в любое время.</p><div class="episodes">'+names.map((n,j)=>{
    const late={13:4,16:5,19:6}[j],route=routeEpisodes[j],open=j<3||late!==undefined||!!side[j]||!!route,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):late?goals.slice(boundaries[late],boundaries[late+1]):side[j]?side[j]:route?goals.filter(([id])=>route.includes(id)):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:side[j]?false:route?i<3:j>=3||j>i
-   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
+   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':(count>0||!side[j])&&s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
   }).join('')+'</div>',true)
  }
  if(k==='journal'||k==='achieve'){
@@ -208,7 +209,7 @@ function open(k){
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
  if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join(''),true)
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене.</p>')
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc'],['Геймпад: ходьба · обзор','Левый · правый стик'],['Геймпад: прыжок · присесть · действие','A · B · X'],['Геймпад: вид · ветка в рюкзак · лук','Y · LB · RB'],['Геймпад: бросок или выстрел · прицел','RT · LT'],['Геймпад в кабине: газ + · газ −','RT · LT'],['Геймпад: бег · дневник · пауза','Нажать левый стик · Back · Start'],['Геймпад: фонарь · положить · укрытие · R','Крестовина ↑ ↓ ← →']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене. На сенсорном экране в кабине появляются кнопки «Газ +», «Газ −» и «Тормоз».</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
@@ -216,7 +217,7 @@ function open(k){
   p('Настройки',select('Графика','q',['Минимальная','Низкая','Средняя','Высокая','Ультра','Кино'],[0,1,2,3,4,5])+select('Разрешение','scale',['65%','80%','100%','125%'],[.65,.8,1,1.25])+check('Автоподбор разрешения','adaptive')+check('Лучи и блики','rays')+check('Покачивание камеры','bob')+range('Чувствительность','sensitivity',2.5)+select('Ход времени','timeScale',['× 0,5','× 1','× 3','× 10'],[.5,1,3,10])+check('Звуки мира','sound')+range('Громкость','volume',1)+choice('full','Полный экран')+(game?.cpu?'<p>WebGL 2 недоступен. Включена программная графика с пониженным разрешением.</p>':''))
  }
  if(k==='map'){p('Карта побережья','<canvas width="740" height="620" id="chart"></canvas><p>Стрелка показывает твоё положение. За границей схемы она остаётся у края.</p>');chart(s)}
- if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　0.8.1</p><p>Доступны три эпизода, исследование двух аэродромов и море: можно плавать, нырять и ходить по дну. На острове живут косули, зайцы, белки и птицы, есть рыбалка, охота и атлас природы. У лагеря стоит горный велосипед, к востоку тянется каменная гряда. A380 и «Аврора» получили новые гладкие модели с покраской, окнами и двигателями. После установки деталей «Авроры» можно запустить двигатель и расчистить три участка полосы. Полёт пока недоступен. Авиационные сцены вымышлены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
+ if(k==='about')p('Об игре','<p>Падение оборвало связь с другими континентами. На море больше нет кораблей. Где-то на другом берегу остались мои друзья.</p><p>AFTERFALL · The Last Flight　'+(document.querySelector('.footer span')?.textContent||'')+'</p><p>Сюжет проходится до конца: пробуждение на берегу, посёлок, два аэродрома, ремонт «Авроры», учебные полёты и последний перелёт на восток. Шесть побочных эпизодов можно проходить в любое время. На острове живут косули, зайцы, белки, птицы, в море рыбы и акулы. Есть рыбалка, охота с луком, атлас природы, велосипед, смена дня и ночи и грозы. Можно играть мужчиной или женщиной, от первого или третьего лица. Поддерживаются клавиатура с мышью, сенсорный экран и геймпад. Авиационные сцены и охота вымышлены и упрощены.</p><p><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p>')
  if(k==='exit')p('AFTERFALL','<p>Можно закрыть вкладку. До встречи на побережье.</p>'+choice('home','В главное меню'))
 }
 
@@ -392,4 +393,51 @@ window.onresize=()=>game?.refresh()
 window.onblur=()=>{if(active&&!playingIntro)pause()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!playingIntro)pause()})
 window.onpagehide=()=>{if(active)game.save()}
+// Gamepad (standard mapping). Buttons are fed through the keyboard handlers, so the pause menu,
+// journal and every game key behave exactly as on a keyboard. Left stick walks or flies, right
+// stick looks around, the triggers throw or shoot on foot and set the throttle in the cockpit.
+{
+ const fake=code=>({code,repeat:false,preventDefault(){}})
+ const pad={0:'Space',1:'ControlLeft',2:'KeyE',3:'KeyV',4:'KeyF',5:'KeyT',8:'KeyJ',9:'Escape',10:'ShiftLeft',12:'KeyL',13:'KeyG',14:'KeyB',15:'KeyR'}
+ let was=[],moved=false,polling=false,last=0
+ const dead=v=>Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84
+ function poll(now){
+  const g=[...(navigator.getGamepads?.()||[])].find(p=>p&&p.connected)
+  if(!g){polling=false;was=[];return}
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now
+  const down=g.buttons.map(b=>b.pressed||b.value>.5)
+  const press=i=>down[i]&&!was[i],lift=i=>!down[i]&&was[i]
+  if(!active){
+   if(!gallery.hidden){if(press(1)||press(9))window.onkeydown(fake('Escape'));if(press(14))window.onkeydown(fake('ArrowLeft'));if(press(15))window.onkeydown(fake('ArrowRight'))}
+   else if(tab){if(press(1)||press(9))window.onkeydown(fake('Escape'))}
+   else{
+    if(press(12))window.onkeydown(fake('ArrowUp'));if(press(13))window.onkeydown(fake('ArrowDown'))
+    if(press(0)&&document.activeElement?.tagName==='BUTTON')document.activeElement.click()
+    if(press(9))$('nav').firstElementChild?.click()
+   }
+  }else if(game){
+   for(const [i,code] of Object.entries(pad)){if(press(i))window.onkeydown(fake(code));if(lift(i))window.onkeyup(fake(code))}
+   const flying=game.seated()
+   if(flying){
+    if(press(7))game.key('KeyW',true);if(lift(7))game.key('KeyW',false)
+    if(press(6))game.key('KeyS',true);if(lift(6))game.key('KeyS',false)
+   }else{
+    if(press(6))game.aim(true);if(lift(6))game.aim(false)
+    if(press(7)){if(game.bow())game.pull(true);else if(game.held())game.release(true);else game.interact()}
+    if(lift(7)&&game.drawing())game.pull(false)
+   }
+   const x=dead(g.axes[0]||0),y=dead(g.axes[1]||0)
+   if(stickID===null&&(x||y||moved)){game.stick.x=x;game.stick.y=y;moved=!!(x||y)}
+   const lx=dead(g.axes[2]||0),ly=dead(g.axes[3]||0)
+   if(lx||ly)game.turn(lx*Math.abs(lx)*720*dt,ly*Math.abs(ly)*560*dt)
+  }
+  was=down;requestAnimationFrame(poll)
+ }
+ window.addEventListener('gamepadconnected',()=>{if(!polling){polling=true;last=0;requestAnimationFrame(poll)}})
+}
+// Cockpit buttons on touch screens: throttle up and down, wheel brake.
+for(const [id,code] of [['gasUp','KeyW'],['gasDown','KeyS'],['brake','Space']]){
+ const b=$(id),up=()=>game?.key(code,false)
+ b.onpointerdown=e=>{e.preventDefault();game?.key(code,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=up
+}
 front()
