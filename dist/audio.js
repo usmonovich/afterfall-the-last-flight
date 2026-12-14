@@ -40,7 +40,7 @@ export function soundscape(opts){
   if(!ac||!opts.sound)return
   const at=ac.currentTime,k=Math.max(0,Math.min(1,(-cam.z-2)/13))
   if(cam.motor){
-   const proximity=1/(1+Math.hypot(cam.x-158,cam.z-86)/13)
+   const proximity=cam.flying?1:1/(1+Math.hypot(cam.x-158,cam.z-86)/13)
    for(const {osc,k} of hum)osc.frequency.setTargetAtTime(k*(32+51*cam.motor+1.5*Math.sin(12*t)),at,.044)
    motor.gain.setTargetAtTime(cam.motor*proximity*(.47+.052*Math.sin(t*28)),at,.07)
   }else if(motor.gain.value>.0001)motor.gain.setTargetAtTime(0,at,.06)

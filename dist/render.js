@@ -97,7 +97,7 @@ export function renderer(land,host,settings){
  const canvas=document.createElement('canvas'),fx=document.createElement('canvas')
  fx.style.cssText='position:absolute;inset:0;pointer-events:none'
  const ctx=fx.getContext('2d')
- const camera=new T.PerspectiveCamera(68,1,.045,510)
+ const camera=new T.PerspectiveCamera(68,1,.045,1250)
  camera.rotation.order='YXZ'
  let gl
  try{
@@ -136,8 +136,11 @@ export function renderer(land,host,settings){
   const angle=(hour-6)*Math.PI/13
   G.sun.set(-.57*cos(angle),max(.23,sin(angle)*1.16),-1).normalize()
   G.warm=.09+.91*(1-clamp((G.sun.y-.21)*1.85))
+  // The WebGL path already owns two shadow maps. Far above the roofs,
+  // the CPU map would only test whether the sun is behind a building.
+  if(G.shadow&&G.cam?.flying&&G.cam.y>48&&!snap)return
   const moved=max(abs(x-anchorX),abs(z-anchorZ)),jump=abs(hour-anchorHour)
-  const immediate=!G.shadow||moved>59||jump>1.1
+  const immediate=!G.shadow||(!G.cam?.flying&&(moved>59||jump>1.1))
   if(immediate||(!job&&(moved>26||jump>.125))){
    anchorX=x;anchorZ=z;anchorHour=hour
    spare??=new Float32Array(sz*sz)
@@ -219,7 +222,7 @@ export function renderer(land,host,settings){
    const s=show(...it.pos.toArray())
    if(s&&s[2]<8&&cam.clear(...it.pos.toArray()))halo(s[0],s[1],min(115,h*.43/s[2]),'255,180,61',.37+.13*sin(4*t))
   }
-  for(let [x,y,z,a] of dust){
+  if(!cam.flying)for(let [x,y,z,a] of dust){
    let wx=cam.x+((x+10+sin(t*.4+a)-cam.x)%19+19)%19-9.5,wz=cam.z+((z+10+cos(t*.2+a)-cam.z)%19+19)%19-9.5
    let s=show(wx,y+sin(t*.7+a)*.32,wz)
    if(!s||s[2]<.5||s[2]>9||s[0]<0||s[0]>w||s[1]<0||s[1]>h||!cam.clear(wx,y,wz))continue
@@ -258,6 +261,25 @@ export function renderer(land,host,settings){
    }
   }
   ctx.globalCompositeOperation='source-over'
+  if(cam.flying){
+   // The two thresholds and the approach lights remain legible beyond
+   // the detail radius. Only draw them on the approach side of the field.
+   const main=cam.x>1800,dx=main?cam.z-100:cam.x-201,dist=main?2560-cam.x:3-cam.z
+   if(dist>8&&dist<890&&abs(dx)<90&&cam.y>3){
+    const lamp=(x,z,rgb,scale=1)=>{
+     const p=main?show(2560+z,1.97,100+x):show(201+x,.43,3+z)
+     if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)return
+     const size=clamp(h*1.5/p[2],1.3,5)*scale
+     ctx.globalAlpha=clamp((890-dist)/210)*clamp((dist-8)/32)
+     halo(p[0],p[1],size*1.6,rgb,.68)
+     ctx.fillStyle='rgb('+rgb+')';ctx.fillRect(p[0]-.5,p[1]-.5,1.25,1.25)
+    }
+    for(let j=-4;j<=4;j++)lamp(j*3.5,0,'102,255,161')
+    for(let j=1;j<=(main?14:10);j++)for(let sign of [-1,1])lamp(sign*16.5,j*30,'255,229,164',.84)
+    if(main)for(let j=1;j<=5;j++)lamp(0,-30*j,'255,236,202')
+    ctx.globalAlpha=1
+   }
+  }
   if(!cpu)return
   const fade=ctx.createRadialGradient(w*.5,h*.48,h*.27,w*.5,h*.48,hyp(w,h)*.56)
   fade.addColorStop(0,'#130f0800');fade.addColorStop(1,'#0b101363')
@@ -425,7 +447,7 @@ function software(g){
    const [y,from,to]=row
    const sy=(cy-y)/focal
    const A=sy*world[4]-world[8],baseY=sy*world[5]-world[9],C=sy*world[6]-world[10]
-   let step=fast?3:2
+   let step=fast||cam.flying?3:2
    for(let x=from,i=y*w+x;x<=to;x+=step,i+=step){
     if(depth[i]&&(step===1||depth[i+1])&&(step<3||depth[i+2]))continue
     let sx=(x-cx)/focal, mag=1/Math.sqrt(1+sx*sx+sy*sy)
@@ -433,8 +455,8 @@ function software(g){
     let water=Y<0,wave=0
     if(water){
      let L=-(ey+.48)/Y,px=ex+X*L,pz=ez+Z*L
-     wave=.47*sin(17*pz+2*t+1.6*sin(px*4.1))+.28*sin(32*pz-t*1.7+4*sin(px*3.9+t*.4))+.21*sin(42*pz+sin(px*13)+3*t)
-     wave*=clamp(28/L,.08,1);X+=wave*.024;Y=-Y+.053*wave;mag=1/Math.sqrt(X*X+Y*Y+Z*Z);X*=mag;Y*=mag;Z*=mag
+     wave=cam.flying&&L>55?.45*sin(.73*pz+t*1.5+sin(px*.21))+.36*sin(1.45*pz-.72*px-t):.47*sin(17*pz+2*t+1.6*sin(px*4.1))+.28*sin(32*pz-t*1.7+4*sin(px*3.9+t*.4))+.21*sin(42*pz+sin(px*13)+3*t)
+     wave*=clamp(28/L,cam.flying?.18:.08,1);X+=wave*.024;Y=-Y+.053*wave;mag=1/Math.sqrt(X*X+Y*Y+Z*Z);X*=mag;Y*=mag;Z*=mag
     }
     let a=abs(Y),u=.682+Math.atan2(X,-Z)/TAU
     let px=img.data[Math.floor(clamp(.919-Math.asin(min(1,a))*.89)*img.h)*img.w+Math.floor((u%1)*img.w)]
@@ -491,7 +513,7 @@ function software(g){
   lastImage=pose
   focal=cy*camera.projectionMatrix.elements[5];depth.fill(0)
   const gold=g.warm*max(0,-world[8]*sun.x-world[9]*sun.y-world[10]*sun.z)**5
-  fogColor=[139+95*gold,170+32*gold,184-47*gold]
+  fogColor=cam.flying?[71+106*gold,97+65*gold,102+53*gold]:[139+95*gold,170+32*gold,184-47*gold]
   native?.setup(w,h,focal,fast,fogColor)
   frustum.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(const it of land.items)if(it.active&&it.pos.distanceToSquared(camera.position)<(it.craft?40000:inRange))for(let b of it.map.values())if(visible(b,cam))batch(b,it)
@@ -500,7 +522,11 @@ function software(g){
   // Inside the closed central section of the two-deck cabin, distant exterior
   // meshes are hidden behind opaque walls. Keep the entire stair and door area.
   const cabin=abs(cam.x-8)<3&&cam.y>5.3&&cam.y<10.2&&cam.z>154&&cam.z<196
+  const flying=cam.flying
+  const range=flying?min(far,ey>48?73:94):far
   for(const b of land.batches.values()){
+   if(b.aerial&&!flying)continue
+   if(flying&&(b.room||b.interior||b.fine&&ey>12||b.mat==='spray'&&ey>48))continue
    if(g.room&&b.room!==g.room)continue
    if(b.rotor){
     if(hyp(ex-158,ez-85.88)<95)batch(b)
@@ -508,12 +534,14 @@ function software(g){
    }
    if(!visible(b,cam)||!frustum.intersectsSphere(b.bounds))continue
    let d=camera.position.distanceTo(b.bounds.center)
-   if(d>b.bounds.radius+(b.fine?near:far))continue
+   const limit=flying&&(b.aerial||b.forest&&ey>11||b.mat==='asphalt'||b.mainland)?900:b.fine?near:range
+   if(d>b.bounds.radius+limit)continue
+   if(flying&&!b.mainland&&d>b.bounds.radius+42&&(b.mat==='log'||b.mat==='spray'||b.mat==='leaf'||b.mat==='rock'))continue
    if(cabin&&(b.leaves||b.mat==='slab'||b.mat==='soil'||b.mat==='asphalt'||b.mat==='log'||d>b.bounds.radius+51))continue
    if(b.mat==="tin"&&d>199)continue
    if(fast&&b.mat==='spray'&&d>43)continue
    if(fast&&b.fine&&d>10+b.bounds.radius*.54)continue
-   b.order=(b.room?-18:0)+d-b.bounds.radius*.75+(b.leaves?3:0)+(b.mat==='soil'?10:0);groups.push(b)
+   b.order=b.aerial?1e5:(b.room?-18:0)+d-b.bounds.radius*.75+(b.leaves?3:0)+(b.mat==='soil'?10:0);groups.push(b)
   }
   groups.sort((a,b)=>a.order-b.order)
   for(const group of groups)batch(group)

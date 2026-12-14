@@ -19,6 +19,15 @@ export function seabed(x,z){
 }
 export function terrain(x,z){
  if(x>MAIN.west)return mainlandHeight(x,z)
+ // Beyond the walkable area, taper the island to the sea instead of leaving
+ // invisible land under the aircraft and a vertical rectangular cut-off.
+ const rim=max(-150-x,x-270,z-360)
+ if(rim>0){
+  const coast=32+8*sin(x*.072+z*.039)+5*cos(z*.15-x*.031)
+  if(rim>coast+20)return -15
+  const h=terrain(clamp(x,-150,270),min(360,z))
+  return min(h>0?h*(1-clamp(rim/coast)):h,(coast-rim)*.34)
+ }
  if(z-shore(x)<-6)return seabed(x,z)
  const sand=max(-1.5,min(0,(z-shore(x)-1.6)*.28))
  if(airportArea(x,z))return 0
@@ -148,6 +157,7 @@ export function world(tex,progress){
  let room=0,interior=0,dynamic='',powered=false
  const section=n=>interior=n
  const variant=(key='',active=false)=>{dynamic=key;powered=active}
+ const forest=new Map()
  let map=batches,ox=0,oz=0,s=0,c=1
  const set=(x=0,z=0,a=0)=>{ox=x;oz=z;s=sin(a);c=cos(a)}
  const pt=(x,y,z)=>[ox+c*x+s*z,y,oz+c*z-s*x]
@@ -157,8 +167,8 @@ export function world(tex,progress){
  const white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
  function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false){
   let id=mat+(proxy?'#'+proxy:'')
-  if(map===batches){
-   const tile=/grass|flower|fern/.test(mat)?6:18
+  if(map===batches||map===forest){
+   const tile=map===forest?54:/grass|flower|fern/.test(mat)?6:18
    id+='/'+Math.floor(p[0]/tile)+'/'+Math.floor(p[2]/tile)
   }
   if(room)id+='/hut'+room
@@ -586,13 +596,17 @@ export function world(tex,progress){
   if(grassAt(x,z)<1.1||trees.some(t=>hyp(x-t[0],z-t[1])<3.8)||abs(x)<3||hyp(x+4,z-5)<3)continue
   const young=rand()<.29;pine(x,z,young?range(3.1,5.4):range(11,20),young?.128:range(.24,.46),young)
  }
+ // Keep the same two crossed crowns per tree, grouped for drawing from the air.
  for(let j=0;j<4700;j++){
   let x=range(-141,263),z=range(-22,354)
   if(abs(x)<22&&z<86||grassAt(x,z)<2.35||z<shore(x)+4)continue
   let h=range(9,23),a=rand()*TAU,y=terrain(x,z)
+  map=forest
   for(let i=0;i<2;i++)sprout('pine'+(j%3),x,y-.4,z,h*.49,h,a+i*1.57,blend(white,color(pick([0x8db28c,0x9bada1,0x7c997e])),.22))
+  map=batches
   if(x>-112&&x<245&&z<329)collide(x,y+h*.5,z,.44,h,.44)
  }
+ for(const [k,g] of forest){g.forest=true;batches.set('forest:'+k,g)}
  // Birches, undergrowth, fallen trunks and stumps. A separate random stream keeps
  // every later stone, grass tuft and collectible exactly where it was.
  const keep=seed;seed=40213
@@ -1118,6 +1132,20 @@ export function world(tex,progress){
  function onMain(x,z){
   const R=MAIN.runway,A=MAIN.apron
   return x>R.x0-8&&x<R.x1+8&&abs(z-R.z)<R.w/2+6||x>A.x0-4&&x<A.x1+4&&z>A.z0-4&&z<A.z1+4||x>2686&&x<2720&&z>R.z&&z<A.z0
+ }
+ // Coarse, continuous ground underneath the detailed tiles. One draw for
+ // the island, independent of the budget for small ground objects.
+ {
+  const base=new Map();map=base
+  const point=(x,z)=>[x,max(-1.5,terrain(x,z)-.34),z]
+  for(let z=-30;z<420;z+=10)for(let x=-204;x<324;x+=12){
+   const a=point(x,z+10),b=point(x+12,z+10),c=point(x+12,z),d=point(x,z)
+   if(max(a[1],b[1],c[1],d[1])<waters)continue
+   const tint=[a,b,c,d].map(([x,y,z])=>mul(airportArea(x,z)?[1.12,1.11,.98]:[.69,.89,.54],.9+.12*cos(z*.049+x*.113)+.08*sin(x*.14-z*.15)))
+   face('soil',a,b,c,d,tint,2,2,[0,1,0])
+  }
+  for(const [k,g] of base){g.aerial=true;batches.set('air:'+k,g)}
+  map=batches
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
  return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}

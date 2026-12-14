@@ -32,6 +32,11 @@ try{
    context.readPixels(Math.floor(r.canvas.width/2),Math.floor(r.canvas.height/2),16,16,context.RGBA,context.UNSIGNED_BYTE,pixels)
    if(!pixels.some((v,i)=>i%4!==3&&v>0))throw Error('Empty frame')
  }
+ const f={ias:30,y:24,roll:.22,tilt:-.02,rot:Math.PI,throttle:.2,power:.2,r:.01}
+ for(const [x,y,z,yaw,pitch] of [[201,30,-298,Math.PI,-.18],[2070,41,100,Math.PI/2,-.12],[157.69,1.98,89.65,0,-.4]]){
+   r.draw({...cam,x,y,z,yaw,pitch,flying:true,dials:y<3?f:null,storm:x>1800?.3:0,flags:{repair:true}},2)
+   if(context.getError()!==context.NO_ERROR||r.stats()[3]<100)throw Error('Flight pass failed at '+x)
+ }
  opts.q=2
  r.update()
  r.draw({...cam,x:201,z:41,yaw:Math.PI,flags:{clear1:true}},3)

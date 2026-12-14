@@ -1,3 +1,4 @@
+import {setupPanel,flightPanel,lesson} from './flight-ui.js'
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
@@ -17,8 +18,11 @@ function settings(){
  $('sound').setAttribute('aria-pressed',String(opts.sound));prefs(opts);sound.volume()
 }
 settings()
+setupPanel($('avionics'))
 const ui={
+ debrief(){queueMicrotask(()=>{if(active&&game.report)pause('result')})},
  tip(msg,held){
+  if(game?.flight().f.on)return
   if(msg!==lastMessage){lastMessage=msg;$('tip').textContent=msg;$('tip').hidden=!msg}
   $('toss').hidden=!held
  },
@@ -35,7 +39,10 @@ const ui={
    $('goal').innerHTML='<strong>'+(i<3?'Эпизод '+pad(i+1)+' · ':'')+chapterName(i)+'</strong>'+(h===0?'Осмотритесь и найдите источник пресной воды.':h<0?'Все доступные цели выполнены':goals[h][1])
   }
   let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
-  if($('compass').textContent!==txt)$('compass').textContent=txt
+  const piloting=!!cam.flying
+  hud.classList.toggle('piloting',piloting)
+  if(piloting)flightPanel(game,touch)
+  else if($('compass').textContent!==txt)$('compass').textContent=txt
   hud.classList.toggle('flying',!!game?.seated())
   for(const k of ['health','water','food','stamina']){let n=Math.ceil(s[k]);if($(k).style.width!==n+'%'){$(k).style.width=n+'%';$(k+'N').textContent=n}}
   const air=cam.air??1,show=cam.under||air<1,el=$('air')
@@ -97,7 +104,7 @@ function front(){
  token++;started=false;tab='';menuContext=true;playingIntro=false;film.hidden=modal.hidden=gallery.hidden=hud.hidden=true;home.hidden=$('tools').hidden=false;world.style.filter=''
  sound.suspend()
  const data=latest()
- const actions=[...(data?[['continue','Продолжить']]:[]),['new','Новая игра'],['load','Загрузить игру'],['episodes','Эпизоды'],['journal','Дневник'],['achieve','Достижения'],['settings','Настройки'],['about','Об игре'],['exit','Выход']]
+ const actions=[...(data?[['continue','Продолжить']]:[]),['new','Новая игра'],['school','Лётная школа'],['load','Загрузить игру'],['episodes','Эпизоды'],['journal','Дневник'],['achieve','Достижения'],['settings','Настройки'],['about','Об игре'],['exit','Выход']]
  $('nav').innerHTML=actions.map(([k,label],i)=>'<button data-go="'+k+'" class="'+(i?'':'hi')+'">'+label+'</button>').join('')
  const nav=$('nav')
  function mark(el){for(const b of nav.children)b.classList.toggle('hi',b===el)}
@@ -121,7 +128,7 @@ function resume(){
 function pause(where='pause',title,html){freeze();menuContext=false;if(title)panel(where,title,html);else open(where)}
 async function prepare(){
  if(loading)return false
- if(game){game.refresh();return true}
+ if(game){if(changed){game.refresh();changed=false}return true}
  loading=true;$('loading').hidden=false;modal.hidden=true
  try{
   const {create}=await import('./game.js')
@@ -135,6 +142,14 @@ async function prepare(){
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 let heroWait=null
+async function train(kind){
+ sound.start()
+ if(!await prepare())return
+ started=true;playingIntro=false;menuContext=false;heroWait=null;hide=false;previousChapter=''
+ $('chapter').style.opacity=0;$('notice').hidden=true
+ game.train(kind)
+ resume()
+}
 async function begin(data,newGame=false){
  sound.start()
  if(!await prepare())return
@@ -166,6 +181,7 @@ function panel(where,title,html,wide=false){
 }
 function back(){
  if(tab==='death')return
+ if(started&&game.report){if(tab==='result')front();else open('result');return}
  if(tab==='pause'||tab==='read'||tab==='credits'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'||tab==='atlas'){if(started){resume();return}}
  if(started&&game.state.health<=0){ui.dead();return}
  if(menuContext||!started)front()
@@ -175,6 +191,27 @@ const actions=[['resume','Вернуться в игру'],['save','Сохран
 function open(k){
  const s=started?game.snapshot():latest()||initial(),i=chapter(s),h=mission(s)
  const p=(title,text,wide)=>panel(k,title,text,wide)
+ if(k==='school'){
+  p('Лётная школа', '<p>«Аврора» S-2 · Сюжетные сохранения останутся без изменений.</p>'+
+   choice('fly-taxi','01　Руление','Выйди из ангара B, у дороги поверни направо. На полосе снова направо, курс 180°.')+
+   choice('fly-roll','02　Взлёт и полёт','Дай полный газ. На 90 км/ч плавно подними нос и отпусти управление при отрыве.')+
+   choice('fly-final','03　Посадка на острове','Штиль, полоса 18. На высоте 2 м слегка подними нос, убери газ и тормози после касания.')+
+   choice('fly-wind','04　Заход на «Маяк»','ВПП 09, дождь. Компенсируй снос вправо небольшим доворотом влево.')+
+   '<p>'+(touch?'Стик управляет рулём, тангажом и креном. Газ и тормоз справа.':'W / S — газ, A / D — руль, ↓ / ↑ — нос вверх и вниз, ← / → — крен, X — закрылки, пробел — тормоз, V — вид, Esc — пауза.')+'</p>')
+  return
+ }
+ if(k==='result'&&game?.report){
+  const {landing:d,axis,reason}=game.report
+  const success=reason==='Посадка на полосу'
+  const note=success?(d.descent<1.25&&axis<3?'Мягкое касание у оси':d.descent<2.3?'Уверенное касание':'Жёсткое касание'):'Попробуй ещё раз. Сюжетное сохранение не изменилось.'
+  p(reason,'<p>'+note+'</p>'+(d?line('Скорость касания',Math.round(d.speed*3.6)+' км/ч')+line('Вертикальная скорость','−'+d.descent.toFixed(2)+' м/с')+line('Отклонение от оси',axis.toFixed(1)+' м')+line('Крен при касании',Math.abs(d.bank*180/Math.PI).toFixed(1)+'°'):'')+
+   choice('fly-'+game.training,'Повторить')+choice('school','Выбрать упражнение')+choice('home','Главное меню'))
+  return
+ }
+ if(k==='pause'&&game.training){
+  p('Пауза','<p>Лётная школа · '+lesson(game.training)+'</p>'+choice('resume','Вернуться в кабину')+choice('fly-'+game.training,'Начать заново')+choice('school','Выбрать упражнение')+choice('settings','Настройки')+choice('controls','Управление')+choice('home','Главное меню'))
+  return
+ }
  if(k==='pause')p('Пауза','<p>День '+s.day+' · '+clock(s.hour)+'　 '+loc(s.x,s.z)+'</p>'+actions.map(a=>choice(...a)).join(''))
  if(k==='new')p('Новая игра','<p>Выбери сложность. '+(latest()?'Предыдущее автосохранение будет скопировано в отдельную ячейку.':'Сложность влияет на скорость голода, жажды и потери здоровья.')+'</p>'+levels.map((n,j)=>choice('start'+j,n,['Больше времени на исследование','Обычный расход воды и еды','Нехватка припасов быстрее отнимает здоровье'][j])).join(''))
  if(k==='load'||k==='save'){
@@ -216,7 +253,7 @@ function open(k){
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
  if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join('')+'<h3>Растения</h3>'+flora.map(([t,n,d])=>{const seen=s.flags['flora:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не описано')+(seen?'<small>'+d+'</small>':'')+'</div>'}).join(''),true)
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc'],['Геймпад: ходьба · обзор','Левый · правый стик'],['Геймпад: прыжок · присесть · действие','A · B · X'],['Геймпад: вид · ветка в рюкзак · лук','Y · LB · RB'],['Геймпад: бросок или выстрел · прицел','RT · LT'],['Геймпад в кабине: газ + · газ −','RT · LT'],['Геймпад: бег · дневник · пауза','Нажать левый стик · Back · Start'],['Геймпад: фонарь · положить · укрытие · R','Крестовина ↑ ↓ ← →']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене. На сенсорном экране в кабине появляются кнопки «Газ +», «Газ −» и «Тормоз».</p>')
+ if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Закрылки · взгляд по курсу','X · F'],['Скорость воздушная / путевая','IAS / GS'],['Высота над поверхностью · вертикальная скорость','РВ · V/S'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc'],['Геймпад: ходьба · обзор','Левый · правый стик'],['Геймпад: прыжок · присесть · действие','A · B · X'],['Геймпад: вид · ветка в рюкзак · лук','Y · LB · RB'],['Геймпад: бросок или выстрел · прицел','RT · LT'],['Геймпад в кабине: газ + · газ −','RT · LT'],['Закрылки · руль направления','B · крестовина ← →'],['Геймпад: бег · дневник · пауза','Нажать левый стик · Back · Start'],['Геймпад: фонарь · положить · укрытие · R','Крестовина ↑ ↓ ← →']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене. На сенсорном экране в кабине появляются кнопки «Газ +», «Газ −» и «Тормоз».</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
@@ -279,6 +316,7 @@ content.oninput=e=>{
 document.addEventListener('click',e=>{
  const k=e.target.closest('[data-go]')?.dataset.go;if(!k||loading)return
  if(k==='home')return front()
+ if(k.startsWith('fly-'))return train(k.slice(4))
  if(k==='reload')return location.reload()
  if(k==='preview')return tour()
  if(k==='resume')return resume()
@@ -388,12 +426,12 @@ window.onkeydown=e=>{
  }
  e.preventDefault()
  if(key==='Escape')return pause()
- if(tabs[key])return pause(tabs[key])
+ if(tabs[key]&&!game.training)return pause(tabs[key])
  if(key==='F3')$('debug').hidden=!$('debug').hidden
  if(key==='KeyU')hud.hidden=hide=!hide
  if(key==='KeyC')game.photo()
  game.key(key,true)
- if(key==='KeyV')prefs(opts)
+ if(key==='KeyV'&&!game.training)prefs(opts)
 }
 window.onkeyup=e=>{if(active)game.key(e.code,false)}
 window.onresize=()=>game?.refresh()
@@ -426,6 +464,11 @@ window.onpagehide=()=>{if(active)game.save()}
    for(const [i,code] of Object.entries(pad)){if(press(i))window.onkeydown(fake(code));if(lift(i))window.onkeyup(fake(code))}
    const flying=game.seated()
    if(flying){
+    if(game.flight().f.on){
+     if(press(1))game.key('KeyX',true)
+     if(press(14)||lift(14))game.key('KeyA',!!down[14])
+     if(press(15)||lift(15))game.key('KeyD',!!down[15])
+    }
     if(press(7))game.key('KeyW',true);if(lift(7))game.key('KeyW',false)
     if(press(6))game.key('KeyS',true);if(lift(6))game.key('KeyS',false)
    }else{
@@ -443,7 +486,7 @@ window.onpagehide=()=>{if(active)game.save()}
  window.addEventListener('gamepadconnected',()=>{if(!polling){polling=true;last=0;requestAnimationFrame(poll)}})
 }
 // Cockpit buttons on touch screens: throttle up and down, wheel brake.
-for(const [id,code] of [['gasUp','KeyW'],['gasDown','KeyS'],['brake','Space']]){
+for(const [id,code] of [['flapBtn','KeyX'],['viewBtn','KeyV'],['leftPedal','KeyA'],['rightPedal','KeyD'],['gasUp','KeyW'],['gasDown','KeyS'],['brake','Space']]){
  const b=$(id),up=()=>game?.key(code,false)
  b.onpointerdown=e=>{e.preventDefault();game?.key(code,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=up
 }

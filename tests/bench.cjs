@@ -18,8 +18,19 @@ const noop=()=>{},now=()=>performance.now()
  const cam={x:0,y:1.64,z:4,yaw:0,pitch:-.09,fov:68,fire:false,lamp:false,hour:7.5,clear:()=>true}
  const scenes=[['coast',0,1.64,4,0,-.09],['road',0,1.64,18,3.1415,-.04],['hangar',-8,3.2,122,2.69,.14],['cabin',9.14,6.95,156,3.14159,-.14],['aurora',153,1.77,81,2.58,-.06],['shore',0,1.66,-12,.07,-.1]]
  if(process.env.HUT)scenes.splice(0,scenes.length,['room',10.1,2.09,5.3,2.46,-.12],['window',10.1,2.09,5.3,-1.57,-.12])
+ const air=!!process.env.FLIGHT
+ if(air)scenes.splice(0,scenes.length,['roll',201,5.2,10,Math.PI,-.18],['turn',124,78,85,-.9,-.44],['final',201,23,-300,Math.PI,-.16],['east',2350,17,100,Math.PI/2,-.1])
+ const plane=map.crafts[0],tip=map.items.find(it=>it.name==='Законцовка «Авроры»')
+ const {flight}=await import(dir+'/flight.js')
+ tip.offset=[tip.root.x-plane.root.x,tip.root.y-plane.root.y,tip.root.z-plane.root.z];plane.riders=[tip]
+ const fly=flight(plane,{ground:()=>0,boxes:plane.boxes})
+ if(air)Object.assign(cam,{flying:true,flags:{repair:true,clear0:true,clear1:true,clear2:true}})
  let avg=0,p95=0
  for(const [name,x,y,z,yaw,pitch] of scenes){
+  if(air){
+   Object.assign(fly.f,{x:x+Math.sin(yaw)*16,z:z-Math.cos(yaw)*16,y:y-5.2,rot:-yaw,roll:name==='turn'?.37:0})
+   fly.pose(0)
+  }
   let samples=[]
   const enter=now()
   r.draw({...cam,x,y,z,yaw,pitch},1,true)

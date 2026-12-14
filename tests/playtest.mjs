@@ -140,9 +140,16 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  {const hp=game.state.health;Object.assign(F,{x:2600,z:100,y:30,rot:-Math.PI/2,tilt:-.5,roll:0,u:40,sink:0,air:true});drive(()=>F.x<2100,()=>({}),10)
  assert(F.on&&F.air&&game.seated()&&game.state.health<hp,'crash on the mainland puts the Aurora back on the final')}
  // Episode 20: land on runway 09 of the mainland airfield, step out and walk to the survivors' fire.
- Object.assign(F,{x:2560,z:100,y:1.5+10,rot:-Math.PI/2,tilt:-.07,roll:0,u:28,sink:0,throttle:.1,air:true})
- assert(drive(()=>!F.air,()=>{const k={},want=fly.height()<2.5?.0:-.07;if(F.tilt<want-.01)k.ArrowDown=true;if(F.tilt>want+.01)k.ArrowUp=true;if(F.z>100.6)k.KeyA=true;if(F.z<99.4)k.KeyD=true;return k},20),'mainland touchdown');assert(F.on,'survived the mainland touchdown '+F.last);console.log('mainland touchdown at',F.x.toFixed(0))
- drive(()=>game.state.flags.arrive,()=>({Space:true,KeyS:true}),40);assert(game.state.flags.arrive,'landed on the mainland '+[F.x,F.y,F.u,F.air,F.last].join());drive(()=>F.u<.3,()=>({Space:true}),10)
+ // Fly the entire approach after the failed attempt. Correct drift with a crab, flare over the runway.
+ assert(drive(()=>!F.air,()=>{
+  const k=head(-Math.PI/2+.11+(F.z-100)*.018)
+  if(F.y<3.6&&F.tilt<.015)k.ArrowDown=true
+  return k
+ },23),'mainland touchdown '+[F.x,F.z,F.y,F.tilt,F.last])
+ assert(F.on,'survived the mainland touchdown '+F.last)
+ console.log('mainland touchdown at',F.x.toFixed(0),F.z.toFixed(1),F.touchdown.descent.toFixed(2))
+ assert(F.x>=2560&&F.x<2880&&Math.abs(F.z-100)<12,'on runway 09')
+ drive(()=>game.state.flags.arrive,()=>head(-Math.PI/2,{Space:true,KeyS:true}),40);assert(game.state.flags.arrive,'landed on the mainland '+[F.x,F.y,F.u,F.air,F.last].join());drive(()=>F.u<.3,()=>({Space:true}),10)
  action();assert(!game.seated()&&!F.on,'out of the Aurora');assert(Math.abs(cam.x-F.x)<3,'next to the Aurora')
  move(2718,206);run(.5);assert(game.state.flags.reunite,'met the survivors '+cam.x.toFixed(0)+' '+cam.z.toFixed(0));assert.equal(credits,1,'credits shown')
  assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
@@ -344,5 +351,39 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  const wet0=game.state.wet;assert(wet0>60,'still wet after the storm '+wet0)
  game.restore({...game.snapshot(),fire:true,wet:wet0},false);warp(-4.4,-2.6);run(20)
  assert(game.state.flags.warm&&game.state.wet===0,'dried at the fire '+game.state.wet)
+}
+// Training is disposable. Test three kinds of flight plus taxi, including
+// a complete landing with normal controls rather than teleporting to touchdown.
+{
+ const prior=new Map(files),campaign=get('auto'),fly=game.flight(),f=fly.f
+ const tickUntil=(condition,secs)=>{for(let i=0;i<60*secs&&!condition();i++)cb(now+=1000/60);assert(condition(),JSON.stringify(f))}
+ game.train('taxi');assert(game.training==='taxi'&&f.on&&!f.air&&game.view()==='first')
+ game.key('KeyW',true);run(1.15);game.key('KeyW',false);assert(f.power<f.throttle)
+ run(4);assert(f.z<80&&f.on)
+ assert(!game.save('1'));game.pause();game.play()
+ game.train('roll');assert(game.view()==='third')
+ game.key('KeyW',true);tickUntil(()=>f.ias>=25,15)
+ assert(!f.air&&f.z<180)
+ game.stick.y=1;tickUntil(()=>f.air,3);game.stick.y=0
+ const liftoff=f.z
+ assert(liftoff>105&&liftoff<220)
+ assert(f.climb<.8&&f.tilt>.07,'pitch and velocity are distinct at rotation')
+ tickUntil(()=>fly.height()>12,12)
+ game.key('KeyW',false);game.stick.x=-.7;run(.6);game.stick.x=0
+ assert(f.air&&f.roll>.15&&f.rot>Math.PI&&f.on)
+ game.key('KeyV',true);assert.equal(game.view(),'first')
+ game.train('final');assert.equal(f.flaps,2)
+ tickUntil(()=>f.y<=2,18);game.key('ArrowDown',true);run(.1);game.key('ArrowDown',false)
+ game.key('KeyS',true);tickUntil(()=>!!f.touchdown,7)
+ game.key('Space',true);tickUntil(()=>!!game.report,15)
+ assert.equal(game.report.reason,'Посадка на полосу')
+ assert(game.report.landing.descent<2.5&&game.report.axis<.5)
+ console.log('Training, liftoff station',liftoff.toFixed(0),'touchdown',f.touchdown.z.toFixed(0),'sink',f.touchdown.descent.toFixed(2),'stop',f.z.toFixed(0))
+ game.train('wind');assert(!game.report&&f.on&&f.air&&f.wind>0)
+ run(2);assert(f.z>102);game.key('ArrowUp',true)
+ tickUntil(()=>!!game.report,9)
+ assert(!f.on,'missed landing should allow retry')
+ game.pause();assert.deepEqual(files,prior,'no writes to campaign in training')
+ game.restore(campaign);assert(!game.training&&game.save('auto'),'campaign saves resume')
 }
 console.log('All routes, physics and persistence passed')

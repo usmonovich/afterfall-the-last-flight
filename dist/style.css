@@ -111,3 +111,46 @@ kbd{font:inherit;font-size:.87em;background:#1118186b;border:1px solid #ebe8db7d
 .roll p:first-child{font-family:Oswald,sans-serif;font-size:1.7em;letter-spacing:.08em}
 .roll small{display:block;color:#aab6b2;font-size:.74em;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
 .roll a{color:var(--gold)}
+
+/* The flight instruments replace the survival HUD when the engine is running. */
+#avionics,#avInfo,#avTouch,.piloting :is(#dot,#stats,#goal,#guide,#atlas,#tip,#chapter,#wet,#air){display:none}
+.piloting #avInfo{display:grid;gap:5px;top:var(--gap);left:var(--pad);font-size:12px}
+#avName{color:#ffda98;letter-spacing:.13em;text-transform:uppercase}
+#avHelp{white-space:pre}
+.piloting #avionics{display:grid;width:min(435px,95vw);bottom:var(--gap);left:50%;transform:translateX(-50%);font-variant-numeric:tabular-nums;text-shadow:0 2px 4px #0007}
+#avCue{justify-self:center;margin-bottom:9px;padding:6px 15px;background:#081415d9;color:#ffda98;font-size:13px;border-radius:5px;text-align:center}
+#avCue.alarm{background:#aa351f;color:white}
+.avBar,.avStrip{background:linear-gradient(110deg,#0b1a20ed,#0b1516e8);border:1px solid #b8d0bf5c}
+.avBar{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;padding:8px 4px 6px;border-radius:9px 9px 0 0}
+.avBar small{display:block;color:#b3cccb;font-size:10px;letter-spacing:.07em}
+.avBar b{font:700 25px/1.25 Oswald;color:#fffaed}
+.avStrip{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.08em;color:#c2dbd9;border-top:0;border-radius:0 0 9px 9px;padding:5px 20px}
+#avLoad{color:#f5cc86}
+.gyro{position:relative;justify-self:center;border-radius:50%;width:61px;aspect-ratio:1;overflow:hidden;border:2px solid #d2dcd1;box-shadow:0 0 0 3px #080c0c}
+#avBall{position:absolute;inset:-50%;background:linear-gradient(#165070,#70a8bd 49%,#fffbdf 49% 51%,#96694c 51%,#462d1a)}
+#avBall:after{content:"";position:absolute;left:42%;right:42%;top:28%;bottom:28%;background:repeating-linear-gradient(transparent 0 8px,#fff9 8px 9px)}
+.gyro em{position:absolute;left:10%;right:10%;height:3px;top:48%;background:linear-gradient(90deg,#ffbd49 36%,transparent 36% 45%,#ffbd49 45% 55%,transparent 55% 64%,#ffbd49 64%);filter:drop-shadow(0 1px 1px #000)}
+.touch.piloting #avTouch{display:flex;gap:5px;right:14px;bottom:86px}
+#avTouch button{background:#0d181dd4;border:1px solid #dddfcc77;border-radius:20px;padding:10px;font-size:12px}
+.touch.piloting #touch{right:14px;gap:5px}
+.touch.piloting #avionics{width:min(345px,44vw);left:46%;bottom:12px}
+.touch.piloting:not(.canExit) #use{display:none}
+.piloting #compass{display:block}
+@media(max-width:920px),(max-height:580px){
+ .piloting #avInfo{font-size:10px}.piloting #avHelp{display:none}
+ .piloting #compass{font-size:12px}.piloting #notice{font-size:12px;width:max-content;max-width:78%;top:13%;padding:5px 8px}
+ .avBar{padding:4px 2px}.avBar b{font-size:18px}.avBar small{font-size:9px;letter-spacing:0}
+ .gyro{width:43px}.avStrip{font-size:10px;padding:3px 12px}
+ #avCue{font-size:11px;margin-bottom:4px;padding:4px 8px}
+ .touch.piloting #touch button{height:42px;min-width:46px;font-size:12px}
+ .touch.piloting #avTouch{bottom:71px;display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:735px){
+ .piloting #avInfo{display:none}.touch.piloting #avionics{width:min(330px,94vw);left:50%;bottom:155px}
+ .touch.piloting #stick{left:10px}
+}
+@media(max-width:735px) and (orientation:landscape){
+ .touch.piloting #avionics{bottom:8px;width:44vw;left:48%}
+ .touch.piloting .avBar small{font-size:8px}.touch.piloting .avStrip{letter-spacing:0;font-size:9px}
+}
+@media(max-height:710px){nav button{min-height:0;height:5.5vh}.logo{margin-bottom:4vh}}

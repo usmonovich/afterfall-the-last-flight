@@ -88,6 +88,26 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   let x=range(188,214),z=range(27,312)
   for(let a=0;a<9;a++){let b=x+range(-.3,.9),d=z+range(-.7,.3);rod([x,.053,z],[b,.053,d],.043,0x242520);x=b;z=d}
  }
+ // Painted aiming point, return threshold and rubber traces. No random
+ // draws here, so IDs of the existing mission props do not move.
+ for(const s of [-1,1]){
+  for(let j=0;j<6;j++)stripe(201+s*(2.2+j*2.2),307,1.22,12,0xaba793)
+  for(const z of [65,257])stripe(201+s*6.4,z,2.4,13,0xd5d1be)
+  for(let j=0;j<13;j++){
+   const x=201+s*(1.23+.88*sin(j*37)),d=11+9*cos(j*.41)
+   plane('white',x,62+22*cos(j*7),.039+.05*cos(j*2.1)**2,d,.059,0x373435)
+  }
+ }
+ // Yellow taxi line, including the arc onto the southbound centre line.
+ plane('white',158,76,.15,10,.076,0xd5a837)
+ plane('white',179.5,64,29,.15,.077,0xd5a837)
+ for(let i=0;i<14;i++){
+  const bend=(x,s,a,r)=>[x+s*r*cos(a),.078,71-r*sin(a)]
+  for(const [x,s] of [[165,-1],[194,1]]){
+   const a=i*PI/28,b=(i+1)*PI/28
+   face('white',bend(x,s,a,6.91),bend(x,s,a,7.09),bend(x,s,b,7.09),bend(x,s,b,6.91),0xd5a837,1,1,[0,1,0])
+  }
+ }
  // Hangar office, movable cart, guide and fuel drums.
  for(let i of [-1,1]){
   plate(-30+i*5.5,1.9,107,.15,3.75,8,steel,true)
@@ -334,6 +354,8 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   // The right wing broke off past the second rib: its tip stays open until the new one is fitted.
   foil(face,pt,[sec(0,2.52,-1.5,1.95,.15),sec(4.19,2.57,-1.31,1.68,.12),sec(s===1?5.04:5.87,2.63,s===1?-1.178:-1.05,s===1?1.43:1.23,s===1?.1:.09)],{col:lit,cap:s===-1})
   foil(face,pt,[sec(0,1.49,3.26,1.5,.08),sec(1.95,1.56,3.75,.96,.04)],{col:lit})
+  plain(s*4.93,2.648,-.98,.11,.087,.16,s>0?[.1,2.7,.72]:[3,.09,.05])
+  plain(s*4.87,2.611,.148,.2,.065,.115,s>0?[.1,2.4,.52]:[2.7,.11,.06])
   tube([.56*s,.91,-.91],[3.88*s,2.58,-.67],.056)
   tube([.31*s,1.04,-.31],[1.16*s,.38,.26],.081)
   wheel(1.16*s,.38,.26,.35,.22)

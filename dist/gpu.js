@@ -2,6 +2,7 @@
 // sky visibility from a top-down depth map, a transparent sea with shallows and foam,
 // volumetric light, bloom and a filmic grade. The scene geometry comes from land.js batches.
 import * as T from './three.js'
+import {dashboard} from './instruments.js'
 import {splatArea} from './land.js'
 import {body,bowParts,bowPlace} from './hero.js'
 import {species,creature,animate} from './beasts.js'
@@ -36,7 +37,7 @@ export function sunlight(hour,storm=0,flash=0){
 
 const HEAD=`
 uniform vec3 lightDir,sunDir,lightColor,skyAmb,groundAmb,front;
-uniform float tick,fire,warm,lamp,day,rays,night,submerged,coast,storm,flash;
+uniform float tick,fire,warm,lamp,day,rays,night,submerged,coast,storm,flash,airView;
 uniform sampler2D nearMap,farMap,topMap,skyTex,skyA,skyB;
 uniform vec4 skyRot;uniform vec2 skyRange;uniform vec3 skyTint;
 uniform mat4 nearMatrix,farMatrix,topMatrix;
@@ -181,7 +182,7 @@ export function graphics(g){
  let q=settings.q,shadowSize=sizes[q]||2048
  const near=depthTarget(shadowSize),far=depthTarget(shadowSize),top=depthTarget(2048)
  const uni={lightDir:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},lightColor:{value:new T.Vector3()},skyAmb:{value:new T.Vector3()},groundAmb:{value:new T.Vector3()},front:{value:new T.Vector3()},
-  tick:{value:0},coast:{value:0},storm:{value:0},flash:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
+  tick:{value:0},airView:{value:0},coast:{value:0},storm:{value:0},flash:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
   nearMap:{value:near.depthTexture},farMap:{value:far.depthTexture},topMap:{value:top.depthTexture},skyTex:{value:maps.sky},skyA:{value:blank},skyB:{value:blank},skyRot:{value:new T.Vector4()},skyRange:{value:new T.Vector2(1,1)},skyTint:{value:new T.Vector3(.3,.35,.4)},aoMap:{value:contact},
   nearMatrix:{value:new T.Matrix4()},farMatrix:{value:new T.Matrix4()},topMatrix:{value:new T.Matrix4()},shadowInfo:{value:new T.Vector4(1/shadowSize,1/shadowSize,200,260)}}
 
@@ -375,7 +376,8 @@ export function graphics(g){
    }
    if(submerged>.5)col=underwater(col,ray,depth);
    else{
-    float haze=1.-exp(-(.0024+.011*storm)*max(0.,depth-3.)-.000014*depth*depth);
+    float path=depth*mix(1.,.36,airView);
+    float haze=1.-exp(-(.0024+.006*storm)*max(0.,path-3.)-.000014*path*path);
     haze*=1.-.55*smoothstep(8.,40.,pos.y);
     col=mix(col,fogTint(dir),haze);
     col+=inscatter(ray,depth)*sky;
@@ -563,7 +565,7 @@ export function graphics(g){
  const ready=Promise.all([skyInfo,scanned]).then(()=>Promise.all(pending))
 
  // Sea surface with refraction tint from the analytic sea floor, foam and reflections.
- const sea=new T.Mesh(new T.CircleGeometry(430,96).rotateX(-PI/2),new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,side:T.DoubleSide,
+ const sea=new T.Mesh(new T.CircleGeometry(1150,96).rotateX(-PI/2),new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,side:T.DoubleSide,
   vertexShader:HEAD+`void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
   fragmentShader:COMMON+`
   float shore(float x){return -18.-3.2*sin(x*.128)-1.4*sin(x*.38);}
@@ -583,6 +585,12 @@ export function graphics(g){
    float bed=floorAt(pos.xz),depth=-.48-bed;
    if(depth<.005)discard;
    vec2 g=waves(pos.xz,tick)*clamp(30./dist,.15,1.)*(1.+1.4*storm);
+   // Long, low swells keep the ocean moving even after the ripples
+   // fall below a pixel. No additional textures or reflection pass.
+   if(airView>.0){
+    vec2 phase=vec2(dot(pos.xz,vec2(.19,.074)),dot(pos.xz,vec2(-.042,.37)));
+    g+=airView*vec2(.024,.013)*cos(phase+tick*vec2(.82,1.05)+.45*sin(phase.yx));
+   }
    vec3 n=normalize(vec3(-g.x,1.,-g.y));
    if(submerged>.5){
     // From below: the sky shows through a bright window overhead, elsewhere the surface mirrors the sea.
@@ -606,10 +614,11 @@ export function graphics(g){
    foam*=smoothstep(.2,.75,hash(floor(pos.xz*9.))*.4+.6*sin(pos.x*7.+tick)*sin(pos.z*6.3-tick*1.3)*.5+.5);
    col=mix(col,(skyAmb+lightColor*vis)*.92,foam*.85);
    alpha=clamp(max(alpha,foam*.9)+fres*.4,0.,1.);
-   float haze=1.-exp(-(.0024+.011*storm)*max(0.,dist-3.)-.000014*dist*dist);
+   float viewDist=dist*mix(1.,.36,airView);
+   float haze=1.-exp(-(.0024+.006*storm)*max(0.,viewDist-3.)-.000014*viewDist*viewDist);
    col=mix(col,fogTint(dir),haze);
    col+=inscatter(ray,dist);
-   gl_FragColor=vec4(col,alpha*smoothstep(430.,330.,dist));
+   gl_FragColor=vec4(col,alpha*(1.-smoothstep(mix(330.,820.,airView),mix(430.,1100.,airView),dist)));
   }`}))
  sea.position.y=-.48;sea.frustumCulled=false;sea.renderOrder=5;scene.add(sea)
  // Rain: streaks falling with the wind in a box that travels with the camera. A drop is hidden
@@ -653,7 +662,7 @@ export function graphics(g){
    const it=m.userData.item
    m.material=m.userData.depth
    const group=m.userData.group
-   m.visible=it?it.active&&!it.skinned&&!group.dynamic:!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
+   m.visible=it?it.active&&!it.skinned&&!group.dynamic&&(!g.cam?.flying||target===near||!it.craft):!group.aerial&&!group.hide&&!group.dynamic&&!group.interior&&!group.rotor&&filter(group)
    if(it){m.position.copy(it.pos);m.rotation.set(it.tilt||0,it.rot,it.roll||0,'YXZ')}
   }
   for(const m of heroParts())m.material=m.userData.depth
@@ -745,7 +754,9 @@ export function graphics(g){
   const lit=smooth(-.12,.28,e),bright=.0045+.3*lit*lit+.06*smooth(.3,.74,e)
   uni.skyTint.value.set(...mix3([.55,.72,1.25],[1,1,1],smooth(-.1,.1,e)).map(v=>v*bright))
  }
- let farCenter=null,farSun=null,farFront=null,frame=0
+ let farCenter=null,farSun=null,farFront=null,frame=0,nextPanel=0,lastAir=false
+ // Refresh the cockpit texture only when it can actually be seen.
+ const gauge=maps.dashOn.image.getContext('2d')
  const center=new T.Vector3()
  function absDeck(cam){
   if(Math.abs(cam.x-8)>5||cam.z<140||cam.z>206||cam.y<4.4)return 0
@@ -753,6 +764,12 @@ export function graphics(g){
  }
  function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
+  const airborne=cam.flying&&cam.y>8
+  if(cam.dials&&g.t>=nextPanel){
+   dashboard(gauge,true,cam.dials);maps.dashOn.needsUpdate=true;nextPanel=g.t+.105
+  }
+  uni.airView.value=cam.flying?smooth(3,26,cam.y):0
+  if(lastAir!==airborne){farCenter=null;lastAir=airborne}
   const step=min(.1,max(0,g.t-lastHero));placeHero(cam.hero,step);placeCrowd(cam.crowd,step);lastHero=g.t
   placeHerd(g.t)
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
@@ -767,24 +784,28 @@ export function graphics(g){
   ahead.normalize()
   center.set(cam.x,cam.y,cam.z).addScaledVector(ahead,12)
   // Distant cascade follows the player in steps; near cascade every frame.
-  if(!farCenter||farFront.dot(ahead)<.48||farCenter.distanceToSquared(camera.position)>196||farSun.angleTo(L.key)>.004||g.snap){
+  if(!farCenter||farFront.dot(ahead)<.48||farCenter.distanceToSquared(camera.position)>(airborne?1156:196)||farSun.angleTo(L.key)>.004||g.snap){
    farCenter=camera.position.clone();farSun=L.key.clone();farFront=ahead.clone()
    const c2=camera.position.clone().addScaledVector(ahead,70)
-   uni.farMatrix.value.copy(aim(c2,130,shadowSize))
-   renderDepth(far,lightCam,gr=>!gr.fine)
+   if(airborne)c2.y=10
+   uni.farMatrix.value.copy(aim(c2,airborne?190:130,shadowSize))
+   renderDepth(far,lightCam,gr=>!gr.fine&&(!airborne||!gr.room&&gr.mat!=='spray'&&!gr.scanned))
   }
   const reach=q<2?22:30
   uni.nearMatrix.value.copy(aim(center,reach,shadowSize))
-  renderDepth(near,lightCam,gr=>gr.bounds.center.distanceTo(center)<gr.bounds.radius+reach*1.5&&(!gr.fine||gr.bounds.center.distanceTo(camera.position)<gr.bounds.radius+14))
+  renderDepth(near,lightCam,gr=>gr.bounds.center.distanceToSquared(center)<(gr.bounds.radius+reach*1.5)**2&&(!gr.fine||gr.bounds.center.distanceToSquared(camera.position)<(gr.bounds.radius+14)**2))
   const deck=absDeck(cam)
   const nearRange=[9,13,19,25,31,42][q],farRange=[110,140,170,210,260,340][q]
   for(const m of meshes){
    const {item,group}=m.userData
    if(item){m.visible=item.active&&!item.skinned&&(!group.dynamic||!!cam.flags?.[group.dynamic]===group.powered);m.position.copy(item.pos);m.rotation.set(item.tilt||0,item.rot,item.roll||0,'YXZ');continue}
+   if(group.aerial&&!cam.flying||airborne&&(group.room||group.interior||group.fine&&cam.y>42)){m.visible=false;continue}
    if(g.room&&group.room!==g.room){m.visible=false;continue}
    if(group.rotor){m.visible=true;m.rotation.z=cam.spin||0;continue}
    if(group.hide||group.interior&&!(deck&group.interior)||group.dynamic&&!!cam.flags?.[group.dynamic]!==group.powered){m.visible=false;continue}
-   const limit=group.bounds.radius+min(sub?60:1e9,group.range?.[q]??(group.fine?nearRange:farRange))
+   const landmark=cam.flying&&(group.forest&&airborne||group.aerial||group.mat==='asphalt'||group.mainland&&!group.fine)
+   const range=group.range?.[q]??(group.fine?nearRange:farRange)
+   const limit=group.bounds.radius+(landmark?945:sub?min(60,range):airborne&&group.scanned?min(85,range):range)
    m.visible=group.bounds.center.distanceToSquared(camera.position)<limit*limit
   }
   // Centre the sea ahead of the camera: an object exactly under a level camera projects to w=0.
