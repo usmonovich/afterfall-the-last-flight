@@ -176,8 +176,26 @@ export async function create(opts,load,ui,audio){
  const covered=()=>seated||cabins.some(([a,b])=>abs(cam.x-a)<2.9&&abs(cam.z-b)<2.9&&cam.y>.6&&cam.y<3.7)||
   shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.8||
   cam.x>-60&&cam.x<76&&cam.z>98&&cam.z<254||cam.x>145&&cam.x<171&&cam.z>79&&cam.z<101
+ // The last flight crosses a squall line over the sea, and the final to «Маяк» is flown in light
+ // rain with a gusty north wind that drifts the Aurora south of the centre line (+z).
+ const crosswind=()=>state.flags.depart&&!state.flags.arrive&&fly.f.on&&fly.f.air&&fly.f.x>MAIN.west
+ const gust=()=>1+.6*sin(t*.7)+.3*sin(t*1.9+1)
+ function seaWeather(){
+  if(ending>=0){
+   const level=smoothstep(4,10,ending)*(1-smoothstep(17,23,ending))
+   cam.storm=level;cam.indoor=false
+   if(level>.5&&t>bolt){bolt=t+2.5+Math.random()*4;flashAt=t;thunderAt=t+.4+Math.random()*1.5}
+   const e=t-flashAt
+   cam.flash=e<0?0:(e<.07?1:e<.15?.2:e<.22?.75:e<1?.6*Math.exp(-(e-.22)*7):0)*level
+   if(thunderAt&&t>thunderAt){thunderAt=0;audio.effect('thunder',.5+.5*level)}
+   return true
+  }
+  if(crosswind()){cam.storm=.3;cam.flash=0;cam.indoor=false;return true}
+  return false
+ }
  function weather(dt){
   const s=state
+  if(seaWeather())return
   if(sock.active){swing+=dt;sock.rot=.22*sin(swing*.6)+.07*sin(swing*1.9)+(cam.storm||0)*.4*sin(swing*3.1)}
   if(!(s.storm>=0)){
    cam.storm=cam.flash=0;cam.indoor=false
@@ -695,7 +713,7 @@ export async function create(opts,load,ui,audio){
   if(seated&&fly.f.on){
    focus={task:'unseat',name:'Заглушить двигатель'}
    const f=fly.f,kmh=Math.round(f.u*3.6),alt=Math.round(max(0,fly.height()))
-   ui.tip('Газ '+Math.round(f.throttle*100)+'%    ·    '+kmh+' км/ч    ·    Высота '+alt+' м'+(f.air?'    ·    '+(f.climb>=0?'+':'')+f.climb.toFixed(1)+' м/с':'')+'<br>W/S  Газ    ·    A/D  Руль    ·    ↑ ↓  Нос вниз / вверх    ·    ← →  Крен    ·    Пробел  Тормоз    ·    V  Вид    ·    '+(f.air||f.u>.6?'E  Заглушить после остановки':'E  Заглушить'),false)
+   ui.tip('Газ '+Math.round(f.throttle*100)+'%    ·    '+kmh+' км/ч    ·    Высота '+alt+' м'+(f.air?'    ·    '+(f.climb>=0?'+':'')+f.climb.toFixed(1)+' м/с':'')+(crosswind()?'    ·    Ветер северный '+Math.round(gust()*3.5)+' м/с, ось '+(f.z>MAIN.runway.z?'слева ':'справа ')+abs(f.z-MAIN.runway.z).toFixed(0)+' м':'')+'<br>W/S  Газ    ·    A/D  Руль    ·    ↑ ↓  Нос вниз / вверх    ·    ← →  Крен    ·    Пробел  Тормоз    ·    V  Вид    ·    '+(f.air||f.u>.6?'E  Заглушить после остановки':'E  Заглушить'),false)
    return
   }
   if(seated){
@@ -809,13 +827,13 @@ export async function create(opts,load,ui,audio){
   const f=fly.f,A=MAIN.approach,R=MAIN.runway
   Object.assign(f,{on:true,x:A.x,z:R.z,y:R.y+A.y,rot:-Math.PI/2,tilt:-.03,roll:0,u:36,sink:0,throttle:.4,air:true,touched:false,turned:0,last:''})
   landed=false;look.yaw=0;look.pitch=-.06
-  ui.notice('121,5: «Аврора», вижу вас. Полоса 09 свободна, ветер западный, слабый. Заходите с прямой',5200)
+  ui.notice('121,5: «Аврора», вижу вас. Полоса 09 свободна. Ветер северный, четыре метра, порывы до семи, слабый дождь. Сносит к югу, держите ось',5200)
  }
  // Leaving the Aurora on the mainland runway: it stays where it stopped.
  function disembark(){
   const f=fly.f;f.on=false;f.u=f.throttle=0;seated=false;landed=false;cam.roll=0
   cam.x=f.x+1.5;cam.z=f.z+5.5;cam.yaw=Math.PI;cam.pitch=-.05;floor=height=terrain(cam.x,cam.z);grounded=true
-  ui.notice('Двигатель затих. К северу, у вышки, горит костёр и стоят палатки',4000)
+  ui.notice('Двигатель затих. К югу, у вышки, горит костёр и стоят палатки',4000)
   move(0);inspect();save()
  }
  // The last minute of the game: the controls let go, the Aurora settles on course 090 over the
@@ -831,6 +849,9 @@ export async function create(opts,load,ui,audio){
   f.tilt+=(want-f.tilt)*min(1,dt*1.2)
   f.u+=(52-f.u)*min(1,dt*.5);f.throttle+=(.82-f.throttle)*min(1,dt);f.climb=sin(f.tilt)*f.u
   f.x+=-sin(f.rot)*f.u*dt;f.z+=-cos(f.rot)*f.u*dt;f.y+=sin(f.tilt)*f.u*dt
+  const rough=cam.storm||0;f.roll+=rough*(.5*sin(ending*2.3)+.35*sin(ending*5.7+1))*dt;f.y+=rough*.9*sin(ending*3.1)*dt
+  if(ending-dt<5&&ending>=5)ui.notice('Впереди грозовой фронт. Автопилот держит курс 090, болтанка',3600)
+  if(ending-dt<19&&ending>=19)ui.notice('Фронт позади. Над водой проясняется',3000)
   const k=clamp(ending/(ENDING-6),0,1);cam.coast=k*k*(3-2*k)
   if(ending>ENDING-3.2)ui.fade(clamp((ending-(ENDING-3.2))/3,0,1))
   if(ending>=ENDING){approach();return}
@@ -858,6 +879,7 @@ export async function create(opts,load,ui,audio){
   const input={throttle:(+!!keys.KeyW-!!keys.KeyS)-stick.y*(f.air?0:1),steer:(+!!keys.KeyA-!!keys.KeyD),
    pitch:(+!!keys.ArrowDown-!!keys.ArrowUp)+(f.air?stick.y:0),bank:(+!!keys.ArrowLeft-!!keys.ArrowRight)-(f.air?stick.x:0),brake:!!keys.Space}
   if(!f.air)input.steer-=stick.x
+  if(crosswind())f.z+=gust()*dt
   const was=f.air,event=fly.step(dt,input)
   if(event==='crash'){
    const why={hard:'Слишком жёсткое касание.',water:'«Аврора» ушла в воду.',ground:'Удар о землю.',solid:'Столкновение с препятствием.'}[f.last]||'Авария.'

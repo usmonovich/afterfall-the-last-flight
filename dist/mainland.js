@@ -10,7 +10,7 @@ export const MAIN={
  apron:{x0:2650,x1:2840,z0:138,z1:206},
  tower:{x:2668,z:176},
  hangar:{x:2800,z:186,w:40,d:30,h:10},
- camp:{x:2718,z:214},                       // the survivors' tents and fire, north of the apron
+ camp:{x:2718,z:214},                       // the survivors' tents and fire, south of the runway, past the apron
  approach:{x:2060,y:36},                     // where the last flight hands the controls back
  centre:{x:2780,z:100}
 }
