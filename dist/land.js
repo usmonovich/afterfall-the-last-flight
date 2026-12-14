@@ -321,6 +321,25 @@ export function world(tex,progress){
    radius=.2;plain(0,0,0,.46,.18,.3,0xc8621f);plain(0,.092,0,.4,.012,.24,0xa9541c)
    for(const k of [-.12,.12])plain(k,.03,.152,.05,.07,.012,0x23262a);rod([-.08,.1,0],[.08,.1,0],.012,0x23262a)
   }
+  else if(type==='note'){radius=.03;plain(0,0,0,.15,.006,.2,0xf0ead8);for(let j=0;j<5;j++)plain(-.01,.004,-.06+j*.03,.11,.001,.005,0x2f3d6a)}
+  else if(type==='clutter'){
+   // Scattered planks, a tipped toolbox, rags and a coil of hose on the hangar floor.
+   radius=.5
+   for(const [x,z,a,l,y] of [[-.9,.2,.3,2.1,.03],[-.5,-.4,-.5,1.6,.06],[.6,.5,1.2,1.8,.03],[1.4,-.6,.1,1.2,.03],[-1.6,-.9,.9,1.5,.03],[-.2,1.1,-.2,2.2,.03]]){
+    const c=Math.cos(a),n=Math.sin(a),w=.11,P=(u,v,h)=>[x+c*u-n*v,h,z+n*u+c*v]
+    face('wood',P(-l/2,-w,y+.03),P(l/2,-w,y+.03),P(l/2,w,y+.03),P(-l/2,w,y+.03),[.95,.8,.62])
+    for(const v of [-w,w])face('wood',P(-l/2,v,y-.03),P(l/2,v,y-.03),P(l/2,v,y+.03),P(-l/2,v,y+.03),[.7,.58,.45])
+   }
+   box(-1.1,.22,-.35,.6,.44,.5,[.55,.42,.3],'wood');box(-1.05,.5,-.3,.5,.12,.42,[.5,.38,.27],'wood')
+   box(.1,.16,-.15,.62,.3,.3,[.75,.2,.14],'white');box(.42,.04,.15,.28,.05,.12,[.3,.31,.33],'white')
+   for(let j=0;j<3;j++)plain(-1.3+j*.5,.015,.9-j*.3,.4,.02,.3,[0x6b6358,0x4f5a5c,0x7a6a55][j])
+   for(let j=0;j<8;j++){const a=j*TAU/8,b=(j+1)*TAU/8;beam([1.9+.35*cos(a),.04,.6+.35*sin(a)],[1.9+.35*cos(b),.04,.6+.35*sin(b)],.035,[.15,.15,.14],'white',5)}
+  }else if(type==='toolboard'){
+   // A pegboard with the tools hung back in their places.
+   radius=.5
+   plain(0,0,0,.04,1.1,1.8,0x8a7a5e)
+   for(const [y,z,h,w,c] of [[.25,-.6,.5,.05,0x5c6066],[.2,-.3,.42,.06,0x6a6e72],[.18,0,.36,.04,0x9a3a28],[.22,.3,.46,.05,0x5c6066],[.15,.6,.3,.09,0x2d4f7a],[-.3,-.45,.25,.4,0x4a4c4e],[-.32,.3,.2,.55,0x7a5a36]])plain(-.05,y,z,.04,h,w,c)
+  }
   else if(type==='letter'){radius=.03;plain(0,0,0,.21,.006,.15,0xe8dcc0);plain(.03,.004,.01,.12,.001,.006,0x6b6a66);plain(.02,.004,-.02,.14,.001,.006,0x6b6a66)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}

@@ -100,6 +100,8 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   for(let i of [-1,1])plate(x+i*1.25,.49,z,.17,.92,1.2,steel,true)
   for(let i=0;i<3;i++){beam([x+2.5,.04,z+i],[x+2.5,1.16,z+i],.44,white,'rust',14);collide(x+2.5,.6,z+i,.87,1.15,.87)}
  }
+ // Hangar B workshop (episode 13): clutter on the floor until it is cleared, then tools on the wall.
+ prop('Хлам в мастерской',164.5,.02,81.6,'clutter');prop('Инструменты на стене',171.55,1.55,84.5,'toolboard')
  function wheel(x,y,z,r,w){
   beam([x-w/2,y,z],[x+w/2,y,z],r,0x141517,'white',18)
   beam([x-w*.53,y,z],[x+w*.53,y,z],r*.58,paint,'tin',12)
@@ -176,6 +178,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   }
   plate(0,5.8,-32.2,3.98,.98,.61,steel,true)
   label('panel',0,6.22,-31.85,3.63,1.04);prop('Бортовой журнал',.14,6.324,-31.9,'book')
+  prop('Записка пассажира',.35,5.285,22.1,'note')
   collide(0,7.2,-32.58,6.4,4,.29);collide(0,7.38,23.76,6.6,5,.48)
   for(let k=0;k<2;k++){
    let y=k?7.9:5.29

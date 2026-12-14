@@ -70,11 +70,11 @@ export async function create(opts,load,ui,audio){
  ['tracks','Осмотреть следы',.6,-.6,1.8],['mend','Заделать щели ветками',-19.4,33,1.8],
  ['sign:claw','Осмотреть сухой ствол',-12,20,1.9],['sign:feathers','Осмотреть перья',-8.5,47,1.7],['sign:paws','Осмотреть отпечатки в грязи',-13.5,33.3,1.7],
  ['larder','Ящик для припасов',-17.35,35.6,1.45],
- ['windsock','Поднять ветроуказатель',181,20,2.2],['forecast','Посмотреть на барометр',7.75,8,1.35]
+ ['windsock','Поднять ветроуказатель',181,20,2.2],['workshop','Навести порядок в мастерской',164.5,81.6,2.3],['forecast','Посмотреть на барометр',7.75,8,1.35]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
- for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Хлам в мастерской')it.fixture='!workshop';if(it.name==='Инструменты на стене')it.fixture='workshop';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
  const bobber=items.find(it=>it.gear)
  items.filter(it=>it.type==='can').forEach((it,i)=>it.part='fuel'+i)
  // Bow and arrows: eight arrow models reused for the quiver, the nocked arrow and arrows in flight
@@ -105,7 +105,7 @@ export async function create(opts,load,ui,audio){
  const books=['meteo','warehouse','archive','guide','form','flight']
  items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
  items.filter(it=>it.type==='letter').forEach((it,i)=>{it.record='letter'+i})
- for(const it of items)if(it.type==='case')it.record='sunken'
+ for(const it of items)if(it.type==='case')it.record='sunken';else if(it.type==='note')it.record='passenger'
  for(const it of items)if(it.type==='plant')it.study=flora.find(f=>f[1]===it.name)[0]
  // A diary page of the main story, or of a side episode.
  const page=code=>pages[code]??sidePages[code]
@@ -432,6 +432,10 @@ export async function create(opts,load,ui,audio){
     mark('windsock');for(const it of items)if(it.fixture?.endsWith('windsock'))it.active=fixed(it)
     audio.effect('wood',.6);save();ui.read('Ветроуказатель',sidePages.windsock);return
    }
+   if(q==='workshop'){
+    mark('workshop');for(const it of items)if(it.fixture?.endsWith('workshop'))it.active=fixed(it)
+    audio.effect('wood',.8);save();ui.read('Мастерская',sidePages.workshop);return
+   }
    if(q==='inspect'){mark('inspect');audio.effect('card',.3);save();ui.read('После посадки',sidePages.inspect);return}
    if(q==='forecast'){mark('forecast');audio.effect('card',.3);save();ui.read('Барометр',sidePages.forecast);return}
    if(q==='larder'){
@@ -698,6 +702,7 @@ export async function create(opts,load,ui,audio){
    if((task==='refuel'||task==='pack')&&(state.flags[task]||!state.flags.landing))continue
    if((task==='tracks'||task==='mend')&&state.flags[task])continue
    if((task.startsWith('sign:')||task==='windsock')&&state.flags[task])continue
+   if(task==='workshop'&&(state.flags.workshop||!state.flags.aurora))continue
    if(task==='forecast'&&(state.flags.forecast||!state.flags.landing))continue
    if(task==='aurora'&&state.flags.landing&&!state.flags.inspect){task='inspect';name='Осмотреть «Аврору» после полёта'}
    if(task==='larder'){const st=larder(),n=st.berries+st.fish+st.meat,c=state.berries+state.fish+state.meat;name=c?'Сложить еду в ящик · с собой '+c:n?'Взять порцию из ящика · в ящике '+n:'Ящик для припасов · пусто'}
@@ -757,6 +762,8 @@ export async function create(opts,load,ui,audio){
    if(cam.under)for(const f of land.swimmers)if(f.active&&hyp(f.pos.x-cam.x,f.pos.y-cam.y,f.pos.z-cam.z)<(f.type==='shark'?18:8))meet(f.type,f.name)
    if(Object.keys(s.flags).filter(k=>k.startsWith('seen:')).length>=5)mark('watch','Пять видов животных в атласе природы')
    if(grounded&&standing?.peak)mark('ridge','Вершина каменной гряды. Отсюда видно лагерь')
+   if(!s.flags.hangarb&&!seated&&cam.x>144.6&&cam.x<171.4&&cam.z>78.6&&cam.z<101.4&&height<3){mark('hangarb');save();ui.notice(sidePages.hangarb,4200)}
+   if(!s.flags.upper&&floor>7.6&&cam.z>143&&cam.z<200&&abs(cam.x-8)<3.2){mark('upper');save();ui.read('Верхняя палуба',sidePages.upper)}
    if(!s.flags.glade&&hyp(cam.x+44,cam.z-44.5)<7.5&&!seated){mark('glade');save();ui.read('Скрытая поляна',sidePages.glade)}
    if(s.flags.tracks&&!s.flags.herd&&zoo.list.some(b=>b.type==='deer'&&b.seen&&!b.down)){mark('herd');save();ui.read('Хозяева леса',sidePages.herd)}
   }
