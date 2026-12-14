@@ -5,7 +5,7 @@ import {textures,world,terrain,shore,paths,cabins,clamp,sin,cos,hyp,max,min,abs,
 import {renderer} from './render.js'
 import {fauna,WATER} from './fauna.js'
 import {wild,huntable} from './wild.js'
-import {species} from './story.js'
+import {species,flora} from './story.js'
 import {flight,onRunway,RUNWAY} from './flight.js'
 export async function create(opts,load,ui,audio){
  const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
@@ -93,6 +93,7 @@ export async function create(opts,load,ui,audio){
  items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
  items.filter(it=>it.type==='letter').forEach((it,i)=>{it.record='letter'+i})
  for(const it of items)if(it.type==='case')it.record='sunken'
+ for(const it of items)if(it.type==='plant')it.study=flora.find(f=>f[1]===it.name)[0]
  // A diary page of the main story, or of a side episode.
  const page=code=>pages[code]??sidePages[code]
  const id=it=>it===shelter?'shelter':it.type+'@'+it.root.toArray().map(n=>n.toFixed(2)).join(',')
@@ -379,6 +380,14 @@ export async function create(opts,load,ui,audio){
    const code=it.record;mark(code);if(code==='sunken'){it.active=false;held=focus=null}
    if(/^letter/.test(code)&&[0,1,2].every(i=>state.flags['letter'+i]))ui.notice('Все три письма прочитаны · Эпизод «Мёртвый город»',2600)
    save();ui.read(code==='sunken'?'Ящик со дна':it.name,page(code));return
+  }
+  else if(it.study){
+   const f='flora:'+it.study
+   if(state.flags[f])return ui.notice(it.name+' уже описан в атласе · N',1800)
+   state.flags[f]=true;audio.effect('card',.3)
+   const n=flora.filter(([k])=>state.flags['flora:'+k]).length
+   if(n>=flora.length){mark('botany');save();ui.read('Растения острова',sidePages.botany);return}
+   ui.notice('Атлас природы, растения: '+it.name.toLowerCase()+' · '+n+' / '+flora.length,2400);save();inspect();return
   }
   else if(it.type==='herb'){
    it.active=false;held=focus=null;state.herbs=(state.herbs||0)+1;state.health=min(100,state.health+8);audio.effect('wood',.25)
@@ -677,7 +686,7 @@ export async function create(opts,load,ui,audio){
    held.rot=-cam.yaw+.35+roll;held.tilt=cam.pitch;held.roll=0
   }
   const bowTip='ЛКМ  Натянуть и выстрелить    ·    Стрелы '+(state.arrows||0)+'    ·    Ctrl  Красться    ·    T  Убрать лук'
-  const msg=bowOut&&!focus?bowTip:held?'G  Положить    ·    ЛКМ  Бросить    ·    R  Повернуть'+(held.type==='log'?'    ·    F  В рюкзак':''):!focus?'':focus.task?'E  '+focus.name:focus.record?'E  Читать · '+focus.name:'E  Взять · '+focus.name+(focus.type==='log'?'    ·    F  В рюкзак':'')
+  const msg=bowOut&&!focus?bowTip:held?'G  Положить    ·    ЛКМ  Бросить    ·    R  Повернуть'+(held.type==='log'?'    ·    F  В рюкзак':''):!focus?'':focus.task?'E  '+focus.name:focus.record?'E  Читать · '+focus.name:focus.study?(state.flags['flora:'+focus.study]?'Описано · ':'E  Описать · ')+focus.name:'E  Взять · '+focus.name+(focus.type==='log'?'    ·    F  В рюкзак':'')
   ui.tip(msg,!!held)
  }
  function survive(dt){
