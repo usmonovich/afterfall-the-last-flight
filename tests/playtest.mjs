@@ -23,6 +23,7 @@ function move(x,z){let d=Math.hypot(x-cam.x,z-cam.z);cam.yaw=Math.atan2(x-cam.x,
 run()
 import {initial,get,put,latest,validate} from '../dist/saves.js'
 import {chapter,mission} from '../dist/story.js'
+import {survivors} from '../dist/mainland.js'
 const files=new Map()
 globalThis.localStorage={setItem:(k,v)=>files.set(k,v),getItem:k=>files.get(k)}
 const warp=(x,z,ground=0)=>{game.restore({...game.snapshot(),x,z,ground});run(.22)}
@@ -145,6 +146,12 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  action();assert(!game.seated()&&!F.on,'out of the Aurora');assert(Math.abs(cam.x-F.x)<3,'next to the Aurora')
  move(2718,206);run(.5);assert(game.state.flags.reunite,'met the survivors '+cam.x.toFixed(0)+' '+cam.z.toFixed(0));assert.equal(credits,1,'credits shown')
  assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
+ // Talk to each of the three survivors round the fire.
+ for(const p of survivors){
+  const dx=2718-p.x,dz=206-p.z,d=Math.hypot(dx,dz);move(p.x+dx/d*1.7,p.z+dz/d*1.7);cam.yaw=Math.atan2(p.x-cam.x,cam.z-p.z);run(.1)
+  assert.match(tip,new RegExp('Поговорить: '+p.name),tip);action();run(.6)
+ }
+ assert(game.state.flags.survivors,'talked to everyone')
  game.restore(game.snapshot());run(.2);assert(F.x>2600&&!F.on,'the Aurora waits on the mainland after loading')
  // The Aurora takes the player back to the island.
  move(F.x,F.z+4.5);assert.match(tip,/обратно на остров/,tip);action();assert(cam.x<200&&!game.seated(),'back in hangar B')

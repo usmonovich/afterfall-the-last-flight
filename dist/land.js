@@ -2,7 +2,7 @@ import {dashboard} from './instruments.js'
 import {airport} from './airport.js'
 import {airlinerLivery,auroraLivery,foil} from './craft.js'
 import * as T from './three.js'
-import {MAIN,coastX,mainlandHeight} from './mainland.js'
+import {MAIN,coastX,mainlandHeight,survivors} from './mainland.js'
 export const TAU=2*Math.PI,sin=Math.sin,cos=Math.cos,max=Math.max,min=Math.min,abs=Math.abs,hyp=Math.hypot,clamp=(x,l=0,h=1)=>max(l,min(x,h))
 let seed=625
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -1058,6 +1058,7 @@ export function world(tex,progress){
    face('wood',P(-l/2,-w,0),P(-l/2,w,0),P(-l/2,0,ht),null,mul(col,.85));face('wood',P(-l/2,w,0),P(-l/2,-w,0),P(-l/2,0,ht),null,mul(col,.85))
    collide(x,Y+1,z,3.6,2,3.6)
   }
+  for(const p of survivors)collide(p.x,Y+.9,p.z,.6,1.8,.6)
   tent(C.x-10,C.z+7,.3,[.62,.62,.44]);tent(C.x+1,C.z+11,-.1,[.55,.6,.48]);tent(C.x+11,C.z+6,-.5,[.66,.6,.46])
   for(let j=0;j<10;j++){const a=j*TAU/10;stone(C.x+cos(a)*.95,Y+.12,C.z+sin(a)*.95,.22,.16,.2,[.62,.6,.56])}
   for(let j=0;j<4;j++){const a=j*1.6;beam([C.x+cos(a)*.6,Y+.1,C.z+sin(a)*.6],[C.x-cos(a)*.15,Y+.35,C.z-sin(a)*.15],.07,[.3,.22,.16],'log',5)}

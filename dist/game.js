@@ -487,6 +487,11 @@ export async function create(opts,load,ui,audio){
     else if(state.flags.theory&&!state.flags.instruments){mark('instruments');save();ui.read('Урок по приборам',sidePages.instruments)}
     return
    }
+   if(q==='talk'){
+    const i=it.who;state.flags['talk'+i]=true
+    if(survivors.every((p,k)=>state.flags['talk'+k]))mark('survivors')
+    audio.effect('card',.25);save();ui.read(survivors[i].name,sidePages['talk'+i]);return
+   }
    if(q==='flyback'){stopFlight('Обратный перелёт занял три с лишним часа. «Аврора» снова в ангаре B');return}
    if(q==='unseat'&&fly.f.on){
     if(fly.f.air||fly.speed()>.6)return ui.notice('Сначала останови самолёт: убери газ (S) и держи тормоз (Пробел)',2000)
@@ -721,6 +726,12 @@ export async function create(opts,load,ui,audio){
    if(state.flags.engine){ui.tip((allClear()?'E  Запустить двигатель и вырулить    ·    F  Выйти':'Полоса ещё в завалах    ·    E  Выйти')+(state.flags.landing?'    ·    R  Радио':''),false);return}
    const text=motorTime?'Идёт проверка    ·    E  Выйти':state.flags.repair&&!state.flags.engine?'E  Запустить двигатель    ·    F  Выйти':'E  Выйти    ·    '+(state.flags.repair?'R  Повторить запуск':'Осмотр кабины')
    ui.tip(text,false);return
+  }
+  if(!seated&&state.flags.reunite&&cam.x>MAIN.west){
+   const S=sin(cam.yaw),C=-cos(cam.yaw)
+   let who=-1,near=3.1
+   survivors.forEach((p,i)=>{const dx=p.x-cam.x,dz=p.z-cam.z,d=hyp(dx,dz);if(d<near&&(dx*S+dz*C)/max(d,.01)>.6){near=d;who=i}})
+   if(who>=0){focus={task:'talk',name:'Поговорить: '+survivors[who].name,who};ui.tip('E  '+focus.name,false);return}
   }
   if(!seated&&!fly.f.on&&fly.f.x>MAIN.west&&hyp(cam.x-fly.f.x,cam.z-fly.f.z)<5.5){focus={task:'flyback',name:'Улететь на «Авроре» обратно на остров'};ui.tip('E  '+focus.name,false);return}
   if(riding){focus={task:'dismount',name:'Слезть с велосипеда'};ui.tip('E  Слезть    ·    W/S  Педали и тормоз    ·    A/D  Руль    ·    Shift  Быстрее    ·    R  Звонок',false);return}
@@ -1007,6 +1018,11 @@ export async function create(opts,load,ui,audio){
   if(bowOut&&height<WATER-.35){bowOut=drawing=false}
   if(ending<0)cam.coast=(fly.f.on?fly.f.x:cam.x)>MAIN.west-300?1:0
   cam.crowd=hyp(cam.x-MAIN.camp.x,cam.z-MAIN.camp.z)<420?crowd:null
+  if(cam.crowd)for(const c of crowd){
+   const close=!seated&&state.flags.reunite&&hyp(cam.x-c.x,cam.z-c.z)<5
+   const want=close?Math.atan2(cam.x-c.x,-(cam.z-c.z)):Math.atan2(MAIN.camp.x-c.x,-(MAIN.camp.z-c.z))
+   c.yaw+=(((want-c.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI)*min(1,dt*3)
+  }
   fly.pose(cam.spin);holdBow(dt);inspect();audio.mix(cam,t);engine.draw(viewCam(dt),t)
   frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
   ui.hud(state,cam,fps,engine.stats())
