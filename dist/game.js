@@ -67,7 +67,9 @@ export async function create(opts,load,ui,audio){
  ['seat','Сесть в кресло «Авроры»',156.5,89.4,1.45],['repair','Установить детали',163.3,89.4,1.9],
  ...runway.map((z,i)=>['clear'+i,'Убрать завал',201,z,3.48]),
  ['refuel','Залить бензин в бак',152.5,89.4,1.9],['pack','Уложить припасы в багажник',158,95.2,1.6],
- ['tracks','Осмотреть следы',.6,-.6,1.8],['mend','Заделать щели ветками',-19.4,33,1.8]
+ ['tracks','Осмотреть следы',.6,-.6,1.8],['mend','Заделать щели ветками',-19.4,33,1.8],
+ ['sign:claw','Осмотреть сухой ствол',-12,20,1.9],['sign:feathers','Осмотреть перья',-8.5,47,1.7],['sign:paws','Осмотреть отпечатки в грязи',-13.5,33.3,1.7],
+ ['larder','Ящик для припасов',-17.35,35.6,1.45]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
@@ -86,6 +88,14 @@ export async function create(opts,load,ui,audio){
  const look={yaw:0,pitch:0},seatAt=[-.31,1.98,-.35],at=V()
  let edgeNote=-99,landed=false,crashNote='',ending=-1
  const allClear=()=>runway.every((z,i)=>state.flags['clear'+i])
+ // Episode 05: three signs of a lynx. Episode 06: a larder chest on the porch of «Склад».
+ const signs=['claw','feathers','paws'],signTitles={claw:'Сухой ствол',feathers:'Перья в лесу',paws:'Отпечатки в грязи'}
+ const portions=n=>n%10===1&&n%100!==11?'порция':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'порции':'порций'
+ function larder(){
+  const st=state.stock&&typeof state.stock==='object'?state.stock:{}
+  for(const k of ['berries','fish','meat'])st[k]=Number.isFinite(st[k])?clamp(Math.floor(st[k]),0,999):0
+  return state.stock=st
+ }
  let seated=false
  const cockpit=()=>pages.seat+'<br><br>'+parts.map(([f,n])=>n[0].toUpperCase()+n.slice(1)+': '+(state.flags.repair?'установлен':state.flags[f]?'в рюкзаке':'нет')).join('<br>').replace('Законцовка крыла: установлен','Законцовка крыла: установлена').replace('Законцовка крыла: нет','Законцовка крыла: не найдена')
  for(const [x,z,d] of cabins)for(let j of [-1,1])targets.push(['bed','Спать до рассвета',x-1.41*d,z+j*2.55,2.05])
@@ -408,6 +418,25 @@ export async function create(opts,load,ui,audio){
    }
    if(q==='bed'){if(state.flags.mend&&hyp(cam.x+21,cam.z-33)<4.6&&state.flags.water&&state.flags.food){mark('rest');sleep();ui.read('Свой дом',sidePages.rest);return}sleep()}
    if(q==='tracks'){for(const b of zoo.list)if(b.type==='deer')b.seen=false;mark('tracks');audio.effect('card',.3);save();ui.read('Следы у родника',sidePages.tracks);return}
+   if(q.startsWith('sign:')){
+    state.flags[q]=true;audio.effect('card',.3)
+    const n=signs.filter(k=>state.flags['sign:'+k]).length,key=q.slice(5)
+    if(n>=signs.length){mark('predator');save();ui.read('Рысь',sidePages.predator);return}
+    save();ui.read(signTitles[key],sidePages['sign_'+key]);ui.notice('Знаки рыси · '+n+' / '+signs.length,2400);return
+   }
+   if(q==='larder'){
+    const st=larder(),c=state.berries+state.fish+state.meat
+    if(c){
+     st.berries+=state.berries;st.fish+=state.fish;st.meat+=state.meat;state.berries=state.fish=state.meat=0
+     const n=st.berries+st.fish+st.meat;audio.effect('wood',.5)
+     if(n>=5&&!state.flags.larder){mark('larder');save();ui.read('Кладовая',sidePages.larder);return}
+     save();return ui.notice('В ящике '+n+' '+portions(n)+' еды'+(state.flags.larder?'':' · для запаса нужно 5'),2400)
+    }
+    const n=st.berries+st.fish+st.meat
+    if(!n)return ui.notice('Ящик пуст. Сложи сюда ягоды, рыбу или мясо',2400)
+    const k=st.berries?'berries':st.meat?'meat':'fish';st[k]--;state[k]++;audio.effect('wood',.3);save()
+    return ui.notice('Взята порция: '+{berries:'ягоды',meat:'мясо',fish:'рыба'}[k]+' · в ящике '+(n-1),2400)
+   }
    if(q==='mend'){
     if(state.wood<3)return ui.notice('Нужно три ветки, в рюкзаке '+state.wood+'. Собирай их клавишей F',2400)
     state.wood-=3;mark('mend');audio.effect('wood',.8);save();ui.read('Домик «Склад»',sidePages.mend);return
@@ -658,6 +687,8 @@ export async function create(opts,load,ui,audio){
    if((task==='repair'||task.startsWith('clear'))&&state.flags[task])continue
    if((task==='refuel'||task==='pack')&&(state.flags[task]||!state.flags.landing))continue
    if((task==='tracks'||task==='mend')&&state.flags[task])continue
+   if(task.startsWith('sign:')&&state.flags[task])continue
+   if(task==='larder'){const st=larder(),n=st.berries+st.fish+st.meat,c=state.berries+state.fish+state.meat;name=c?'Сложить еду в ящик · с собой '+c:n?'Взять порцию из ящика · в ящике '+n:'Ящик для припасов · пусто'}
    if(task==='food'&&state.harvest===state.day)continue
    if(task==='fire'&&cam.fire)name=state.meat?'Пожарить мясо':state.fish?'Пожарить рыбу':state.berries?'Приготовить ужин':'Потушить костёр'
    focus={task,name};best=d

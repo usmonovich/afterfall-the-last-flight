@@ -433,6 +433,13 @@ export function world(tex,progress){
   for(let j of [-1,1])box(2.59+j*.53,1.46,1.38,.067,2,.62,timber)
   for(let j=0;j<5;j++)box(2.59,.49+j*.49,1.38,1.1,.067,.62)
   collide(2.59,1.47,1.38,1.1,2,.62);prop('Термос',2.5,1.65,1.43,'bottle',0x488d78)
+  // A plank larder chest on the porch of «Склад» (episode 06): food stored here stays at home.
+  if(index===1){
+   box(-2.6,.73,3.66,1.04,.52,.58,dark,'wood',true)
+   for(let j of [-1,1]){box(-2.6+j*.5,.73,3.66,.06,.54,.62,timber);box(-2.6,.73,3.66+j*.28,1.08,.06,.04,timber)}
+   for(let j=0;j<4;j++)box(-2.6,1.006,3.45+j*.14,1.07,.035,.13,j%2?trim:timber)
+   box(-2.6,.86,3.37,.09,.12,.03,iron);box(-2.6,.75,3.36,.16,.03,.02,iron)
+  }
   room=0;set()
  }
  cabins.forEach((v,i)=>house(...v,i));progress(65)
@@ -864,6 +871,41 @@ export function world(tex,progress){
  // Four plants to describe for the atlas: bracken by the spring trail, plantain on the road verge,
  // haircap moss behind the western cabin «Склад», fireweed on the clearing by the eastern cabin.
  for(const [n,x,z] of [['Папоротник',2.9,12.4],['Подорожник',-3.75,29],['Мох кукушкин лён',-24.6,37.2],['Иван-чай',13.6,46.5]])prop(n,x,terrain(x,z)+.15,z,'plant')
+  // Episode 05: signs of a lynx. Claw gouges on a dead snag west of the main road, grouse feathers
+ // under the birches, and a line of round four-toed paw prints in a mud patch beyond «Склад».
+ {
+  const x=-12,z=20,y=terrain(x,z)-.1
+  beam([x,y,z],[x+.05,y+2.75,z-.03],.23,[1.05,1,.92],'log',9,.17)
+  beam([x+.03,y+1.9,z],[x+.5,y+2.35,z+.18],.05,[.7,.66,.6],'log',5)
+  beam([x,y+2.4,z],[x-.42,y+2.62,z-.22],.04,[.7,.66,.6],'log',5)
+  for(let j=0;j<4;j++)rod([x+.2,y+1.58+.04*sin(j*2.1),z-.11+j*.06],[x+.214,y+1.12+.03*(j%2),z-.07+j*.06],.013,0x9c8162)
+  for(let j=0;j<3;j++)rod([x+.07,y+1.42+.05*j,z+.196],[x+.09,y+1.08+.05*j,z+.205],.011,0x8f7558)
+  collide(x,y+1.4,z,.46,2.8,.46)
+ }
+ {
+  const fx=-8.5,fz=47
+  for(let i=0;i<14;i++){
+   const a=i*2.39,d=.12+.45*((i*.37)%1),cx=fx+cos(a)*d,cz=fz+sin(a)*d,y=terrain(cx,cz)+.012+i*.0015
+   const b=a*1.7+i,L=.19+.06*(i%3),W=.028+.012*(i%2),ux=cos(b),uz=sin(b),vx=-uz,vz=ux
+   const col=i%3?[.62,.48,.33]:[.86,.8,.7]
+   face('white',[cx-vx*W,y,cz-vz*W],[cx+vx*W,y,cz+vz*W],[cx+ux*L+vx*W*.4,y+.01,cz+uz*L+vz*W*.4],[cx+ux*L-vx*W*.4,y+.01,cz+uz*L-vz*W*.4],col)
+   if(i%2)face('white',[cx+ux*L*.3-vx*W*.9,y+.002,cz+uz*L*.3-vz*W*.9],[cx+ux*L*.3+vx*W*.9,y+.002,cz+uz*L*.3+vz*W*.9],[cx+ux*L*.38+vx*W*.9,y+.005,cz+uz*L*.38+vz*W*.9],[cx+ux*L*.38-vx*W*.9,y+.005,cz+uz*L*.38-vz*W*.9],[.13,.1,.08])
+  }
+ }
+ {
+  const mx=-13.5,mz=33.3,t=(x,z)=>terrain(x,z)+.016
+  const blob=(rx,rz,h,col,k)=>{
+   const P=j=>{const a=j*TAU/14,r=1+.16*sin(j*2.7+k)+.1*sin(j*5.3+k*2),x=mx+cos(a)*rx*r,z=mz+sin(a)*rz*r;return [x,t(x,z)+h,z]}
+   for(let j=0;j<14;j++)face('white',[mx,t(mx,mz)+h,mz],P(j+1),P(j),null,col)
+  }
+  blob(.62,1.05,0,[.3,.24,.17],1);blob(.42,.8,.002,[.24,.19,.14],4)
+  const q=(x,z,r,col,h=.006)=>{const y=t(x,z)+h;face('white',[x-r,y,z+r],[x+r,y,z+r],[x+r,y,z-r],[x-r,y,z-r],col)}
+  for(let i=0;i<5;i++){
+   const z=mz-.72+i*.36,x=mx+(i%2?.1:-.1),pad=[.11,.085,.065]
+   q(x,z,.048,pad);q(x,z+.012,.03,[.08,.06,.045],.008)
+   for(const [dx,dz] of [[-.058,-.066],[-.02,-.084],[.02,-.084],[.058,-.066]])q(x+dx,z+dz,.02,pad,.007)
+  }
+ }
  for(let i=0;i<9;i++){
   const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
   for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
