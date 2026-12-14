@@ -716,6 +716,35 @@ PEOPLE = {
                   ('torso/torso-muscle-dorsi-incr.target', .3), ('armslegs/l-upperarm-muscle-incr.target', .4),
                   ('armslegs/r-upperarm-muscle-incr.target', .4), ('armslegs/l-upperarm-shoulder-muscle-incr.target', .4),
                   ('armslegs/r-upperarm-shoulder-muscle-incr.target', .4), ('eyebrows/eyebrows-trans-down.target', .2)]),
+
+ # Survivors at the «Маяк» camp (episode 20): same base mesh, their own build, face, hair and clothes.
+ 'vera': dict(gender=0, muscle=.35, weight=.66, height=.42, proportions=.8, cup=.6, firm=.4, waist=.1,
+           race={'caucasian': .9, 'asian': .1, 'african': 0},
+           fit={'top': .012, 'pants': .008}, drape={'top': 40, 'pants': 40, 'boots': 6},
+           hairline=.045, nape=.005, hair_cap=.004, hair_volume=.014, ponytail=False,
+           skin=(.83, .65, .55), blush=.35, lips=(.02, .009), lip_color=(.58, .32, .32), brow_y=.015, brow_w=.0045, lids=.22,
+           hair_color=(.33, .13, .07), iris=(.32, .3, .22),
+           colors={'top': (.46, .17, .15), 'pants': (.22, .23, .28), 'boots': (.2, .15, .11), 'lash': (.05, .035, .025)},
+           extra=[('head/head-oval.target', .6), ('nose/nose-volume-decr.target', .1), ('chin/chin-width-incr.target', .2),
+                  ('mouth/mouth-upperlip-volume-incr.target', .15), ('eyebrows/eyebrows-angle-up.target', .35)]),
+ 'timur': dict(gender=1, muscle=.7, weight=.78, height=.35, proportions=.8, cup=.5, firm=.5, waist=.1,
+           race={'caucasian': .3, 'asian': .7, 'african': 0},
+           fit={'top': .014, 'pants': .011}, drape={'top': 40, 'pants': 40, 'boots': 6},
+           hairline=.06, nape=.012, hair_cap=.003, hair_volume=.004, ponytail=False,
+           skin=(.7, .5, .36), blush=.2, lips=(.023, .01), lip_color=(.55, .36, .32), brow_y=.013, brow_w=.0065, lids=.12,
+           hair_color=(.04, .035, .03), iris=(.2, .14, .09), stubble=.75,
+           colors={'top': (.34, .3, .17), 'pants': (.17, .17, .19), 'boots': (.16, .12, .09), 'lash': (.03, .025, .02)},
+           extra=[('head/head-square.target', .5), ('chin/chin-width-incr.target', .5), ('neck/neck-scale-horiz-incr.target', .5),
+                  ('torso/torso-muscle-pectoral-incr.target', .2), ('eyebrows/eyebrows-trans-down.target', .35)]),
+ 'oleg': dict(gender=1, muscle=.5, weight=.28, height=.9, proportions=1, cup=.5, firm=.5, waist=.1,
+           race={'caucasian': 1, 'asian': 0, 'african': 0},
+           fit={'top': .012, 'pants': .01}, drape={'top': 40, 'pants': 40, 'boots': 6},
+           hairline=.07, nape=.008, hair_cap=.003, hair_volume=.008, ponytail=False,
+           skin=(.8, .62, .52), blush=.3, lips=(.023, .008), lip_color=(.56, .38, .36), brow_y=.015, brow_w=.006, lids=.15,
+           hair_color=(.52, .5, .47), iris=(.38, .46, .52), stubble=.55,
+           colors={'top': (.2, .27, .36), 'pants': (.36, .32, .24), 'boots': (.28, .2, .13), 'lash': (.2, .19, .18)},
+           extra=[('head/head-oval.target', .3), ('chin/chin-prominent-incr.target', .4), ('chin/chin-bones-incr.target', .3),
+                  ('nose/nose-point-width-decr.target', .2), ('neck/neck-scale-horiz-decr.target', .3)]),
 }
 CLOTH = {'top': ('knit', 14), 'pants': ('twill', 12), 'boots': ('leather', 6)}
 
@@ -752,7 +781,13 @@ def main():
     for name, fn in (('knit', knit), ('twill', twill), ('leather', leather)):
         a, n = fn()
         save_webp(a, os.path.join(OUT, f'cloth-{name}.webp')); save_webp(n, os.path.join(OUT, f'cloth-{name}-n.webp'))
+    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
+    old = json.load(open(os.path.join(OUT, 'hero.json'))) if only and os.path.exists(os.path.join(OUT, 'hero.json')) else None
+    if old:
+        info['people'].update(old['people'])
     for key, p in PEOPLE.items():
+        if only and key not in only:
+            continue
         h, M, tex = make(p)
         blob, parts = pack(M, p['colors'])
         open(os.path.join(OUT, f'hero-{key}.bin'), 'wb').write(blob)

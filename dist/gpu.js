@@ -467,7 +467,8 @@ export function graphics(g){
  function person(key){
   if(people[key])return people[key]
   const slot=people[key]={ready:false}
-  // Survivors on the mainland reuse the two characters under keys like 'm#2', with other clothes.
+  // Survivors on the mainland load their own characters under keys like 'oleg#2'. A key built on
+  // the two player characters ('m#2') gets them with other clothes.
   const base=key.split('#')[0],npc=key.includes('#')
   heroInfo.then(async info=>{
    const I=info?.people?.[base];if(!I)return
@@ -486,7 +487,7 @@ export function graphics(g){
    const bowGroup={mat:'hero-bow'},bow=new T.Group()
    for(const g of bowParts(T)){const main=surface(bowGroup,{map:blank}),m=new T.Mesh(g,main);m.userData={main,depth:depthMat(bowGroup),part:'bow'};m.frustumCulled=false;bow.add(m);made.parts.push(m)}
    bow.visible=false;scene.add(bow)
-   if(npc){
+   if(npc&&(base==='f'||base==='m')){
     const n=+key.split('#')[1]||0,wear={top:[[.5,.68,1],[1.05,.55,.4],[.62,.82,.55]][n%3],pants:[[.7,.72,.8],[.55,.5,.45],[.9,.85,.7]][n%3]}
     for(const m of made.parts){const k=wear[m.userData.part],a=m.geometry.attributes.tint;if(!k||!a)continue;for(let i=0;i<a.count*3;i++)a.array[i]*=k[i%3];a.needsUpdate=true}
    }

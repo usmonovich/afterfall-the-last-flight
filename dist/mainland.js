@@ -34,7 +34,7 @@ export function mainlandHeight(x,z){
 export const onMainRunway=(x,z,slack=0)=>x>R.x0-slack&&x<R.x1+slack&&abs(z-R.z)<R.w/2+slack
 // Survivors standing by the fire, for the skinned characters in the WebGL renderer.
 export const survivors=[
- {key:'f#0',name:'Вера',x:2714.5,z:209.2,yaw:2.9},
- {key:'m#1',name:'Тимур',x:2721.6,z:209.6,yaw:-2.75},
- {key:'m#2',name:'Олег',x:2724.4,z:214.8,yaw:-1.85}
+ {key:'vera#0',name:'Вера',x:2714.5,z:209.2,yaw:2.9},
+ {key:'timur#1',name:'Тимур',x:2721.6,z:209.6,yaw:-2.75},
+ {key:'oleg#2',name:'Олег',x:2724.4,z:214.8,yaw:-1.85}
 ]
