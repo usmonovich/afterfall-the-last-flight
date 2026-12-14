@@ -894,13 +894,16 @@ export function world(tex,progress){
  }
  {
   const mx=-13.5,mz=33.3,t=(x,z)=>terrain(x,z)+.016
-  face('white',[mx-.5,t(mx-.5,mz+.85),mz+.85],[mx+.55,t(mx+.55,mz+.8),mz+.8],[mx+.5,t(mx+.5,mz-.9),mz-.9],[mx-.45,t(mx-.45,mz-.85),mz-.85],[.17,.13,.09])
-  face('white',[mx-.75,t(mx-.75,mz+.3)-.004,mz+.3],[mx+.8,t(mx+.8,mz+.25)-.004,mz+.25],[mx+.7,t(mx+.7,mz-.35)-.004,mz-.35],[mx-.7,t(mx-.7,mz-.3)-.004,mz-.3],[.2,.16,.11])
+  const blob=(rx,rz,h,col,k)=>{
+   const P=j=>{const a=j*TAU/14,r=1+.16*sin(j*2.7+k)+.1*sin(j*5.3+k*2),x=mx+cos(a)*rx*r,z=mz+sin(a)*rz*r;return [x,t(x,z)+h,z]}
+   for(let j=0;j<14;j++)face('white',[mx,t(mx,mz)+h,mz],P(j+1),P(j),null,col)
+  }
+  blob(.62,1.05,0,[.3,.24,.17],1);blob(.42,.8,.002,[.24,.19,.14],4)
   const q=(x,z,r,col,h=.006)=>{const y=t(x,z)+h;face('white',[x-r,y,z+r],[x+r,y,z+r],[x+r,y,z-r],[x-r,y,z-r],col)}
   for(let i=0;i<5;i++){
-   const z=mz-.72+i*.36,x=mx+(i%2?.1:-.1),pad=[.075,.055,.04]
-   q(x,z,.042,pad);q(x,z+.01,.027,[.05,.038,.03],.008)
-   for(const [dx,dz] of [[-.052,-.06],[-.017,-.075],[.017,-.075],[.052,-.06]])q(x+dx,z+dz,.017,pad,.007)
+   const z=mz-.72+i*.36,x=mx+(i%2?.1:-.1),pad=[.11,.085,.065]
+   q(x,z,.048,pad);q(x,z+.012,.03,[.08,.06,.045],.008)
+   for(const [dx,dz] of [[-.058,-.066],[-.02,-.084],[.02,-.084],[.058,-.066]])q(x+dx,z+dz,.02,pad,.007)
   }
  }
  for(let i=0;i<9;i++){
