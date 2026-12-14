@@ -277,6 +277,9 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  warp(159.6,84.6,0);run(.3);assert.match(tip,/после полёта/,tip);action();assert(sideOf('inspect'))
  assert(sideOf('upper')&&sideOf('hangarb'),'upper deck and hangar B visited on the main route')
  const note=game.land.items.find(a=>a.record==='passenger');warp(9.1,197.2,5.28);run(.3);aim(note.pos);assert.match(tip,/Записка/,tip+' cam '+[cam.x,cam.y,cam.z].map(v=>v.toFixed(2))+' note '+[note.pos.x,note.pos.y,note.pos.z,note.active].join());action();assert(sideOf('passenger'))
+ // The upper deck ends at a bulkhead in front of the fin; the lower deck has a galley at the back.
+ warp(8.85,189.6,7.88);move(8.85,195);assert(cam.z<192.1&&cam.y>7.8,'upper deck bulkhead stops at '+cam.z.toFixed(2))
+ warp(9.1,196.6,5.28);move(9.1,200);assert(cam.z<198.75,'lower galley stops at '+cam.z.toFixed(2))
  const junk=game.land.items.find(a=>a.name==='Хлам в мастерской'),tools=game.land.items.find(a=>a.name==='Инструменты на стене')
  assert(junk.active&&!tools.active);warp(163,83,0);run(.3);assert.match(tip,/порядок/,tip);action();assert(sideOf('workshop')&&!junk.active&&tools.active)
  const box=game.land.items.find(a=>a.type==='case');warp(6.1,-38.6);run(1);game.key('KeyX',true);run(2);game.key('KeyX',false)

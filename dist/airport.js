@@ -186,7 +186,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
    const seats=k?[-1.92,-1.42,-.27,.27,1.42,1.92]:[-2.76,-2.22,-1.68,-.55,0,.55,1.68,2.22,2.76]
    for(let j=0;j<36;j++){
     let z=-16+j*1.04
-    if(j===13||j===26)continue
+    if(j===13||j===26||k&&j>29)continue
     for(let x of seats){
      const col=j%7===0?0x62423b:0x334852
      plain(x,y+.45,z,.486,.148,.54,col)
@@ -196,9 +196,51 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
     }
    }
    section(0)
-   for(let s of [-1,1])collide(s*(k?1.67:2.22),y+.57,2.19,k?.98:1.56,1.15,37.23)
-   collide(0,y+.58,2.19,k?.99:1.56,1.16,37.23)
+   // The upper deck ends at a bulkhead in front of the fin root.
+   const zc=k?-.95:2.19,dz=k?30.9:37.23
+   for(let s of [-1,1])collide(s*(k?1.67:2.22),y+.57,zc,k?.98:1.56,1.15,dz)
+   collide(0,y+.58,zc,k?.99:1.56,1.16,dz)
   }
+  // Rear galley and lavatories behind the last row, on both decks.
+  for(let k=0;k<2;k++){
+   const y=k?7.9:5.29,W=k?2:2.6,n=k?3:4,steelC=0x9aa0a2,Z=k?-7.37:0
+   section(k+1)
+   plain(0,y+.5,Z+23.15,W,1,.7,0xb6b9b8,true)
+   plain(0,y+1.02,Z+23.1,W+.04,.04,.78,0xd4d0c5)
+   for(let i=0;i<n;i++){
+    const x=-W/2+W/n*(i+.5)
+    plain(x,y+.47,Z+22.79,W/n-.05,.86,.02,steelC)
+    plain(x,y+.84,Z+22.775,W/n*.6,.03,.03,0x3a3f42)
+    plain(x,y+.2,Z+22.775,.05,.12,.03,0xb58a3c)
+   }
+   plain(0,y+1.78,Z+23.3,W,.5,.4,0xc6c4bd)
+   for(let i=1;i<n;i++)plain(-W/2+W/n*i,y+1.78,Z+23.095,.012,.46,.01,0x6f7173)
+   plain(-W/4,y+1.17,Z+23.3,.26,.28,.3,0x2f3335)
+   plain(W/4,y+1.12,Z+23.25,.18,.16,.2,0x7b5b3a)
+   for(const s of [-1,1]){
+    const x=s*(k?1.65:2.35),w=k?.65:.95,h=k?1.75:2.1,d=k?1:1.3,zl=Z+23.5-d/2
+    plain(x,y+h/2,zl,w,h,d,0xd9d6cc,true)
+    plain(x-s*(w/2+.01),y+h*.47,zl,.02,h*.86,.62,0xbdb8ab)
+    plain(x-s*(w/2+.02),y+h*.47,zl-.25,.02,.05,.08,0x4b4f52)
+    plain(x-s*(w/2+.02),y+h*.78,zl,.02,.07,.16,0x6a8f6a)
+   }
+   if(k){
+    // Bulkhead across the upper deck, following the inside of the hull.
+    const zb=16.13,q=(y,s)=>pt(...onHull(AR,zb,y,s,.07))
+    for(let i=0;i<13;i++){
+     const a=7.82+i*.2,b=a+.2
+     face('white',q(a,-1),q(a,1),q(b,1),q(b,-1),[.8,.78,.72])
+     face('white',q(a,1),q(a,-1),q(b,-1),q(b,1),[.8,.78,.72])
+    }
+    collide(0,9.1,zb+.15,6,2.6,.3)
+   }
+   if(!k){
+    plain(-.6,y+.5,22.15,.3,1,.8,steelC,true)
+    plain(-.6,y+.84,21.74,.2,.03,.03,0x3a3f42)
+    for(const [x,z] of [[.9,21.5],[-.15,22.55],[1.25,22.3]])plain(x,y+.03,z,.07,.06,.07,0xe8e4d8)
+   }
+  }
+  section(0)
   for(let s of [-1,1]){
    section(1)
    for(let j=0;j<28;j++){
