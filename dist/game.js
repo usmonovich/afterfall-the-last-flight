@@ -105,7 +105,7 @@ export async function create(opts,load,ui,audio){
  const books=['meteo','warehouse','archive','guide','form','flight']
  items.filter(it=>it.type==='book').forEach((it,i)=>{it.record=books[i]})
  items.filter(it=>it.type==='letter').forEach((it,i)=>{it.record='letter'+i})
- for(const it of items)if(it.type==='case')it.record='sunken';else if(it.type==='note')it.record='passenger'
+ for(const it of items)if(it.type==='case')it.record='sunken';else if(it.type==='note')it.record='passenger';else if(it.type==='logbook')it.record='cargo'
  for(const it of items)if(it.type==='plant')it.study=flora.find(f=>f[1]===it.name)[0]
  // A diary page of the main story, or of a side episode.
  const page=code=>pages[code]??sidePages[code]

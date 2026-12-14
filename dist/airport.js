@@ -109,10 +109,12 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
  }
  function airliner(){
   set(8,176)
+  // Openings in the skin: the forward passenger door on the left, the aft cargo door on the right.
+  const hatch=(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180||z>12&&z<15&&a>110*PI/180&&a<145*PI/180
   const sky=[.86,.88,.9],flap=[.7,.72,.74],edge=[.8,.81,.83],under=[.75,.77,.79],navy=[.1,.21,.36]
   // Smooth painted hull: the livery carries the windows, doors, cheatline and titles.
-  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180})
-  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'white',col:[.82,.8,.74],inset:.05,cut:(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180})
+  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:hatch})
+  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'white',col:[.82,.8,.74],inset:.05,cut:hatch})
   // Glass seen from the flight deck, just inside the lining.
   const AR=rings(airlinerKeys,4)
   for(const s of [-1,1])for(const [z0,z1,b0,t0,b1,t1] of flightDeck){
@@ -157,7 +159,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   }
   collide(3.29,7.42,-27,.42,4.88,2.3)
   rod([0,.64,-24.75],[0,2.94,-25.04],.19,0xc3ced2);collide(0,1.36,-24.75,1.27,2.62,1.4)
-  collide(0,3.68,-3.35,6.4,3.19,59.3);plate(0,5.19,-4.76,5.8,.17,54.92,steel)
+  collide(0,3.68,-12.5,6.4,3.19,41);collide(0,3.68,22.65,6.4,3.19,7.3);cargoHold();plate(0,5.19,-4.76,5.8,.17,54.92,steel)
   plane('blanket',0,-4.26,6.58,56.61,5.282,[.35,.39,.42],2)
   plate(0,7.82,2.89,5.95,.16,44.22,[.69,.67,.62],true)
   for(let s of [-1,1])plate(s*1.94,7.82,-24,2.01,.16,9.85,paint,true)
@@ -251,6 +253,64 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
     plain(s*3.25,6.38,z,.05,.39,.26,0xb5d0d9)
    }
    for(let j=0;j<14;j++)tube([s*1.6,5.32,-16+j*2.5],[s*1.6,5.45,-15+j*2.5],.019,'tin')
+  }
+  // Aft cargo hold under the lower deck, behind the wing. The door on the right is open and a
+  // belt loader stands against it.
+  function cargoHold(){
+   const F=3,q=(z,y,s)=>pt(...onHull(AR,z,y,s,.07))
+   collide(.1,2.5,13.5,4.5,1,11,true)
+   collide(-2.35,4.1,13.5,.5,2.2,11)
+   for(const [z,d] of [[10,4],[17,4]])collide(2.35,4.1,z,.5,2.2,d)
+   plain(0,F-.03,13.5,4.1,.06,10.9,0x5d6163)
+   for(const x of [-1.5,-.5,.5,1.5])plain(x,F+.01,13.5,.06,.02,10.8,0x7d8184)
+   for(let j=0;j<10;j++)plain(0,F+.012,8.6+j*1.1,4,.012,.05,0x4a4d50)
+   for(const zb of [8.02,18.98])for(let i=0;i<11;i++){
+    const a=F-.05+i*.2,b=a+.2
+    face('white',q(zb,a,-1),q(zb,a,1),q(zb,b,1),q(zb,b,-1),[.5,.52,.53])
+    face('white',q(zb,a,1),q(zb,a,-1),q(zb,b,-1),q(zb,b,1),[.5,.52,.53])
+   }
+   for(const z of [9,12,15,18])plain(0,5.05,z,3.4,.04,.08,0x3e4245)
+   plain(0,5.06,13.5,.1,.02,10.4,0xe6e1d0)
+   // Containers: closed ones strapped, one open with luggage spilling out.
+   const alu=0xb7bcbf
+   for(const [x,z] of [[-1,9],[-1,10.65],[-1,17.85],[1,9],[1,17.85]]){
+    plain(x,F+.8,z,1.5,1.6,1.5,alu,true)
+    for(const y of [.35,.8,1.25])for(const s of [-1,1])plain(x,F+y,z+s*.76,1.42,.035,.012,0x34383a)
+    plain(x,F+1.45,z-.765,.5,.14,.01,0xd8c36a)
+   }
+   const ox=-1,oz=16.2
+   plain(ox,F+.8,oz+.73,1.5,1.6,.04,alu,true)
+   for(const s of [-1,1])plain(ox+s*.73,F+.8,oz,.04,1.6,1.5,alu,true)
+   plain(ox,F+1.58,oz,1.5,.04,1.5,alu,true)
+   plain(ox+.4,F+.03,oz-.9,.06,.03,.8,0x2d2f30)
+   for(const [x,y,z,w,h,d,c] of [[-1.3,.22,16.4,.5,.44,.7,0x2b3f5c],[-.75,.2,16.5,.45,.4,.66,0x5a2e2a],[-1.2,.62,16.5,.48,.36,.62,0x3c3e40],[-.8,.15,15.1,.62,.3,.45,0x7a5c34],[-.2,.13,14.7,.55,.26,.4,0x2e4a3c],[-1.25,.12,14.9,.42,.24,.6,0x6b6f72]]){
+    plain(x,F+y,z,w,h,d,c)
+    plain(x,F+y+h/2+.02,z,.16,.03,.05,0x1e1f20)
+   }
+   prop('Технический журнал',1.05,F+1.64,9.5,'logbook')
+   // Open door, hinged along its top edge and swung up and out.
+   const top=onHull(AR,12,4.89,1),out=[3.35+2.24,4.89+.81],paint=[.86,.88,.9]
+   for(const t of [0,.08]){
+    const A=[top[0],top[1]-t,12],B=[out[0],out[1]-t,12],C=[out[0],out[1]-t,15],D=[top[0],top[1]-t,15]
+    face('white',pt(...A),pt(...B),pt(...C),pt(...D),t?[.62,.63,.62]:paint)
+    face('white',pt(...D),pt(...C),pt(...B),pt(...A),t?[.62,.63,.62]:paint)
+   }
+   for(const z of [12.25,14.75])rod([2.9,4.4,z],[4.6,5.3,z],.035,0x8c9398)
+   plain(2.3,F-.02,13.5,.5,.05,3,0x6c7073)
+   // Belt loader: a yellow chassis under a rubber belt with cleats; the steps are its walkable slope.
+   const bx=[8.9,.36],tx=[2.3,F-.02],slope=(tx[1]-bx[1])/(tx[0]-bx[0])
+   for(let i=0;i<17;i++)collide(8.6-i*.38,(i+1)*F/34,13.5,.38,(i+1)*F/17,1,true)
+   for(const s of [1,-1])face('white',pt(bx[0],bx[1],13+(s<0)),pt(tx[0],tx[1],13+(s<0)),pt(tx[0],tx[1],13+(s>0)),pt(bx[0],bx[1],13+(s>0)),0x2a2b2c)
+   for(let j=1;j<18;j++){const x=bx[0]+(tx[0]-bx[0])*j/18;plain(x,bx[1]+slope*(x-bx[0])+.02,13.5,.04,.03,.96,0x1a1a1a)}
+   for(const z of [12.94,14.06]){
+    beam([bx[0],bx[1]+.12,z],[tx[0]+.05,tx[1]+.12,z],.06,0xc9a227,'rust',6)
+    rod([bx[0]-.3,bx[1]+.75,z],[tx[0]+.3,tx[1]+.6,z],.025,0xb9952a)
+    for(const f of [.25,.5,.75]){const x=bx[0]+(tx[0]-bx[0])*f,y=bx[1]+slope*(x-bx[0]);rod([x,y+.1,z],[x,y+.68,z],.022,0xb9952a)}
+   }
+   box(5.8,.55,13.5,3.6,.5,1.5,0xc9a227,'rust')
+   box(5.2,1.05,13.5,.4,.9,.4,0x7d6a2a,'rust')
+   for(const x of [4.6,7])for(const z of [12.62,14.38])beam([x,.3,z-.12],[x,.3,z+.12],.3,0x1c1c1c,'white',12)
+   box(7.4,.95,14.55,.5,.3,.5,0x2f3133,'blanket')
   }
   section(0)
   set()

@@ -280,6 +280,10 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  // The upper deck ends at a bulkhead in front of the fin; the lower deck has a galley at the back.
  warp(8.85,189.6,7.88);move(8.85,195);assert(cam.z<192.1&&cam.y>7.8,'upper deck bulkhead stops at '+cam.z.toFixed(2))
  warp(9.1,196.6,5.28);move(9.1,200);assert(cam.z<198.75,'lower galley stops at '+cam.z.toFixed(2))
+ // The aft cargo hold: up the belt loader on the right side and read the technical log.
+ warp(17.6,189.5,0);move(9.6,189.5);move(9.6,189.5);assert(cam.y>4.2&&cam.x<10.3,'climbed the belt into the hold')
+ move(9.3,186.9);const logbook=game.land.items.find(a=>a.record==='cargo');aim(logbook.pos);assert.match(tip,/журнал/i,tip);action();assert(sideOf('cargo'))
+ warp(8,186.5,3.02);move(8,197);assert(cam.z>192&&cam.z<194.8,'hold rear bulkhead stops at '+cam.z.toFixed(2))
  const junk=game.land.items.find(a=>a.name==='Хлам в мастерской'),tools=game.land.items.find(a=>a.name==='Инструменты на стене')
  assert(junk.active&&!tools.active);warp(163,83,0);run(.3);assert.match(tip,/порядок/,tip);action();assert(sideOf('workshop')&&!junk.active&&tools.active)
  const box=game.land.items.find(a=>a.type==='case');warp(6.1,-38.6);run(1);game.key('KeyX',true);run(2);game.key('KeyX',false)
