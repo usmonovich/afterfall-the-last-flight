@@ -89,14 +89,14 @@ vec3 hdri(sampler2D t,vec3 d,float rot){
  float el=asin(clamp(d.y,0.,1.));
  return pow(texture2D(t,vec2(fract(atan(d.x,-d.z)*.159155+rot),min(1.-el*.63662,.996))).rgb,vec3(2.2));
 }
-float vnoise(vec2 p){
+float cloudNoise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);
 }
 // Storm deck: a low, even cloud base drifting east, darker in patches, lit from inside by lightning.
 float stormDeck(vec3 d){
  vec2 q=d.xz/(max(d.y,0.)+.09)*.9+vec2(-tick*.06,tick*.017);
- return vnoise(q)*.5+vnoise(q*2.13+3.1)*.3+vnoise(q*4.7-1.7)*.2;
+ return cloudNoise(q)*.5+cloudNoise(q*2.13+3.1)*.3+cloudNoise(q*4.7-1.7)*.2;
 }
 vec3 skyColor(vec3 d){
  vec3 lin=mix(hdri(skyA,d,skyRot.x)*skyRange.x,hdri(skyB,d,skyRot.y)*skyRange.y,skyRot.z)*skyTint;
