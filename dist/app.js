@@ -45,6 +45,11 @@ const ui={
   if(!$('debug').hidden)$('debug').textContent=(game.cpu?'Canvas':'WebGL 2')+'  '+fps+' FPS\n'+stats[0]+' × '+stats[1]+'   '+stats[2]+' вызовов\n'+loc(cam.x,cam.z)+'\n'+[cam.x,cam.y,cam.z].map(x=>x.toFixed(2)).join('  ')
  },
  read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
+ credits(text){
+  const s=game.snapshot(),f=s.flags,goalsSide=Object.values(side).flat(),done=goalsSide.filter(([k])=>f[k]).length,seen=species.filter(([t])=>f['seen:'+t]).length,mins=Math.floor((s.time||0)/60)
+  const roll=[['AFTERFALL','The Last Flight · часть первая'],['Проект и разработка','usmonovich'],['Движок и графика','Three.js, собственные шейдеры воды, неба и погоды'],['Текстуры и небо','Poly Haven, CC0'],['Персонажи','на основе MakeHuman, CC0'],['Животные, рыбы и самолёты','созданы программно для этой игры'],['Звук','синтезируется в браузере'],['Шрифты','Manrope и Oswald, SIL Open Font License']]
+  pause('credits','Конец первой части','<p>'+text+'</p><h3>Твоё путешествие</h3>'+line('Дней на острове',s.day)+line('Время в игре',(mins>=60?Math.floor(mins/60)+' ч ':'')+mins%60+' мин')+line('Побочные цели',done+' / '+goalsSide.length)+line('Виды в атласе природы',seen+' / '+species.length)+line('Поймано рыбы',f['caught:fishing']||0)+'<div class="roll">'+roll.map(([a,b])=>'<p><small>'+a+'</small>'+b+'</p>').join('')+'<p><small>Спасибо, что долетел</small><a target="_blank" rel="noopener" href="credits.txt">Материалы и лицензии</a></p></div>'+choice('resume','Остаться на острове','Сюжет пройден, остров остаётся открытым')+choice('home','Главное меню'))
+ },
  dead(){pause('death','Силы на исходе','<p>Ты не пережил этот день.</p>'+choice('rebirth','Вернуться на берег','Сохранятся все находки и записи')+choice('load','Загрузить игру'))},
  fade(a){film.hidden=a<=0;film.querySelector('p').textContent='';film.style.background='rgba(0,0,0,'+a+')'},
  blink(f){
@@ -160,7 +165,7 @@ function panel(where,title,html,wide=false){
 }
 function back(){
  if(tab==='death')return
- if(tab==='pause'||tab==='read'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'||tab==='atlas'){if(started){resume();return}}
+ if(tab==='pause'||tab==='read'||tab==='credits'||tab==='map'||tab==='inventory'||tab==='journal'||tab==='episodes'||tab==='health'||tab==='skills'||tab==='atlas'){if(started){resume();return}}
  if(started&&game.state.health<=0){ui.dead();return}
  if(menuContext||!started)front()
  else open('pause')

@@ -705,7 +705,7 @@ export async function create(opts,load,ui,audio){
  }
  function finale(){
   ending=-1;cam.coast=0;ui.fade(0)
-  mark('depart');stopFlight();ui.read('Последний полёт',pages.depart)
+  mark('depart');stopFlight();save();ui.credits?ui.credits(pages.depart):ui.read('Последний полёт',pages.depart)
  }
  // The last minute of the game: the controls let go, the Aurora settles on course 090 over the
  // open sea and the far coast rises out of the haze ahead. Then the screen fades to the last page.

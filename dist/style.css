@@ -103,3 +103,9 @@ kbd{font:inherit;font-size:.87em;background:#1118186b;border:1px solid #ebe8db7d
 #air i.pop{opacity:.12;transform:scale(.6)}
 .touch #air{bottom:226px}
 #world.under{filter:hue-rotate(-12deg) saturate(.7) brightness(.62) sepia(.2) contrast(.9)}
+
+.roll{margin:26px 0 22px;text-align:center;display:grid;gap:14px;padding:24px 10px;border-top:1px solid #bec7b126;border-bottom:1px solid #bec7b126}
+.roll p{margin:0;font-size:1.02em;color:#ecdcb8}
+.roll p:first-child{font-family:Oswald,sans-serif;font-size:1.7em;letter-spacing:.08em}
+.roll small{display:block;color:#aab6b2;font-size:.74em;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.roll a{color:var(--gold)}
