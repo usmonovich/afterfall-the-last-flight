@@ -286,11 +286,11 @@ export function world(tex,progress){
    }else if(name==='Подорожник'){
     for(let i=0;i<7;i++){
      const a=i*.9,ca=cos(a),sa=sin(a),l=.23+.04*(i%3),w=.075,y=-.13+.01*(i%2)
-     leaf([0,-.135,0],[ca*l*.5-sa*w,y+.02,sa*l*.5+ca*w],[ca*l,y+.035,sa*l],[ca*l*.5+sa*w,y+.02,sa*l*.5-ca*w],i%2?0x34592a:0x3e6630)
+     leaf([0,-.135,0],[ca*l*.5-sa*w,y+.02,sa*l*.5+ca*w],[ca*l,y+.035,sa*l],[ca*l*.5+sa*w,y+.02,sa*l*.5-ca*w],i%2?0x2b4a22:0x335427)
     }
     for(let i=0;i<3;i++){const a=i*2.1+.4,x=cos(a)*.03,z=sin(a)*.03;rod([x,-.13,z],[x*2.4,.14,z*2.4],.004,0x6c7a3b);rod([x*2.3,.05,z*2.3],[x*2.4,.15,z*2.4],.011,0x7d7046)}
    }else if(name==='Мох кукушкин лён'){
-    for(let i=0;i<14;i++){const a=i*2.4,r=.02+.012*i,x=cos(a)*r,z=sin(a)*r;plain(x,-.12,z,.07,.045,.07,i%3?0x2f4f1c:0x3a5d22)}
+    for(let i=0;i<26;i++){const a=i*2.4,r=.015+.0075*i,x=cos(a)*r,z=sin(a)*r,h=.03+.02*((i*7)%3)/2;plain(x,-.14+h/2,z,.04,h,.04,i%3?0x2a4719:0x34561f)}
     for(let i=0;i<9;i++){const a=i*2.1,r=.03+.014*i,x=cos(a)*r,z=sin(a)*r;rod([x,-.1,z],[x*1.1,.02,z*1.1],.0025,0x8a4a24);plain(x*1.1,.025,z*1.1,.012,.022,.012,0x9b6a2e)}
    }else{
     // Fireweed: tall stems, narrow leaves, a pink raceme in the upper third.
