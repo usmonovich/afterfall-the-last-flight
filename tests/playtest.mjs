@@ -267,6 +267,14 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
   run(.2);assert.doesNotMatch(tip,/Осмотреть (сухой|перья|отпечатки)/i,tip)
  }
  assert(sideOf('predator'),'three lynx signs')
+ // Airfield extras: the windsock, the check after the first landing, the barometer.
+ const sock=game.land.items.find(a=>a.name==='Ветроуказатель'),folded=game.land.items.find(a=>a.name==='Сложенный ветроуказатель')
+ assert(!sock.active&&folded.active,'windsock folded at first')
+ warp(182.4,20.5,0);run(.3);assert.match(tip,/ветроуказатель/,tip);action();assert(sideOf('windsock')&&sock.active&&!folded.active)
+ run(1);assert(Math.abs(sock.rot)>0,'windsock swings')
+ game.restore(game.snapshot(),false);run(.2);assert(sock.active&&!folded.active,'windsock stays up after loading')
+ warp(7.6,7.8,.45);run(.3);assert.match(tip,/барометр/,tip);action();assert(sideOf('forecast'))
+ warp(159.6,84.6,0);run(.3);assert.match(tip,/после полёта/,tip);action();assert(sideOf('inspect'))
  const box=game.land.items.find(a=>a.type==='case');warp(6.1,-38.6);run(1);game.key('KeyX',true);run(2);game.key('KeyX',false)
  aim(box.pos);console.log('case',cam.y.toFixed(2),box.pos.y.toFixed(2),tip);assert.match(tip,/Ящик/,tip);action();assert(sideOf('sunken')&&!box.active)
  for(const l of game.land.items.filter(a=>a.type==='letter')){
