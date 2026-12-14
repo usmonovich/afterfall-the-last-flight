@@ -266,6 +266,43 @@ export function world(tex,progress){
    radius=.16
    for(let i=0;i<7;i++){const a=i*2.4,r=.03+.05*(i%3),x=cos(a)*r,z=sin(a)*r,h=.26+.07*((i*5)%3);rod([x*.4,-.14,z*.4],[x,h-.14,z],.006,0x4f6a33);plain(x,h-.13,z,.05,.03,.05,0xe2b62a);plain(x*.7,h*.6-.14,z*.7,.07,.008,.025,0x5d7a3a)}
   }
+  else if(type==='plant'){
+   // Specimens for the atlas of plants (episode 04): bracken, broadleaf plantain, haircap moss and
+   // fireweed. Leaves are two-sided quads, stems thin rods; the base sits at y -.14.
+   radius=.22;const leaf=(a,b,q,d,hex)=>{const k=color(hex);face('white',a,b,q,d,k);face('white',d,q,b,a,k)}
+   if(name==='Папоротник'){
+    radius=.3
+    for(let i=0;i<6;i++){
+     const a=i*1.05+.3,ca=cos(a),sa=sin(a);let prev=[0,-.14,0]
+     for(let j=1;j<=7;j++){
+      const f=j/7,r=.48*f,y=-.14+.42*f-.34*f*f,pnt=[ca*r,y,sa*r]
+      rod(prev,pnt,.006,0x5b6b2c)
+      const w=.09*(1-f*.75),nx=-sa*w,nz=ca*w,c=j%2?0x4e7a2a:0x5b8a31
+      leaf([pnt[0],pnt[1],pnt[2]],[pnt[0]+nx,pnt[1]-.02,pnt[2]+nz],[prev[0]+nx*.8,prev[1]-.02,prev[2]+nz*.8],[prev[0],prev[1],prev[2]],c)
+      leaf([prev[0],prev[1],prev[2]],[prev[0]-nx*.8,prev[1]-.02,prev[2]-nz*.8],[pnt[0]-nx,pnt[1]-.02,pnt[2]-nz],[pnt[0],pnt[1],pnt[2]],c)
+      prev=pnt
+     }
+    }
+   }else if(name==='Подорожник'){
+    for(let i=0;i<7;i++){
+     const a=i*.9,ca=cos(a),sa=sin(a),l=.23+.04*(i%3),w=.075,y=-.13+.01*(i%2)
+     leaf([0,-.135,0],[ca*l*.5-sa*w,y+.02,sa*l*.5+ca*w],[ca*l,y+.035,sa*l],[ca*l*.5+sa*w,y+.02,sa*l*.5-ca*w],i%2?0x34592a:0x3e6630)
+    }
+    for(let i=0;i<3;i++){const a=i*2.1+.4,x=cos(a)*.03,z=sin(a)*.03;rod([x,-.13,z],[x*2.4,.14,z*2.4],.004,0x6c7a3b);rod([x*2.3,.05,z*2.3],[x*2.4,.15,z*2.4],.011,0x7d7046)}
+   }else if(name==='Мох кукушкин лён'){
+    for(let i=0;i<14;i++){const a=i*2.4,r=.02+.012*i,x=cos(a)*r,z=sin(a)*r;plain(x,-.12,z,.07,.045,.07,i%3?0x2f4f1c:0x3a5d22)}
+    for(let i=0;i<9;i++){const a=i*2.1,r=.03+.014*i,x=cos(a)*r,z=sin(a)*r;rod([x,-.1,z],[x*1.1,.02,z*1.1],.0025,0x8a4a24);plain(x*1.1,.025,z*1.1,.012,.022,.012,0x9b6a2e)}
+   }else{
+    // Fireweed: tall stems, narrow leaves, a pink raceme in the upper third.
+    radius=.2
+    for(let i=0;i<4;i++){
+     const a=i*1.6,bx=cos(a)*.05,bz=sin(a)*.05,h=.78+.1*(i%2),top=[bx*1.6,h-.14,bz*1.6]
+     rod([bx,-.14,bz],top,.007,0x6a5a3a)
+     for(let j=1;j<6;j++){const y=-.14+h*j*.12,la=a+j*2.2,lx=cos(la)*.11,lz=sin(la)*.11,mx=bx*(1+j*.12),mz=bz*(1+j*.12);leaf([mx,y,mz],[mx+lx*.5-lz*.12,y+.03,mz+lz*.5+lx*.12],[mx+lx,y+.05,mz+lz],[mx+lx*.5+lz*.12,y+.03,mz+lz*.5-lx*.12],0x4d6e34)}
+     for(let j=0;j<11;j++){const f=j/11,y=h-.14-.3*f,x=top[0]*(1-.1*f),z=top[2]*(1-.1*f),oa=j*2.4,r=.018+.02*f;plain(x+cos(oa)*r,y,z+sin(oa)*r,.02,.016,.02,j<3?0x8a466c:0xb04880)}
+    }
+   }
+  }
   else if(type==='case'){
    // A waterproof orange case with two black latches, grown over a little on the sea floor.
    radius=.2;plain(0,0,0,.46,.18,.3,0xc8621f);plain(0,.092,0,.4,.012,.24,0xa9541c)
@@ -824,6 +861,9 @@ export function world(tex,progress){
  // Side episodes: St John's wort on the hidden glade, hoof prints on the path by the spring, and the
  // pilings of the old pier off the beach with a case on the sea floor between them.
  for(const [x,z] of [[-43,42.6],[-45.4,45.1],[-42.2,46.3]])prop('Зверобой',x,terrain(x,z)+.15,z,'herb')
+ // Four plants to describe for the atlas: bracken by the spring trail, plantain on the road verge,
+ // haircap moss behind the western cabin «Склад», fireweed on the clearing by the eastern cabin.
+ for(const [n,x,z] of [['Папоротник',2.9,12.4],['Подорожник',-3.75,29],['Мох кукушкин лён',-24.6,37.2],['Иван-чай',13.6,46.5]])prop(n,x,terrain(x,z)+.15,z,'plant')
  for(let i=0;i<9;i++){
   const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
   for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
