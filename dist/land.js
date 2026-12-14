@@ -325,7 +325,12 @@ export function world(tex,progress){
   else if(type==='clutter'){
    // Scattered planks, a tipped toolbox, rags and a coil of hose on the hangar floor.
    radius=.5
-   for(const [x,z,a,l] of [[-.9,.2,.3,2.1],[-.5,-.4,-.5,1.6],[.6,.5,1.2,1.8],[1.4,-.6,.1,1.2]]){const c=Math.cos(a),n=Math.sin(a);beam([x-c*l/2,.05,z-n*l/2],[x+c*l/2,.06,z+n*l/2],.05,[.72,.6,.46],'wood',4)}
+   for(const [x,z,a,l,y] of [[-.9,.2,.3,2.1,.03],[-.5,-.4,-.5,1.6,.06],[.6,.5,1.2,1.8,.03],[1.4,-.6,.1,1.2,.03],[-1.6,-.9,.9,1.5,.03],[-.2,1.1,-.2,2.2,.03]]){
+    const c=Math.cos(a),n=Math.sin(a),w=.11,P=(u,v,h)=>[x+c*u-n*v,h,z+n*u+c*v]
+    face('wood',P(-l/2,-w,y+.03),P(l/2,-w,y+.03),P(l/2,w,y+.03),P(-l/2,w,y+.03),[.95,.8,.62])
+    for(const v of [-w,w])face('wood',P(-l/2,v,y-.03),P(l/2,v,y-.03),P(l/2,v,y+.03),P(-l/2,v,y+.03),[.7,.58,.45])
+   }
+   box(-1.1,.22,-.35,.6,.44,.5,[.55,.42,.3],'wood');box(-1.05,.5,-.3,.5,.12,.42,[.5,.38,.27],'wood')
    box(.1,.16,-.15,.62,.3,.3,[.75,.2,.14],'white');box(.42,.04,.15,.28,.05,.12,[.3,.31,.33],'white')
    for(let j=0;j<3;j++)plain(-1.3+j*.5,.015,.9-j*.3,.4,.02,.3,[0x6b6358,0x4f5a5c,0x7a6a55][j])
    for(let j=0;j<8;j++){const a=j*TAU/8,b=(j+1)*TAU/8;beam([1.9+.35*cos(a),.04,.6+.35*sin(a)],[1.9+.35*cos(b),.04,.6+.35*sin(b)],.035,[.15,.15,.14],'white',5)}
