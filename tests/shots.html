@@ -55,7 +55,7 @@ try{
   fl.park()
   if(o.plane){const [px,py,pz,rot,tilt,roll]=o.plane;Object.assign(fl.f,{x:px,y:py,z:pz,rot,tilt,roll});fl.pose(o.spin??0)}
   if(o.seat){const e=fl.toWorld([-.31,1.98,-.35]);x=e.x;y=e.y;z=e.z;yaw=-fl.f.rot+(o.lookYaw||0);pitch=fl.f.tilt+(o.lookPitch||0)}
-  const cam={x,y,z,yaw,pitch,roll:o.seat?fl.f.roll:o.roll||0,fov:o.fov??68,fire:name==='night',lamp:false,hour,coast:o.coast||0,clear:()=>true,under:y<-.48,flags:o.plane?{repair:true,engine:true,clear0:true,clear1:true,clear2:true}:undefined}
+  const cam={x,y,z,yaw,pitch,roll:o.seat?fl.f.roll:o.roll||0,fov:o.fov??68,fire:name==='night',lamp:false,hour,coast:o.coast||0,storm:o.storm||0,flash:o.flash||0,clear:()=>true,under:y<-.48,flags:o.plane?{repair:true,engine:true,clear0:true,clear1:true,clear2:true}:undefined}
   if(o.hero){const [hx,hz,hy]=o.at,gy=terrain(hx,hz);cam.hero={key:o.hero,show:true,x:hx,y:gy,z:hz,yaw:hy,speed:o.speed||0,ground:1,swim:0,under:0,ride:0,pedal:0,crouch:0,aim:o.aim?1:0,bow:o.bow?1:0,pitch:0,turn:0,run:o.speed>4?1:0}}
   if(!o.look)for(let i=0;i<45;i++)zoo.step(1/30,cam,i/30,{calm:true,view:()=>false})
   if(o.hero){r.draw(cam,.9);await new Promise(f=>setTimeout(f,2500))}

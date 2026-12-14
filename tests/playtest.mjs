@@ -254,4 +254,16 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  assert(['letter0','letter1','letter2'].every(sideOf),'letters')
  assert.equal(mission(game.state),-1,'side goals leave the route alone')
 }
+// Episode 07: from day two a storm rolls in on an afternoon. Outdoors it soaks the player and
+// puts the campfire out; under a cabin roof it is only noise. Then it clears to the east.
+{
+ game.restore({...game.snapshot(),day:2,hour:12.6,health:80,fire:true,storm:-1,stormDay:0},false);run(.3)
+ assert(game.state.storm>=0&&/гроза/.test(notice),'storm begins: '+notice)
+ warp(0,6);run(50)
+ assert(cam.storm>.95&&!cam.fire&&game.state.health<80&&!cam.indoor,'outdoors in the storm '+cam.storm+' '+game.state.health)
+ warp(10,7,.45);run(14);assert(cam.indoor&&game.state.flags.cover,'sheltered in a cabin')
+ assert(game.save('1'));game.restore(get('1'));run(.2);assert(cam.storm>.95,'the storm survives a reload')
+ game.state.storm=236;run(5);assert(game.state.flags.storm&&game.state.storm===-1&&cam.storm===0&&game.state.stormDay===game.state.day,'storm passed')
+ game.restore({...game.snapshot(),hour:13},false);run(.3);assert(game.state.storm===-1,'no second storm the same day')
+}
 console.log('All routes, physics and persistence passed')

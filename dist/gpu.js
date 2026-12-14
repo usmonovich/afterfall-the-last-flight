@@ -10,7 +10,7 @@ const clamp=(x,l=0,h=1)=>max(l,min(x,h)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b
 const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 
 // Sun, moon and sky light for a fractional hour. Shared by the GPU path and the overlay.
-export function sunlight(hour){
+export function sunlight(hour,storm=0,flash=0){
  const angle=(hour-6)*PI/13
  const sun=new T.Vector3(-.57*cos(angle),sin(angle)*1.16,-1).normalize()
  const e=sun.y,up=smooth(-.07,.1,e),noon=smooth(.04,.5,e)
@@ -22,12 +22,21 @@ export function sunlight(hour){
  const night=1-smooth(-.16,.06,e)
  let sky=mix3(mix3([.42,.42,.5],[.5,.61,.76],noon),[.085,.11,.2],night)
  let ground=mix3(mix3([.3,.22,.18],[.34,.32,.26],noon),[.05,.058,.08],night)
- return {sun,key,color,sky,ground,elevation:e,day:smooth(-.14,.16,e),warm:up*(1-noon)}
+ // Under storm cloud the sun is gone, the light is flat and grey; lightning lights the sky.
+ let tint=color
+ if(storm>0){
+  tint=color.map(v=>v*(1-.86*storm))
+  const g=(sky[0]+sky[1]+sky[2])/3
+  sky=mix3(sky,[g*.92,g,g*1.1],storm*.85).map(v=>v*(1-.32*storm))
+  ground=ground.map(v=>v*(1-.38*storm))
+ }
+ if(flash>0){sky=sky.map((v,i)=>v+flash*[1.5,1.6,1.9][i]);ground=ground.map(v=>v+flash*.45)}
+ return {sun,key,color:tint,sky,ground,elevation:e,day:smooth(-.14,.16,e),warm:up*(1-noon)*(1-storm),storm,flash}
 }
 
 const HEAD=`
 uniform vec3 lightDir,sunDir,lightColor,skyAmb,groundAmb,front;
-uniform float tick,fire,warm,lamp,day,rays,night,submerged,coast;
+uniform float tick,fire,warm,lamp,day,rays,night,submerged,coast,storm,flash;
 uniform sampler2D nearMap,farMap,topMap,skyTex,skyA,skyB;
 uniform vec4 skyRot;uniform vec2 skyRange;uniform vec3 skyTint;
 uniform mat4 nearMatrix,farMatrix,topMatrix;
@@ -80,14 +89,28 @@ vec3 hdri(sampler2D t,vec3 d,float rot){
  float el=asin(clamp(d.y,0.,1.));
  return pow(texture2D(t,vec2(fract(atan(d.x,-d.z)*.159155+rot),min(1.-el*.63662,.996))).rgb,vec3(2.2));
 }
+float vnoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);
+}
+// Storm deck: a low, even cloud base drifting east, darker in patches, lit from inside by lightning.
+float stormDeck(vec3 d){
+ vec2 q=d.xz/(max(d.y,0.)+.09)*.9+vec2(-tick*.06,tick*.017);
+ return vnoise(q)*.5+vnoise(q*2.13+3.1)*.3+vnoise(q*4.7-1.7)*.2;
+}
 vec3 skyColor(vec3 d){
  vec3 lin=mix(hdri(skyA,d,skyRot.x)*skyRange.x,hdri(skyB,d,skyRot.y)*skyRange.y,skyRot.z)*skyTint;
  float s=max(dot(d,sunDir),0.);
  vec3 tint=mix(vec3(1.,.93,.84),vec3(1.,.6,.33),warm);
- lin+=tint*(pow(s,5.)*.05+pow(s,48.)*.16+pow(s,500.)*.9)*day*(.4+warm*.6);
+ lin+=tint*(pow(s,5.)*.05+pow(s,48.)*.16+pow(s,500.)*.9)*day*(.4+warm*.6)*(1.-storm);
+ if(storm>0.){
+  float c=stormDeck(d),up=smoothstep(-.02,.45,d.y);
+  vec3 deck=skyTint*mix(skyRange.x,skyRange.y,skyRot.z)*.2*vec3(.9,.96,1.06)*mix(.62,1.,up)*(.42+.75*c);
+  lin=mix(lin,deck,storm*.96)+flash*vec3(.85,.9,1.15)*(.35+1.4*c*c)*mix(.5,1.,up);
+ }
  float stars=step(.9988,hash(floor(d.xz/max(.05,d.y)*240.)))*smoothstep(.08,.4,d.y)*(.6+.4*sin(tick*3.+hash(floor(d.xz*400.))*40.));
  vec3 m=normalize(vec3(.42,.62,-.66));float mc=max(dot(d,m),0.);
- lin+=(1.-day)*(stars*.45*vec3(.9,.95,1.)+pow(mc,2400.)*vec3(3.4,3.5,3.6)+pow(mc,40.)*vec3(.003,.005,.009));
+ lin+=(1.-day)*(1.-storm)*(stars*.45*vec3(.9,.95,1.)+pow(mc,2400.)*vec3(3.4,3.5,3.6)+pow(mc,40.)*vec3(.003,.005,.009));
  return pow(max(lin,0.),vec3(1./2.2));
 }
 vec3 fogTint(vec3 dir){
@@ -118,7 +141,7 @@ vec3 underwater(vec3 col,vec3 ray,float dist){
  return col;
 }
 vec3 inscatter(vec3 ray,float depth){
- if(rays<.5||day<.2)return vec3(0.);
+ if(rays<.5||day<.2||storm>.6)return vec3(0.);
  vec3 dir=ray/depth;float c=dot(dir,sunDir);
  float g=.55,phase=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)*.08;
  float len=min(depth,46.),lit=0.;vec3 step=dir*len/10.;vec3 p=cameraPosition+step*hash(gl_FragCoord.xy+tick);
@@ -158,7 +181,7 @@ export function graphics(g){
  let q=settings.q,shadowSize=sizes[q]||2048
  const near=depthTarget(shadowSize),far=depthTarget(shadowSize),top=depthTarget(2048)
  const uni={lightDir:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},lightColor:{value:new T.Vector3()},skyAmb:{value:new T.Vector3()},groundAmb:{value:new T.Vector3()},front:{value:new T.Vector3()},
-  tick:{value:0},coast:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
+  tick:{value:0},coast:{value:0},storm:{value:0},flash:{value:0},fire:{value:0},warm:{value:0},lamp:{value:0},day:{value:1},rays:{value:1},night:{value:0},submerged:{value:0},
   nearMap:{value:near.depthTexture},farMap:{value:far.depthTexture},topMap:{value:top.depthTexture},skyTex:{value:maps.sky},skyA:{value:blank},skyB:{value:blank},skyRot:{value:new T.Vector4()},skyRange:{value:new T.Vector2(1,1)},skyTint:{value:new T.Vector3(.3,.35,.4)},aoMap:{value:contact},
   nearMatrix:{value:new T.Matrix4()},farMatrix:{value:new T.Matrix4()},topMatrix:{value:new T.Matrix4()},shadowInfo:{value:new T.Vector4(1/shadowSize,1/shadowSize,200,260)}}
 
@@ -188,13 +211,13 @@ export function graphics(g){
    if(d.y>=0.){
     vec3 col=skyColor(d);
     float s=max(dot(d,sunDir),0.);
-    col+=smoothstep(.99965,.99985,s)*vec3(9.,7.,4.5)*day*(1.-warm*.4);
+    col+=smoothstep(.99965,.99985,s)*vec3(9.,7.,4.5)*day*(1.-warm*.4)*(1.-storm);
     gl_FragColor=vec4(mix(col,shore.rgb,shore.a),1.);return;
    }
    float len=-(.48+cameraPosition.y)/min(-.0001,d.y);
    vec2 xy=cameraPosition.xz+len*d.xz;
    float wave=.43*sin(17.*xy.y+2.*tick+1.6*sin(xy.x*4.1))+.23*sin(32.*xy.y-tick*1.7+4.*sin(xy.x*3.9+tick*.4));
-   wave*=clamp(28./len,.05,1.);
+   wave*=clamp(28./len,.05,1.)*(1.+1.3*storm);
    vec3 r=normalize(vec3(d.x+wave*.02,-d.y+.05*wave,d.z));
    float fres=.02+.98*pow(1.-max(-d.y,0.),5.);
    vec3 deep=mix(vec3(.01,.025,.04),vec3(.03,.11,.14),day);
@@ -225,7 +248,7 @@ export function graphics(g){
    #include <skinning_vertex>
    #endif
    pos=(m*vec4(transformed,1.)).xyz;
-   pos.x+=plant*(1.-uv.y)*.034*sin(pos.x*2.+pos.z*1.3+tick*1.8);
+   pos.x+=plant*(1.-uv.y)*(.034+.09*storm)*sin(pos.x*2.+pos.z*1.3+tick*(1.8+2.2*storm));
    #ifdef SCAN
    al=vec3(1.);
    #else
@@ -342,9 +365,15 @@ export function graphics(g){
    float flame=fire*(3.1+.12*sin(tick*25.))/(1.+dot(pos-vec3(-6.,.6,-2.),pos-vec3(-6.,.6,-2.)));
    col+=vec3(1.,.42,.13)*base*flame;
    col+=base*lamp*6.*pow(max(dot(front,dir),0.),26.)/(1.+.15*depth*depth);
+   if(storm>0.&&leaf<.5&&fur<.5){
+    // Rain-soaked: darker, with the grey sky glancing off upward-facing surfaces.
+    float w=storm*sky*smoothstep(.35,.85,n.y);
+    vec3 rr=reflect(dir,n);float f=.04+.96*pow(1.-max(dot(-dir,n),0.),5.);
+    col=mix(col,col*.6+fogTint(rr)*f*.7,w*.85);
+   }
    if(submerged>.5)col=underwater(col,ray,depth);
    else{
-    float haze=1.-exp(-.0024*max(0.,depth-3.)-.000014*depth*depth);
+    float haze=1.-exp(-(.0024+.011*storm)*max(0.,depth-3.)-.000014*depth*depth);
     haze*=1.-.55*smoothstep(8.,40.,pos.y);
     col=mix(col,fogTint(dir),haze);
     col+=inscatter(ray,depth)*sky;
@@ -534,7 +563,7 @@ export function graphics(g){
    vec3 ray=pos-cameraPosition;float dist=length(ray);vec3 dir=ray/dist;
    float bed=floorAt(pos.xz),depth=-.48-bed;
    if(depth<.005)discard;
-   vec2 g=waves(pos.xz,tick)*clamp(30./dist,.15,1.);
+   vec2 g=waves(pos.xz,tick)*clamp(30./dist,.15,1.)*(1.+1.4*storm);
    vec3 n=normalize(vec3(-g.x,1.,-g.y));
    if(submerged>.5){
     // From below: the sky shows through a bright window overhead, elsewhere the surface mirrors the sea.
@@ -558,12 +587,33 @@ export function graphics(g){
    foam*=smoothstep(.2,.75,hash(floor(pos.xz*9.))*.4+.6*sin(pos.x*7.+tick)*sin(pos.z*6.3-tick*1.3)*.5+.5);
    col=mix(col,(skyAmb+lightColor*vis)*.92,foam*.85);
    alpha=clamp(max(alpha,foam*.9)+fres*.4,0.,1.);
-   float haze=1.-exp(-.0024*max(0.,dist-3.)-.000014*dist*dist);
+   float haze=1.-exp(-(.0024+.011*storm)*max(0.,dist-3.)-.000014*dist*dist);
    col=mix(col,fogTint(dir),haze);
    col+=inscatter(ray,dist);
    gl_FragColor=vec4(col,alpha*smoothstep(430.,330.,dist));
   }`}))
  sea.position.y=-.48;sea.frustumCulled=false;sea.renderOrder=5;scene.add(sea)
+ // Rain: streaks falling with the wind in a box that travels with the camera. A drop is hidden
+ // below the highest surface above it (the top-down depth map), so roofs and canopies keep it dry.
+ const DROPS=7000,drop=new Float32Array(DROPS*6),tip=new Float32Array(DROPS*2)
+ for(let i=0;i<DROPS;i++){const r=[Math.random(),Math.random(),Math.random()];drop.set([...r,...r],i*6);tip[i*2+1]=1}
+ const rainGeo=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(drop,3)).setAttribute('tip',new T.BufferAttribute(tip,1))
+ const rain=new T.LineSegments(rainGeo,new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,
+  vertexShader:HEAD+`attribute float tip;varying float fade;
+  void main(){
+   vec3 box=vec3(28.,16.,28.),vel=vec3(2.2,-10.5,.7),lo=cameraPosition-box*vec3(.5,.42,.5);
+   vec3 p=mod(position*box+vel*tick*(.85+.3*position.y)-lo,box)+lo;
+   p-=normalize(vel)*.62*tip;
+   vec4 q=topMatrix*vec4(p.x,0.,p.z,1.);vec2 uv=q.xy*.5+.5;
+   float roof=shadowInfo.z-texture2D(topMap,uv).r*shadowInfo.w;
+   bool dry=!(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.||p.y>roof+.05);
+   float d=length(p.xz-cameraPosition.xz);
+   fade=!dry&&fract(position.x*91.7+position.z*37.3)<storm?(1.-smoothstep(9.,14.,d))*storm:0.;
+   pos=p;gl_Position=fade>0.?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.);
+  }`,
+  fragmentShader:HEAD+`varying float fade;
+  void main(){gl_FragColor=vec4((skyAmb*.75+lightColor*.25+vec3(flash*1.4))*vec3(.85,.9,.95),fade*.32);}`}))
+ rain.frustumCulled=false;rain.renderOrder=6;rain.visible=false;scene.add(rain)
  // Specks drifting in the water around the swimmer.
  const specks=new Float32Array(2400);for(let i=0;i<2400;i++)specks[i]=Math.random()*20
  const motes=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(specks,3)),new T.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -690,8 +740,8 @@ export function graphics(g){
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)
   setSky(L)
   uni.day.value=L.day;uni.warm.value=L.warm;uni.night.value=1-L.day
-  const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub
-  uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.coast.value=cam.coast||0;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
+  const sub=camera.position.y< -.48;uni.submerged.value=+sub;motes.visible=sub;rain.visible=!sub&&(L.storm||0)>.02
+  uni.rays.value=+settings.rays;uni.tick.value=g.t;uni.coast.value=cam.coast||0;uni.storm.value=L.storm||0;uni.flash.value=L.flash||0;uni.fire.value=+cam.fire;uni.lamp.value=+cam.lamp
   camera.getWorldDirection(uni.front.value)
   const ahead=uni.front.value.clone().setY(0)
   if(ahead.lengthSq()<1e-6)ahead.set(0,0,-1)

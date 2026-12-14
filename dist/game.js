@@ -144,8 +144,52 @@ export async function create(opts,load,ui,audio){
  }
  function sleep(){
   if(!state.flags.water||!state.flags.food){ui.notice('Сначала найди воду и еду. Подсказки в дневнике · J');return}
+  if(state.storm>=0){mark('cover');state.storm=STORM.end}
   cam.hour=6.62;state.day++;state.stamina=100;state.water=max(8,state.water-18);state.food=max(7,state.food-16)
   state.health=min(100,state.health+24);mark('night');ui.notice('Рассвет · День '+state.day);save()
+ }
+ // Thunderstorms (episode 07). From the second day a storm can roll in from the west in the
+ // afternoon: the sky closes, rain and gusts for a few minutes, lightning, then it clears to the
+ // east. Outdoors the player gets soaked and slowly loses health (never below 10), and the rain
+ // puts the campfire out. Any roof keeps you dry: a cabin, the lean-to, a hangar or the cockpit.
+ // state.storm is the time into the current storm, kept in the save; stormDay is when the last ended.
+ const STORM={build:45,peak:150,end:240},smoothstep=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)}
+ let bolt=0,flashAt=-9,thunderAt=0,dryT=0,wetWarn=0
+ const covered=()=>seated||cabins.some(([a,b])=>abs(cam.x-a)<2.9&&abs(cam.z-b)<2.9&&cam.y>.6&&cam.y<3.7)||
+  shelter.active&&hyp(cam.x-shelter.pos.x,cam.z-shelter.pos.z)<1.8||
+  cam.x>-60&&cam.x<76&&cam.z>98&&cam.z<254||cam.x>145&&cam.x<171&&cam.z>79&&cam.z<101
+ function weather(dt){
+  const s=state
+  if(!(s.storm>=0)){
+   cam.storm=cam.flash=0;cam.indoor=false
+   const due=s.flags.storm?s.day>=(s.stormDay||0)+3:s.day>=2
+   if(due&&cam.hour>=12.5&&cam.hour<16.5&&!seated&&!opts.calm){s.storm=0;bolt=t+STORM.build*.7;ui.notice('С запада идёт гроза. Найди крышу: домик, укрытие или ангар',4200)}
+   return
+  }
+  s.storm+=dt
+  const k=s.storm,level=k<STORM.build?smoothstep(0,STORM.build,k):k<STORM.build+STORM.peak?1:1-smoothstep(STORM.build+STORM.peak,STORM.end,k)
+  const under=covered()
+  cam.storm=level;cam.indoor=under
+  if(k>STORM.build*.7&&k<STORM.end-20&&t>bolt){bolt=t+4+Math.random()*10;flashAt=t;thunderAt=t+.5+Math.random()*2.5}
+  const e=t-flashAt
+  cam.flash=e<0?0:(e<.07?1:e<.15?.2:e<.22?.75:e<1?.6*Math.exp(-(e-.22)*7):0)*level
+  if(thunderAt&&t>thunderAt){thunderAt=0;audio.effect('thunder',.55+.45*level)}
+  if(level>.6){
+   if(cam.fire){cam.fire=false;ui.notice('Дождь залил костёр')}
+   if(under){
+    dryT+=dt
+    if(dryT>12&&!s.flags.cover){mark('cover','Ты под крышей. Буря бушует снаружи');save();ui.read('Первая буря',sidePages.cover)}
+   }else{
+    dryT=0
+    if(s.health>10)s.health=max(10,s.health-dt*.12)
+    if(t>wetWarn){wetWarn=t+30;ui.notice('Ты промок до нитки. Найди крышу: домик, укрытие или ангар',3200)}
+   }
+  }
+  if(k>=STORM.end){
+   s.storm=-1;s.stormDay=s.day;cam.storm=cam.flash=0
+   if(!s.flags.storm){mark('storm');save();ui.read('Первая буря',sidePages.storm)}
+   else ui.notice('Гроза ушла на восток')
+  }
  }
  function build(){
   if(opening)return
@@ -622,6 +666,7 @@ export async function create(opts,load,ui,audio){
   s.time+=dt;s.times[chapter(s)]+=dt
   cam.hour+=dt*(opts.timeScale||1)/148
   if(cam.hour>=24){cam.hour-=24;s.day++}
+  weather(dt)
   s.water=max(0,s.water-dt*.108*effort);s.food=max(0,s.food-dt*.071*effort)
   if(s.water===0||s.food===0)s.health=max(0,s.health-dt*effort*1.34)
   if(cam.y<WATER-.05){air=max(0,air-dt/20);if(!air)s.health=max(0,s.health-dt*9)}
