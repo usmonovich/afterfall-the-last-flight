@@ -363,6 +363,8 @@ export function graphics(g){
     col*=mix(vec3(1.),vec3(.55,.8,.82),under);
    }
    float flame=fire*(3.1+.12*sin(tick*25.))/(1.+dot(pos-vec3(-6.,.6,-2.),pos-vec3(-6.,.6,-2.)));
+   // The survivors' fire on the mainland airfield always burns.
+   vec3 mc=pos-vec3(2718.,2.1,214.);flame+=(3.4+.14*sin(tick*23.+1.))/(1.+.8*dot(mc,mc));
    col+=vec3(1.,.42,.13)*base*flame;
    col+=base*lamp*6.*pow(max(dot(front,dir),0.),26.)/(1.+.15*depth*depth);
    if(storm>0.&&leaf<.5&&fur<.5){
@@ -465,11 +467,13 @@ export function graphics(g){
  function person(key){
   if(people[key])return people[key]
   const slot=people[key]={ready:false}
+  // Survivors on the mainland reuse the two characters under keys like 'm#2', with other clothes.
+  const base=key.split('#')[0],npc=key.includes('#')
   heroInfo.then(async info=>{
-   const I=info?.people?.[key];if(!I)return
+   const I=info?.people?.[base];if(!I)return
    const buf=await fetch('models/'+I.file).then(r=>r.arrayBuffer())
    const cloth={top:'knit',pants:'twill',boots:'leather'}
-   const tex={skin:'hero-'+key+'-skin',hair:'hero-'+key+'-hair',strands:'hero-'+key+'-strands',eye:'hero-'+key+'-eye'}
+   const tex={skin:'hero-'+base+'-skin',hair:'hero-'+base+'-hair',strands:'hero-'+base+'-strands',eye:'hero-'+base+'-eye'}
    const made=body(T,I,buf,pt=>{
     const c=cloth[pt.mat],group={mat:'hero-'+pt.mat,leaves:pt.mat==='strands'||pt.mat==='hair'}
     const map=c?image('models/cloth-'+c+'.webp',repeat):tex[pt.mat]?image('models/'+tex[pt.mat]+'.webp',t=>{t.anisotropy=4}):blank
@@ -482,13 +486,27 @@ export function graphics(g){
    const bowGroup={mat:'hero-bow'},bow=new T.Group()
    for(const g of bowParts(T)){const main=surface(bowGroup,{map:blank}),m=new T.Mesh(g,main);m.userData={main,depth:depthMat(bowGroup),part:'bow'};m.frustumCulled=false;bow.add(m);made.parts.push(m)}
    bow.visible=false;scene.add(bow)
+   if(npc){
+    const n=+key.split('#')[1]||0,wear={top:[[.5,.68,1],[1.05,.55,.4],[.62,.82,.55]][n%3],pants:[[.7,.72,.8],[.55,.5,.45],[.9,.85,.7]][n%3]}
+    for(const m of made.parts){const k=wear[m.userData.part],a=m.geometry.attributes.tint;if(!k||!a)continue;for(let i=0;i<a.count*3;i++)a.array[i]*=k[i%3];a.needsUpdate=true}
+   }
    Object.assign(slot,made,{bow,ready:true});made.root.visible=false;scene.add(made.root)
   }).catch(e=>console.warn('hero',e))
   return slot
  }
  const heroParts=()=>Object.values(people).filter(p=>p.ready).flatMap(p=>p.parts)
+ // The survivors at the camp: idle standing characters, loaded only when the player is near.
+ function placeCrowd(list,dt){
+  for(const [k,p] of Object.entries(people))if(p.ready&&k.includes('#'))p.root.visible=false
+  if(!list)return
+  for(const h of list){
+   const p=person(h.key);if(!p.ready)continue
+   p.root.visible=true;p.root.position.set(h.x,h.y,h.z);p.root.rotation.set(0,-h.yaw,0)
+   p.pose(h,dt);p.root.updateMatrixWorld(true)
+  }
+ }
  function placeHero(h,dt){
-  for(const [k,p] of Object.entries(people))if(p.ready){p.root.visible=!!h?.show&&k===h.key;p.bow.visible=p.root.visible&&!!h.bow}
+  for(const [k,p] of Object.entries(people))if(p.ready&&!k.includes('#')){p.root.visible=!!h?.show&&k===h.key;p.bow.visible=p.root.visible&&!!h.bow}
   if(!h)return
   const p=person(h.key);if(!p.ready||!h.show)return
   p.root.position.set(h.x,h.y,h.z);p.root.rotation.set(0,-h.yaw,0)
@@ -549,7 +567,7 @@ export function graphics(g){
   fragmentShader:COMMON+`
   float shore(float x){return -18.-3.2*sin(x*.128)-1.4*sin(x*.38);}
   // Outside the island's ground (x -150..270, z up to 360) there is only open sea.
-  float floorAt(vec2 p){if(p.x>270.||p.x<-150.||p.y>360.)return -15.;float s=shore(p.x),d=p.y-s;return d>-6.?max(-1.5,min(0.,(d-1.6)*.28)):max(-15.,-1.5+(d+6.)*.1-max(0.,-30.-d)*.42);}
+  float floorAt(vec2 p){if(p.x>1800.){float d=p.x-(2440.+30.*sin(p.y*.012)+10.*sin(p.y*.043+1.));return d<0.?max(-12.,-1.5+d*.12):min(1.5,-1.5+d*.1);}if(p.x>270.||p.x<-150.||p.y>360.)return -15.;float s=shore(p.x),d=p.y-s;return d>-6.?max(-1.5,min(0.,(d-1.6)*.28)):max(-15.,-1.5+(d+6.)*.1-max(0.,-30.-d)*.42);}
   vec2 waves(vec2 p,float t){
    vec2 g=vec2(0.);
    for(int i=0;i<6;i++){
@@ -734,7 +752,7 @@ export function graphics(g){
  }
  function draw(){gl.info.reset();
   const L=g.light,cam=g.cam
-  placeHero(cam.hero,min(.1,max(0,g.t-lastHero)));lastHero=g.t
+  const step=min(.1,max(0,g.t-lastHero));placeHero(cam.hero,step);placeCrowd(cam.crowd,step);lastHero=g.t
   placeHerd(g.t)
   uni.lightDir.value.copy(L.key);uni.sunDir.value.copy(L.sun);uni.lightColor.value.fromArray(L.color)
   uni.skyAmb.value.fromArray(L.sky);uni.groundAmb.value.fromArray(L.ground)

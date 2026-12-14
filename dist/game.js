@@ -7,6 +7,7 @@ import {fauna,WATER} from './fauna.js'
 import {wild,huntable} from './wild.js'
 import {species,flora} from './story.js'
 import {flight,onRunway,RUNWAY} from './flight.js'
+import {MAIN,onMainRunway,survivors} from './mainland.js'
 export async function create(opts,load,ui,audio){
  const tex=await textures(load);await new Promise(r=>setTimeout(r,1))
  const land=world(tex,load),{solid,items,places}=land
@@ -74,7 +75,7 @@ export async function create(opts,load,ui,audio){
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
- for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Хлам в мастерской')it.fixture='!workshop';if(it.name==='Инструменты на стене')it.fixture='workshop';if(it.name==='Карта коридора')it.fixture='!unpinned';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Хлам в мастерской')it.fixture='!workshop';if(it.name==='Инструменты на стене')it.fixture='workshop';if(it.name==='Карта коридора')it.fixture='!unpinned';if(it.name==='Ветроуказатель «Маяка»')it.fixture='!unpinned';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
  const bobber=items.find(it=>it.gear)
  items.filter(it=>it.type==='can').forEach((it,i)=>it.part='fuel'+i)
  // Bow and arrows: eight arrow models reused for the quiver, the nocked arrow and arrows in flight
@@ -87,6 +88,8 @@ export async function create(opts,load,ui,audio){
  tip.offset=[tip.root.x-aurora.root.x,tip.root.y-aurora.root.y,tip.root.z-aurora.root.z];aurora.riders=[tip]
  const fly=flight(aurora,{ground:(x,z)=>groundAt(x,z),local,water:WATER,boxes:aurora.boxes})
  const look={yaw:0,pitch:0},seatAt=[-.31,1.98,-.35],at=V()
+ // Survivors standing round the fire of the mainland camp, facing it.
+ const crowd=survivors.map(p=>({key:p.key,show:true,x:p.x,y:terrain(p.x,p.z),z:p.z,yaw:Math.atan2(MAIN.camp.x-p.x,-(MAIN.camp.z-p.z)),speed:0,ground:true,swim:0,under:0,ride:0,pedal:0,crouch:0,aim:0,bow:0,pitch:0,turn:0,run:0}))
  let edgeNote=-99,landed=false,crashNote='',ending=-1
  const allClear=()=>runway.every((z,i)=>state.flags['clear'+i])
  // Episode 05: three signs of a lynx. Episode 06: a larder chest on the porch of «Склад».
@@ -144,6 +147,7 @@ export async function create(opts,load,ui,audio){
   }
   const b=state.bike;if(Array.isArray(b)&&b.length===3&&b.every(Number.isFinite))[bikeAt.x,bikeAt.z,bikeAt.yaw]=b;else [bikeAt.x,bikeAt.z,bikeAt.yaw]=bike.home
   placeBike();fly.park();landed=false
+  if(state.flags.arrive&&cam.x>MAIN.west){Object.assign(fly.f,{x:2703,z:MAIN.runway.z,y:MAIN.runway.y,rot:-Math.PI/2});fly.pose(0)}
   move(0);inspect();lastSave=t
  }
  function mark(flag,note){
@@ -286,7 +290,7 @@ export async function create(opts,load,ui,audio){
   }
   const speed=hyp(speedX,speedZ),h=height
   function allowed(x,z){
-   if(x< -112||x>245||z>329||z<-125)return false
+   if(x>MAIN.west?x<2380||x>3260||z>420||z<-220:x< -112||x>245||z>329||z<-125)return false
    if(abs(x-201)<2.18&&runway.some((p,i)=>abs(z-p)<1.29&&!state.flags['clear'+i]&&
     (abs(cam.x-201)>=2.18||abs(cam.z-p)>=1.29)))return false
    for(const d of domesAt(x,z)){
@@ -465,8 +469,10 @@ export async function create(opts,load,ui,audio){
     else if(state.flags.theory&&!state.flags.instruments){mark('instruments');save();ui.read('Урок по приборам',sidePages.instruments)}
     return
    }
+   if(q==='flyback'){stopFlight('Обратный перелёт занял три с лишним часа. «Аврора» снова в ангаре B');return}
    if(q==='unseat'&&fly.f.on){
     if(fly.f.air||fly.speed()>.6)return ui.notice('Сначала останови самолёт: убери газ (S) и держи тормоз (Пробел)',2000)
+    if(fly.f.x>MAIN.west){disembark();return}
     stopFlight('«Аврору» откатили на стоянку в ангаре B');return
    }
    if(q==='unseat'&&!stash&&state.flags.engine&&allClear()&&!motorTime){startFlight();return}
@@ -698,6 +704,7 @@ export async function create(opts,load,ui,audio){
    const text=motorTime?'Идёт проверка    ·    E  Выйти':state.flags.repair&&!state.flags.engine?'E  Запустить двигатель    ·    F  Выйти':'E  Выйти    ·    '+(state.flags.repair?'R  Повторить запуск':'Осмотр кабины')
    ui.tip(text,false);return
   }
+  if(!seated&&!fly.f.on&&fly.f.x>MAIN.west&&hyp(cam.x-fly.f.x,cam.z-fly.f.z)<5.5){focus={task:'flyback',name:'Улететь на «Авроре» обратно на остров'};ui.tip('E  '+focus.name,false);return}
   if(riding){focus={task:'dismount',name:'Слезть с велосипеда'};ui.tip('E  Слезть    ·    W/S  Педали и тормоз    ·    A/D  Руль    ·    Shift  Быстрее    ·    R  Звонок',false);return}
   for(let [task,name,x,z,r] of targets){
    const d=hyp(cam.x-x,cam.z-z)
@@ -778,6 +785,7 @@ export async function create(opts,load,ui,audio){
   if(s.health<=0){failed=true;ui.dead();return}
   if(s.day>1&&cam.hour>=6&&s.flags.water&&s.flags.food&&!s.flags.night)mark('night')
   if(cam.z>21&&cam.z<96&&abs(cam.x)<3.5)mark('road')
+  if(state.flags.arrive&&!state.flags.reunite&&!seated&&hyp(cam.x-MAIN.camp.x,cam.z-MAIN.camp.z)<9)finale()
   if(cam.z>143&&cam.z<200&&abs(cam.x-8)<3.13&&floor>4.9)mark('airbus')
   if(abs(cam.x-201)<8&&cam.z>3&&cam.z<319)mark('strip','Старая полоса · Запись в дневнике')
  }
@@ -789,9 +797,26 @@ export async function create(opts,load,ui,audio){
   ui.notice('Двигатель запущен. W  газ, A/D  руль. Выведи «Аврору» из ангара на полосу.',3600)
   inspect()
  }
+ // The end of the story: the survivors at the camp of the mainland airfield.
  function finale(){
-  ending=-1;cam.coast=0;ui.fade(0)
-  mark('depart');stopFlight();save();ui.credits?ui.credits(pages.depart):ui.read('Последний полёт',pages.depart)
+  ending=-1;ui.fade(0)
+  mark('reunite');save();ui.credits?ui.credits(pages.reunite):ui.read('Встреча',pages.reunite)
+ }
+ // After the ending shot over the ocean the controls come back on a long final to runway 09 of
+ // the mainland airfield: the player lands the Aurora there. A crash puts it back on the final.
+ function approach(){
+  ending=-1;ui.fade(0);mark('depart');save()
+  const f=fly.f,A=MAIN.approach,R=MAIN.runway
+  Object.assign(f,{on:true,x:A.x,z:R.z,y:R.y+A.y,rot:-Math.PI/2,tilt:-.03,roll:0,u:36,sink:0,throttle:.4,air:true,touched:false,turned:0,last:''})
+  landed=false;look.yaw=0;look.pitch=-.06
+  ui.notice('121,5: «Аврора», вижу вас. Полоса 09 свободна, ветер западный, слабый. Заходите с прямой',5200)
+ }
+ // Leaving the Aurora on the mainland runway: it stays where it stopped.
+ function disembark(){
+  const f=fly.f;f.on=false;f.u=f.throttle=0;seated=false;landed=false;cam.roll=0
+  cam.x=f.x+1.5;cam.z=f.z+5.5;cam.yaw=Math.PI;cam.pitch=-.05;floor=height=terrain(cam.x,cam.z);grounded=true
+  ui.notice('Двигатель затих. К северу, у вышки, горит костёр и стоят палатки',4000)
+  move(0);inspect();save()
  }
  // The last minute of the game: the controls let go, the Aurora settles on course 090 over the
  // open sea and the far coast rises out of the haze ahead. Then the screen fades to the last page.
@@ -808,7 +833,7 @@ export async function create(opts,load,ui,audio){
   f.x+=-sin(f.rot)*f.u*dt;f.z+=-cos(f.rot)*f.u*dt;f.y+=sin(f.tilt)*f.u*dt
   const k=clamp(ending/(ENDING-6),0,1);cam.coast=k*k*(3-2*k)
   if(ending>ENDING-3.2)ui.fade(clamp((ending-(ENDING-3.2))/3,0,1))
-  if(ending>=ENDING){finale();return}
+  if(ending>=ENDING){approach();return}
   seatEye(dt)
  }
  function seatEye(dt){
@@ -836,6 +861,9 @@ export async function create(opts,load,ui,audio){
   const was=f.air,event=fly.step(dt,input)
   if(event==='crash'){
    const why={hard:'Слишком жёсткое касание.',water:'«Аврора» ушла в воду.',ground:'Удар о землю.',solid:'Столкновение с препятствием.'}[f.last]||'Авария.'
+   if(f.x>MAIN.west&&state.flags.depart){
+    state.health=max(5,state.health-15);approach();ui.notice(why+' «Аврора» снова на прямой. Заходи ещё раз',3600);audio.effect('wood',1);return
+   }
    state.health=max(5,state.health-30)
    stopFlight(why+' Еле выбрался. «Аврору» пришлось долго чинить, она снова в ангаре B.')
    audio.effect('wood',1);return
@@ -844,15 +872,20 @@ export async function create(opts,load,ui,audio){
   if(event==='edge'&&t-edgeNote>6){edgeNote=t;ui.notice('Дальше только океан. «Аврора» поворачивает к острову.',2400)}
   f.free=!!(state.flags.refuel&&state.flags.pack&&state.flags.radio)
   if(f.air&&state.flags.landing&&hyp(f.x,f.z-4)<45&&fly.height()<80)mark('flyover','Лагерь внизу · Запись в дневнике')
-  if(f.free&&f.air&&f.x>480){ending=0;look.yaw=0;audio.effect('card',.4);ui.notice('121,5: «Аврора», слышу вас. Курс девяносто, берег прямо по курсу',4200);return}
+  if(f.free&&f.air&&f.x>480&&f.x<MAIN.west){ending=0;look.yaw=0;audio.effect('card',.4);ui.notice('121,5: «Аврора», слышу вас. Курс девяносто, берег прямо по курсу',4200);return}
   if(!f.air&&onRunway(f.x,f.z)&&abs(f.x-RUNWAY.x)<6)mark('taxi','На осевой линии полосы. Разверни нос вдоль неё и дай полный газ')
   if(f.air&&fly.height()>15)mark('takeoff','Взлёт! ↓ поднимает нос, ← → дают крен')
   if(f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
   if(event==='touchdown'){
-   landed=onRunway(f.x,f.z,2)&&state.flags.takeoff
+   landed=(onRunway(f.x,f.z,2)||onMainRunway(f.x,f.z,2))&&state.flags.takeoff
    ui.notice(landed?'Касание! Тормози: пробел':'Посадка вне полосы. Осторожно на кочках',1800)
   }
-  if(landed&&!f.air&&f.u<1){landed=false;mark('landing','«Аврора» на земле. Нажми E, чтобы заглушить двигатель');save()}
+  if(landed&&!f.air&&f.u<1){
+   landed=false
+   if(onMainRunway(f.x,f.z,2))mark('arrive','«Аврора» на полосе «Маяка». Нажми E, чтобы заглушить двигатель')
+   else mark('landing','«Аврора» на земле. Нажми E, чтобы заглушить двигатель')
+   save()
+  }
   if(was&&!f.air)f.turned=0
   seatEye(dt)
  }
@@ -950,6 +983,8 @@ export async function create(opts,load,ui,audio){
    move(dt/N);flyArrows(dt/N);for(let it of items)if(!it.asleep){stepItem(it,dt/N);if(!it.hunted&&(it.type==='rock'||it.type==='log')&&it.vel.lengthSq()>9)hunt(it)}
   }
   if(bowOut&&height<WATER-.35){bowOut=drawing=false}
+  if(ending<0)cam.coast=(fly.f.on?fly.f.x:cam.x)>MAIN.west-300?1:0
+  cam.crowd=hyp(cam.x-MAIN.camp.x,cam.z-MAIN.camp.z)<420?crowd:null
   fly.pose(cam.spin);holdBow(dt);inspect();audio.mix(cam,t);engine.draw(viewCam(dt),t)
   frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
   ui.hud(state,cam,fps,engine.stats())

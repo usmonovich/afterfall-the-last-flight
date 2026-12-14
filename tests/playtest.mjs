@@ -132,8 +132,21 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  action();assert(F.on);Object.assign(F,{x:300,z:100,y:80,rot:-Math.PI/2,tilt:0,roll:0,u:40,throttle:.8,air:true})
  drive(()=>(cam.coast||0)>.5,()=>({}),30);assert(!game.state.flags.depart&&game.seated(),'ending scene runs first');action();assert(game.seated(),'controls let go')
  assert(F.y>40&&Math.abs(F.rot+Math.PI/2)<.2,'on course 090 '+F.y.toFixed(0)+' '+F.rot.toFixed(2))
- drive(()=>game.state.flags.depart,()=>({}),30);assert(game.state.flags.depart,'flew east '+F.x.toFixed(0));assert.equal(credits,1,'credits shown');assert.equal(cam.coast,0)
- assert(!game.seated()&&!F.on);assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
+ drive(()=>game.state.flags.depart,()=>({}),30);assert(game.state.flags.depart,'flew east '+F.x.toFixed(0));assert(game.seated()&&F.on&&F.air,'controls back on the final')
+ assert(F.x>1900&&F.x<2200&&Math.abs(F.z-100)<1,'on the final to runway 09 '+F.x.toFixed(0));assert.equal(cam.coast,1);assert.equal(credits,0)
+ // A crash on the mainland puts the Aurora back on the final, a little hurt.
+ {const hp=game.state.health;Object.assign(F,{x:2600,z:100,y:30,rot:-Math.PI/2,tilt:-.5,roll:0,u:40,sink:0,air:true});drive(()=>F.x<2100,()=>({}),10)
+ assert(F.on&&F.air&&game.seated()&&game.state.health<hp,'crash on the mainland puts the Aurora back on the final')}
+ // Episode 20: land on runway 09 of the mainland airfield, step out and walk to the survivors' fire.
+ Object.assign(F,{x:2560,z:100,y:1.5+10,rot:-Math.PI/2,tilt:-.07,roll:0,u:28,sink:0,throttle:.1,air:true})
+ assert(drive(()=>!F.air,()=>{const k={},want=fly.height()<2.5?.0:-.07;if(F.tilt<want-.01)k.ArrowDown=true;if(F.tilt>want+.01)k.ArrowUp=true;return k},20),'mainland touchdown');assert(F.on,'survived the mainland touchdown '+F.last);console.log('mainland touchdown at',F.x.toFixed(0))
+ drive(()=>game.state.flags.arrive,()=>({Space:true,KeyS:true}),40);assert(game.state.flags.arrive,'landed on the mainland '+[F.x,F.y,F.u,F.air,F.last].join());drive(()=>F.u<.3,()=>({Space:true}),10)
+ action();assert(!game.seated()&&!F.on,'out of the Aurora');assert(Math.abs(cam.x-F.x)<3,'next to the Aurora')
+ move(2718,206);run(.5);assert(game.state.flags.reunite,'met the survivors '+cam.x.toFixed(0)+' '+cam.z.toFixed(0));assert.equal(credits,1,'credits shown')
+ assert.equal(mission(game.state),-1);assert.equal(chapter(game.state),6)
+ game.restore(game.snapshot());run(.2);assert(F.x>2600&&!F.on,'the Aurora waits on the mainland after loading')
+ // The Aurora takes the player back to the island.
+ move(F.x,F.z+4.5);assert.match(tip,/обратно на остров/,tip);action();assert(cam.x<200&&!game.seated(),'back in hangar B')
 }
 // Sea: wade in, float, dive, walk on the sea floor, run out of air, swim up.
 warp(0,-14);move(0,-26);assert(cam.z<-24,'wades in');warp(0,-38);run(2);console.log('swim',cam.y.toFixed(2),game.state.health)

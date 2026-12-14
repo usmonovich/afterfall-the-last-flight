@@ -2,6 +2,7 @@ import {dashboard} from './instruments.js'
 import {airport} from './airport.js'
 import {airlinerLivery,auroraLivery,foil} from './craft.js'
 import * as T from './three.js'
+import {MAIN,coastX,mainlandHeight} from './mainland.js'
 export const TAU=2*Math.PI,sin=Math.sin,cos=Math.cos,max=Math.max,min=Math.min,abs=Math.abs,hyp=Math.hypot,clamp=(x,l=0,h=1)=>max(l,min(x,h))
 let seed=625
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -17,6 +18,7 @@ export function seabed(x,z){
  return max(-15,y+(.13*sin(x*.9+z*.35)+.07*sin(x*2.3-z*1.7))*clamp(-(d+6)/6)+.6*sin(x*.07)*sin(z*.11)*clamp(-(d+10)/10))
 }
 export function terrain(x,z){
+ if(x>MAIN.west)return mainlandHeight(x,z)
  if(z-shore(x)<-6)return seabed(x,z)
  const sand=max(-1.5,min(0,(z-shore(x)-1.6)*.28))
  if(airportArea(x,z))return 0
@@ -57,7 +59,7 @@ export async function textures(progress){
    for(let a=0;a<6;a++){c.fillStyle=i%4?'#fff8df':'#ffbd32';c.beginPath();c.arc(x+cos(a*1.05)*7,y+sin(a*1.05)*7,5,0,TAU);c.fill()}
    c.fillStyle='#e29524';c.beginPath();c.arc(x,y,4,0,TAU);c.fill()}
  })
- for(const name of ['МЕТЕО','СКЛАД','АРХИВ','A  /  01','B  /  02','27','09','ПОЛОСА','АЭРОПОРТ','РОДНИК','ТАБЛО','A380','S–2','ВЫХОД'])tex[name]=canvas(512,128,(c,w,h)=>{
+ for(const name of ['МЕТЕО','СКЛАД','АРХИВ','A  /  01','B  /  02','27','09','ПОЛОСА','АЭРОПОРТ','РОДНИК','ТАБЛО','A380','S–2','ВЫХОД','МАЯК'])tex[name]=canvas(512,128,(c,w,h)=>{
   c.drawImage(tex.rust,0,0,w,h);c.fillStyle='#142221ce';c.fillRect(0,0,w,h)
   c.strokeStyle='#e8debd';c.lineWidth=3;c.strokeRect(8,8,w-16,h-16)
   c.fillStyle='#ffe8b0';c.textAlign='center';c.font='bold 86px Arial';c.fillText(name,256,94,454)
@@ -974,13 +976,124 @@ export function world(tex,progress){
  prop('Ящик',6.1,terrain(6.1,-40.8)+.09,-40.8,'case')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
+ mainland()
  // Smooth terrain normals from the height function, so hills are lit by their real slope.
  for(const g of batches.values()){
-  if(!g.ground&&g.mat!=='sand')continue
+  if(!g.ground&&g.mat!=='sand'&&!g.mainland)continue
   for(let i=0;i<g.xyz.length;i+=3){
    const x=g.xyz[i],z=g.xyz[i+2],e=.5,dx=terrain(x+e,z)-terrain(x-e,z),dz=terrain(x,z+e)-terrain(x,z-e),l=hyp(dx,2*e,dz)
    g.norm[i]=-dx/l;g.norm[i+1]=2*e/l;g.norm[i+2]=-dz/l
   }
+ }
+ // The mainland across the ocean (episode 20): ground, runway 09 of the working airfield
+ // «Маяк», the control tower, a hangar and the survivors' camp. It is built into one batch per
+ // material, since nobody sees it from the island, and uses its own random stream.
+ function mainland(){
+  const keep=seed;seed=90817;set(0,0,0)
+  const own=new Map();map=own
+  const R=MAIN.runway,Y=R.y,h=mainlandHeight
+  const at=(x,z)=>[x,h(x,z),z]
+  const paint=(a,b,c,d,col=[.92,.92,.88],y=Y+.03)=>{const x0=min(a,c),x1=max(a,c),z0=min(b,d),z1=max(b,d);face('white',[x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],col,1,1,[0,1,0])}
+  // Ground: sand along the beach, grass and soil inland, 10 m cells.
+  for(let z=-320;z<520;z+=10)for(let x=2360;x<3260;x+=10){
+   const pts=[[x,z+10],[x+10,z+10],[x+10,z],[x,z]],sand=x<coastX(z)+26
+   if(x+10<coastX(z)-60||x+10<coastX(z+10)-60)continue
+   const col=pts.map(([a,b])=>sand?white:mul(blend([1.18,1.12,.94],[.74,1,.52],clamp(.75+.35*sin(a*.05+b*.031)*cos(b*.07))),1+.06*sin(a*.3+b*.2)))
+   const g=face(sand?'sand':'soil',...pts.map(([a,b])=>at(a,b)),col,2.5,2.5,[0,1,0])
+   for(let i=g.uv.length-12;i<g.uv.length;i+=2){g.uv[i]+=x/4;g.uv[i+1]+=z/4}
+  }
+  // Runway 09 with its paint: edge lines, centre line, threshold bars, the number and the
+  // touchdown zone. Edge lights every 30 m, green across the threshold, red at the far end.
+  face('asphalt',[R.x0,Y+.02,R.z+R.w/2],[R.x1,Y+.02,R.z+R.w/2],[R.x1,Y+.02,R.z-R.w/2],[R.x0,Y+.02,R.z-R.w/2],[.72,.72,.74],(R.x1-R.x0)/8,R.w/8,[0,1,0])
+  for(const e of [-1,1])paint(R.x0,R.z+e*(R.w/2-1.2),R.x1,R.z+e*(R.w/2-.4))
+  for(let x=R.x0+70;x<R.x1-30;x+=30)paint(x,R.z-.45,x+15,R.z+.45)
+  for(let j=0;j<8;j++)for(const e of [-1,1]){const z=R.z+e*(2.6+j*1.5);paint(R.x0+6,z-.6,R.x0+36,z+.6)}
+  const digit=(segs,x,z)=>{
+   // Seven-segment numerals painted on the runway, read from the approach (from the west).
+   const L=9,W=4.4,t=.9,bar={a:[x+2*L-t,z-W/2,x+2*L,z+W/2],g:[x+L-t/2,z-W/2,x+L+t/2,z+W/2],d:[x,z-W/2,x+t,z+W/2],
+    f:[x+L,z-W/2,x+2*L,z-W/2+t],b:[x+L,z+W/2-t,x+2*L,z+W/2],e:[x,z-W/2,x+L,z-W/2+t],c:[x,z+W/2-t,x+L,z+W/2]}
+   for(const k of segs)paint(...bar[k])
+  }
+  digit('abcdef',R.x0+44,R.z-3.6);digit('abcdfg',R.x0+44,R.z+3.6)
+  for(const e of [-1,1])for(const x of [R.x0+150,R.x0+300])paint(x,R.z+e*4.5,x+22,R.z+e*8.5)
+  const lamp=(x,z,col)=>{plain(x,Y+.18,z,.14,.36,.14,0x3a3c3e);plain(x,Y+.42,z,.22,.14,.22,col)}
+  for(let x=R.x0;x<=R.x1;x+=30)for(const e of [-1,1])lamp(x,R.z+e*(R.w/2+1.5),[2.6,2.45,1.9])
+  for(let z=R.z-R.w/2;z<=R.z+R.w/2;z+=3){lamp(R.x0-1.5,z,[.5,2.4,.9]);lamp(R.x1+1.5,z,[2.6,.45,.35])}
+  for(let k=1;k<=5;k++)for(let j=-2;j<=2;j++)lamp(R.x0-30*k,R.z+j*2.5,[2.6,2.45,1.9])
+  // The glide slope lights to the left of the touchdown zone: two white over two red on a good approach.
+  for(let j=0;j<4;j++){const z=R.z-R.w/2-12-j*9;plain(R.x0+120,Y+.5,z,1.2,1,1.6,0x4a4c4e);plain(R.x0+119.3,Y+.6,z,.08,.4,.4,j<2?[2.7,2.6,2.3]:[2.6,.4,.32])}
+  // Taxiway and apron.
+  face('slab',[2690,Y+.025,MAIN.apron.z0],[2716,Y+.025,MAIN.apron.z0],[2716,Y+.025,R.z+R.w/2],[2690,Y+.025,R.z+R.w/2],white,26/4,(MAIN.apron.z0-R.z-R.w/2)/4,[0,1,0])
+  paint(2702.6,R.z+R.w/2,2703.4,MAIN.apron.z0,[.95,.72,.18],Y+.04)
+  const A=MAIN.apron
+  face('slab',[A.x0,Y+.025,A.z1],[A.x1,Y+.025,A.z1],[A.x1,Y+.025,A.z0],[A.x0,Y+.025,A.z0],white,(A.x1-A.x0)/4,(A.z1-A.z0)/4,[0,1,0])
+  // Control tower: a concrete shaft, a glazed cab with a walkway, antennas and a beacon.
+  const T0=MAIN.tower,concrete=[1.08,1.05,1],glass=[.32,.42,.46]
+  box(T0.x,Y+7,T0.z,5.5,14,5.5,concrete,'slab',true)
+  box(T0.x,Y+14.3,T0.z,8.4,.6,8.4,concrete,'slab',true)
+  for(const [dx,dz,w,d] of [[0,4,8,.12],[0,-4,8,.12],[4,0,.12,8],[-4,0,.12,8]])box(T0.x+dx,Y+16.3,T0.z+dz,w,3.4,d,glass,'white')
+  for(const dx of [-4,4])for(const dz of [-4,4])plain(T0.x+dx,Y+16.3,T0.z+dz,.25,3.4,.25,0x2b2d2f)
+  box(T0.x,Y+18.15,T0.z,9,.35,9,[.9,.9,.88],'slab')
+  for(const dx of [-4.5,4.5])plain(T0.x+dx,Y+15.1,T0.z,.06,1,9,0x6a6c6e);for(const dz of [-4.5,4.5])plain(T0.x,Y+15.1,T0.z+dz,9,1,.06,0x6a6c6e)
+  rod([T0.x+2.5,Y+18.3,T0.z+2.5],[T0.x+2.5,Y+24,T0.z+2.5],.06,[.7,.7,.7]);rod([T0.x-2.6,Y+18.3,T0.z-2],[T0.x-2.6,Y+21.5,T0.z-2],.05,[.7,.7,.7])
+  plain(T0.x,Y+18.75,T0.z,.7,.8,.7,[2.4,2.6,2.2])
+  box(T0.x,Y+1.3,T0.z-2.8,1.6,2.6,.15,[.35,.3,.26],'wood')
+  // Hangar: steel frame, corrugated walls, an open door to the south. Inside, crates and a work bench.
+  const H=MAIN.hangar,hx0=H.x-H.w/2,hx1=H.x+H.w/2,hz0=H.z-H.d/2,hz1=H.z+H.d/2,wall=[.82,.86,.86]
+  box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'white',true)
+  for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'white',true)
+  for(let i=1;i<H.w/4;i++)for(const z of [hz1-.17,hz1+.17])plain(hx0+i*4,Y+H.h/2,z,.12,H.h,.04,[.62,.66,.66])
+  const ry=Y+H.h+.05;face('roof',[hx0,ry,hz1],[hx1,ry,hz1],[hx1,ry,hz0],[hx0,ry,hz0],[1.1,1.1,1.1],H.w/4,H.d/4,[0,1,0]);face('roof',[hx0,ry,hz0],[hx1,ry,hz0],[hx1,ry,hz1],[hx0,ry,hz1],[.7,.7,.7],H.w/4,H.d/4,[0,-1,0])
+  box(H.x,Y+H.h-1,hz0,H.w,2,.3,wall,'white',true)
+  for(const x of [hx0+3,hx1-3])box(x,Y+(H.h-2)/2,hz0-.2,6,H.h-2,.25,[.72,.76,.76],'white',true)
+  for(let i=0;i<6;i++)plain(hx0+5+i*6,Y+H.h-.4,H.z,.3,.4,H.d-1,[.45,.47,.48])
+  for(let i=0;i<3;i++)box(hx1-4-i*1.6,Y+.6,hz1-2.5,1.4,1.2,1.4,[.58,.48,.34],'wood',true)
+  box(hx0+5,Y+.45,hz1-1.4,4,.9,1.1,[.6,.62,.64],'white',true)
+  face('МАЯК',[H.x+4,Y+H.h-2,hz0-.17],[H.x-4,Y+H.h-2,hz0-.17],[H.x-4,Y+H.h,hz0-.17],[H.x+4,Y+H.h,hz0-.17])
+  // The camp: canvas tents round a fire ring, a table, a flag pole, a fuel truck by the apron.
+  const C=MAIN.camp
+  const tent=(x,z,a,col)=>{
+   const w=2.2,l=3.4,ht=2,dx=cos(a),dz=sin(a),P=(u,v,y)=>[x+dx*u-dz*v,Y+y,z+dz*u+dx*v]
+   for(const e of [-1,1]){face('wood',P(-l/2,e*w,0),P(l/2,e*w,0),P(l/2,0,ht),P(-l/2,0,ht),col);face('wood',P(l/2,e*w,0),P(-l/2,e*w,0),P(-l/2,0,ht),P(l/2,0,ht),col)}
+   face('wood',P(-l/2,-w,0),P(-l/2,w,0),P(-l/2,0,ht),null,mul(col,.85));face('wood',P(-l/2,w,0),P(-l/2,-w,0),P(-l/2,0,ht),null,mul(col,.85))
+   collide(x,Y+1,z,3.6,2,3.6)
+  }
+  tent(C.x-10,C.z+7,.3,[.62,.62,.44]);tent(C.x+1,C.z+11,-.1,[.55,.6,.48]);tent(C.x+11,C.z+6,-.5,[.66,.6,.46])
+  for(let j=0;j<10;j++){const a=j*TAU/10;stone(C.x+cos(a)*.95,Y+.12,C.z+sin(a)*.95,.22,.16,.2,[.62,.6,.56])}
+  for(let j=0;j<4;j++){const a=j*1.6;beam([C.x+cos(a)*.6,Y+.1,C.z+sin(a)*.6],[C.x-cos(a)*.15,Y+.35,C.z-sin(a)*.15],.07,[.3,.22,.16],'log',5)}
+  plain(C.x,Y+.3,C.z,.5,.28,.5,[2.8,1.35,.35]);plain(C.x,Y+.55,C.z,.28,.3,.28,[3,1.8,.6])
+  for(const [x,z] of [[C.x-3.2,C.z-2.5],[C.x+3.4,C.z-2.2]])box(x,Y+.22,z,1.8,.22,.4,[.5,.4,.3],'log',true)
+  box(C.x-6,Y+.75,C.z-1,2,.08,1,[.62,.5,.36],'wood',true);for(const dx of [-.9,.9])for(const dz of [-.4,.4])plain(C.x-6+dx,Y+.37,C.z-1+dz,.06,.74,.06,0x4a3a2a)
+  rod([C.x+6,Y,C.z-6],[C.x+6,Y+8,C.z-6],.06,[.75,.75,.75]);face('white',[C.x+6,Y+7.9,C.z-6],[C.x+8.4,Y+7.8,C.z-6.3],[C.x+8.4,Y+6.4,C.z-6.3],[C.x+6,Y+6.5,C.z-6],[.9,.4,.16]);face('white',[C.x+8.4,Y+7.8,C.z-6.3],[C.x+6,Y+7.9,C.z-6],[C.x+6,Y+6.5,C.z-6],[C.x+8.4,Y+6.4,C.z-6.3],[.9,.4,.16])
+  // Fuel truck: cab and tank.
+  const fx=2760,fz=160
+  box(fx,Y+1.2,fz,2.4,1.9,6.5,[.78,.78,.75],'white',true);box(fx,Y+1.35,fz-4.4,2.4,2.2,2.2,[.85,.34,.13],'white',true)
+  box(fx,Y+1.95,fz-5.3,2.1,.9,.1,[.25,.3,.33],'white')
+  for(const dz of [-4.2,-.8,2.2])for(const e of [-1,1])beam([fx+e*1.05,Y+.48,fz+dz],[fx+e*1.32,Y+.48,fz+dz],.48,[.12,.12,.13],'white',12)
+  // A woodland belt behind the airfield and dunes of grass along the coast, kept clear of the approach.
+  for(let j=0;j<1700;j++){
+   const x=range(2470,3250),z=range(-300,500)
+   if(x<coastX(z)+45)continue
+   if(abs(z-R.z)<95&&x<R.x1+120||x>2600&&x<2900&&z>110&&z<250)continue
+   const y=h(x,z),ht=range(9,21),a=rand()*TAU
+   for(let i=0;i<2;i++)sprout('pine'+(j%3),x,y-.4,z,ht*.49,ht,a+i*1.57,blend(white,color(pick([0x8db28c,0x9bada1,0x7c997e])),.22))
+   if(hyp(x-C.x,z-C.z)<260)collide(x,y+ht*.5,z,.44,ht,.44)
+  }
+  for(let j=0;j<900;j++){
+   const x=range(2470,2950),z=range(-200,400)
+   if(x<coastX(z)+12||onMain(x,z))continue
+   const y=h(x,z),a=rand()*TAU,w=range(.5,1),hh=range(.35,.75)
+   for(let i=0;i<2;i++)sprout('grass',x,y-.03,z,w,hh,a+i*1.57,mul([.86,1.02,.6],range(.8,1.1)))
+  }
+  map=batches
+  for(const [k,g] of own){g.mainland=true;batches.set('mainland:'+k,g)}
+  prop('Ветроуказатель «Маяка»',R.x0+80,Y+5.15,R.z+R.w/2+22,'sock')
+  rod([R.x0+80,Y,R.z+R.w/2+22],[R.x0+80,Y+5.1,R.z+R.w/2+22],.07,[.8,.8,.8])
+  seed=keep
+ }
+ function onMain(x,z){
+  const R=MAIN.runway,A=MAIN.apron
+  return x>R.x0-8&&x<R.x1+8&&abs(z-R.z)<R.w/2+6||x>A.x0-4&&x<A.x1+4&&z>A.z0-4&&z<A.z1+4||x>2686&&x<2720&&z>R.z&&z<A.z0
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
  return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
