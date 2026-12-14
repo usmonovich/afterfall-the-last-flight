@@ -57,3 +57,25 @@ const coarse=trace(85),fine=trace(200)
 assert(Math.hypot(...fine.map((x,i)=>x-coarse[i]))<1,'consistent trajectories at different rates')
 assert(terrain(463,156)<-.48&&terrain(205,525)<-.48,'water beyond the island')
 console.log('Flight forces, stall recovery, touchdown limits and timestep stability passed')
+
+// Render the same instruments used by the browser, including waypoint guidance
+// above the initial climb and the two approach directions.
+{
+ const {flightPanel,setupPanel}=await import('../dist/flight-ui.js')
+ const nodes=new Map()
+ globalThis.document={getElementById(id){
+  if(!nodes.has(id))nodes.set(id,{style:{},classList:{toggle(){}},textContent:''})
+  return nodes.get(id)
+ }}
+ const sim={flight:()=>fly,training:'roll',cam:{autopilot:false}}
+ setupPanel({})
+ let time=0
+ performance.now=()=>time
+ for(const [x,z,rot,air,y,cue] of [[201,14,Math.PI,false,0,/Полный газ/],[201,200,Math.PI,true,120,/Аэродром/],[201,-284,Math.PI,true,24,/глиссаде/],[2100,104,-Math.PI/2,true,31,/слева/]]){
+  fly.start();fly.configure({x,z,rot,air,y,u:air?30:0,tilt:0,wind:x>1800?3.5:0})
+  flightPanel(sim,false);time+=100
+  assert.match(nodes.get('avCue').textContent,cue)
+  for(const v of nodes.values())assert.doesNotMatch(v.textContent,/NaN|undefined/)
+ }
+ console.log('Flight HUD, bearing, glideslope and lateral guidance passed')
+}

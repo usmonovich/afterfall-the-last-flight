@@ -1,7 +1,7 @@
 // Compact, independent flight display. Never use camera yaw or camera roll as aircraft attitude.
 const byId=id=>document.getElementById(id)
 const write=(id,value)=>{const node=byId(id);if(node.textContent!==value)node.textContent=value}
-const {abs,round,PI,atan2,hyp,cos}=Math
+const {abs,round,PI,atan2,hypot,cos}=Math
 const angle=r=>(round(r*180/PI)%360+360)%360
 const names={taxi:'Руление',roll:'Взлёт',final:'Посадка',wind:'Боковой ветер'}
 export const lesson=k=>names[k]
@@ -49,14 +49,15 @@ export function flightPanel(game,touch){
   else if(lined&&abs(offset)<14&&along<5&&along> -315)cue='Полный газ  ·  Подними нос на 90 км/ч'
   else cue=touch?'Газ +  ·  Стик влево и вправо для руления':'W / S  Газ  ·  A / D  Руль  ·  Пробел  Тормоз'
  }else if(onFinal){
-  const angle=atan2(altitude,Math.max(1,along+(mainland?115:65)))*180/PI
-  const path=angle>3.75?'Выше глиссады':angle<2.65?'Ниже глиссады':'На глиссаде'
+  const angle=atan2(altitude,Math.max(1,along+(mainland?115:75)))*180/PI
+  const target=mainland?3.3:3.75
+  const path=angle>target+.5?'Выше глиссады':angle<target-.5?'Ниже глиссады':'На глиссаде'
   cue=altitude<2.5?'Выравнивай  ·  Немного на себя, газ до нуля':path+'  ·  '+(abs(offset)<1.2?'На оси':'Ось '+(offset>0?'слева ':'справа ')+round(abs(offset))+' м')
  }else if(f.air&&f.climb< -4&&agl<26){cue='Быстрое снижение  ·  '+up;alarm=true}
  else if(f.air&&agl<22&&f.climb>0)cue='Набор  ·  Держи 105–120 км/ч'
  else if(f.air){
   const dx=(mainland?2780:201)-f.x,dz=(mainland?100:161)-f.z
-  cue='Аэродром  ·  '+String(angle(atan2(dx,-dz))).padStart(3,'0')+'°  ·  '+round(hyp(dx,dz))+' м'
+  cue='Аэродром  ·  '+String(angle(atan2(dx,-dz))).padStart(3,'0')+'°  ·  '+round(hypot(dx,dz))+' м'
  }
  write('avCue',cue);byId('avCue').classList.toggle('alarm',alarm)
  write('avName',(game.training?'Тренировка':'Аврора S-2')+'  /  '+(mainland?'Маяк · 09':'Остров · 18 / 36'))
