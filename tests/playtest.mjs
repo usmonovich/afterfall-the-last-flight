@@ -262,7 +262,7 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  assert.deepEqual(game.state.stock,{berries:2,fish:1,meat:0});assert(!sideOf('larder')&&game.state.berries===0&&game.state.fish===0)
  game.state.meat=2;run(.2);action();assert(sideOf('larder'),'larder of five');run(.2);assert.match(tip,/Взять порцию/,tip);action()
  assert.equal(game.state.berries,1);assert.equal(game.state.stock.berries,1);assert.equal(validate(game.snapshot()).stock.meat,2)
- for(const [k,x,z] of [['claw',-12,20],['feathers',-8.5,47],['paws',-35,38]]){
+ for(const [k,x,z] of [['claw',-12,20],['feathers',-8.5,47],['paws',-13.5,33.3]]){
   warp(x+1.3,z+.4,0);run(.3);assert.match(tip,/Осмотреть/,k+' '+tip);action();assert(sideOf('sign:'+k),k)
   run(.2);assert.doesNotMatch(tip,/Осмотреть (сухой|перья|отпечатки)/i,tip)
  }

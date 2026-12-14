@@ -875,32 +875,32 @@ export function world(tex,progress){
  // under the birches, and a line of round four-toed paw prints in a mud patch beyond «Склад».
  {
   const x=-12,z=20,y=terrain(x,z)-.1
-  beam([x,y,z],[x+.05,y+2.75,z-.03],.23,[.78,.74,.68],'log',9,.17)
+  beam([x,y,z],[x+.05,y+2.75,z-.03],.23,[1.05,1,.92],'log',9,.17)
   beam([x+.03,y+1.9,z],[x+.5,y+2.35,z+.18],.05,[.7,.66,.6],'log',5)
   beam([x,y+2.4,z],[x-.42,y+2.62,z-.22],.04,[.7,.66,.6],'log',5)
-  for(let j=0;j<4;j++)plain(x+.215,y+1.25+.04*sin(j*2.1),z-.1+j*.065,.025,.42+.06*(j%2),.022,0xc7aa82)
-  for(let j=0;j<3;j++)plain(x+.08,y+1.1+.05*j,z+.2,.022,.3,.02,0xb99c74)
+  for(let j=0;j<4;j++)rod([x+.2,y+1.58+.04*sin(j*2.1),z-.11+j*.06],[x+.214,y+1.12+.03*(j%2),z-.07+j*.06],.013,0x9c8162)
+  for(let j=0;j<3;j++)rod([x+.07,y+1.42+.05*j,z+.196],[x+.09,y+1.08+.05*j,z+.205],.011,0x8f7558)
   collide(x,y+1.4,z,.46,2.8,.46)
  }
  {
   const fx=-8.5,fz=47
-  for(let i=0;i<9;i++){
-   const a=i*2.39,d=.18+.33*((i*.37)%1),cx=fx+cos(a)*d,cz=fz+sin(a)*d,y=terrain(cx,cz)+.012+i*.0015
-   const b=a*1.7+i,L=.12+.05*(i%3),W=.016+.008*(i%2),ux=cos(b),uz=sin(b),vx=-uz,vz=ux
-   const col=i%3?[.36,.27,.19]:[.62,.55,.45]
+  for(let i=0;i<14;i++){
+   const a=i*2.39,d=.12+.45*((i*.37)%1),cx=fx+cos(a)*d,cz=fz+sin(a)*d,y=terrain(cx,cz)+.012+i*.0015
+   const b=a*1.7+i,L=.19+.06*(i%3),W=.028+.012*(i%2),ux=cos(b),uz=sin(b),vx=-uz,vz=ux
+   const col=i%3?[.62,.48,.33]:[.86,.8,.7]
    face('white',[cx-vx*W,y,cz-vz*W],[cx+vx*W,y,cz+vz*W],[cx+ux*L+vx*W*.4,y+.01,cz+uz*L+vz*W*.4],[cx+ux*L-vx*W*.4,y+.01,cz+uz*L-vz*W*.4],col)
    if(i%2)face('white',[cx+ux*L*.3-vx*W*.9,y+.002,cz+uz*L*.3-vz*W*.9],[cx+ux*L*.3+vx*W*.9,y+.002,cz+uz*L*.3+vz*W*.9],[cx+ux*L*.38+vx*W*.9,y+.005,cz+uz*L*.38+vz*W*.9],[cx+ux*L*.38-vx*W*.9,y+.005,cz+uz*L*.38-vz*W*.9],[.13,.1,.08])
   }
  }
  {
-  const mx=-35,mz=38,t=(x,z)=>terrain(x,z)+.016
-  face('white',[mx-.8,t(mx-.8,mz+.5),mz+.5],[mx+.8,t(mx+.8,mz+.5),mz+.5],[mx+.75,t(mx+.75,mz-.55),mz-.55],[mx-.85,t(mx-.85,mz-.55),mz-.55],[.2,.15,.1])
-  face('white',[mx-1.1,t(mx-1.1,mz+.2)-.004,mz+.2],[mx-.6,t(mx-.6,mz+.62)-.004,mz+.62],[mx+.4,t(mx+.4,mz+.75)-.004,mz+.75],[mx+1.1,t(mx+1.1,mz+.1)-.004,mz+.1],[.24,.19,.13])
+  const mx=-13.5,mz=33.3,t=(x,z)=>terrain(x,z)+.016
+  face('white',[mx-.5,t(mx-.5,mz+.85),mz+.85],[mx+.55,t(mx+.55,mz+.8),mz+.8],[mx+.5,t(mx+.5,mz-.9),mz-.9],[mx-.45,t(mx-.45,mz-.85),mz-.85],[.17,.13,.09])
+  face('white',[mx-.75,t(mx-.75,mz+.3)-.004,mz+.3],[mx+.8,t(mx+.8,mz+.25)-.004,mz+.25],[mx+.7,t(mx+.7,mz-.35)-.004,mz-.35],[mx-.7,t(mx-.7,mz-.3)-.004,mz-.3],[.2,.16,.11])
   const q=(x,z,r,col,h=.006)=>{const y=t(x,z)+h;face('white',[x-r,y,z+r],[x+r,y,z+r],[x+r,y,z-r],[x-r,y,z-r],col)}
   for(let i=0;i<5;i++){
-   const x=mx-.7+i*.34,z=mz+(i%2?.09:-.09),pad=[.08,.06,.045]
-   q(x,z,.034,pad);q(x+.002,z+.008,.022,[.06,.045,.035],.008)
-   for(const [dx,dz] of [[.05,-.042],[.062,-.013],[.062,.017],[.05,.045]])q(x+dx,z+dz,.014,pad,.007)
+   const z=mz-.72+i*.36,x=mx+(i%2?.1:-.1),pad=[.075,.055,.04]
+   q(x,z,.042,pad);q(x,z+.01,.027,[.05,.038,.03],.008)
+   for(const [dx,dz] of [[-.052,-.06],[-.017,-.075],[.017,-.075],[.052,-.06]])q(x+dx,z+dz,.017,pad,.007)
   }
  }
  for(let i=0;i<9;i++){
