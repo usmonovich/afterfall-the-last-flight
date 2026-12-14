@@ -340,6 +340,18 @@ export function world(tex,progress){
    plain(0,0,0,.04,1.1,1.8,0x8a7a5e)
    for(const [y,z,h,w,c] of [[.25,-.6,.5,.05,0x5c6066],[.2,-.3,.42,.06,0x6a6e72],[.18,0,.36,.04,0x9a3a28],[.22,.3,.46,.05,0x5c6066],[.15,.6,.3,.09,0x2d4f7a],[-.3,-.45,.25,.4,0x4a4c4e],[-.32,.3,.2,.55,0x7a5a36]])plain(-.05,y,z,.04,h,w,c)
   }
+  else if(type==='chart'){
+   // The corridor chart pinned to the east wall of hangar B (episode 19): the island on the left,
+   // two blue lines of the corridor and a dashed course east across the sea to a far coast.
+   radius=.5
+   plain(0,0,0,.03,1.05,1.5,0xd8d0b4);plain(-.016,-.03,0,.002,.9,1.4,0x9fb5bb)
+   plain(-.019,.04,-.5,.002,.26,.2,0x8e9a6c);plain(-.019,-.05,-.53,.002,.14,.28,0x8e9a6c)
+   plain(-.019,-.03,.6,.002,.9,.2,0x9a9670);plain(-.02,.2,.5,.002,.3,.08,0x9a9670);plain(-.02,-.28,.52,.002,.22,.06,0x9a9670)
+   for(const y of [.09,-.05])plain(-.021,y,.04,.002,.007,.82,0x2d4f7a)
+   for(let j=0;j<8;j++)plain(-.022,.02,-.34+j*.105,.002,.016,.055,0xb0281c)
+   plain(-.024,.02,.56,.002,.05,.05,0x1c1c1c);plain(-.02,.44,-.4,.002,.03,.5,0x3a3a36);plain(-.02,.39,-.48,.002,.018,.34,0x5a5a56)
+   for(const [y,z] of [[.49,-.71],[.49,.71],[-.49,-.71],[-.49,.71]])plain(-.025,y,z,.012,.03,.03,0xa82a1e)
+  }
   else if(type==='letter'){radius=.03;plain(0,0,0,.21,.006,.15,0xe8dcc0);plain(.03,.004,.01,.12,.001,.006,0x6b6a66);plain(.02,.004,-.02,.14,.001,.006,0x6b6a66)}
   else if(type==='manual'){radius=.05;plain(0,-.012,0,.5,.014,.35,0x223a58);for(const s of [-1,1]){plain(s*.12,.004,0,.23,.02,.32,0xeae3cc);for(let j=0;j<6;j++)plain(s*.12,.0145,-.12+j*.045,.17,.001,.006,0x6a6a66)}}
   else if(type==='logbook'){radius=.04;plain(0,0,0,.25,.05,.33,0x2c4a3a);plain(-.1,.026,0,.03,.004,.3,0x8a8f8c);plain(.01,.027,.06,.14,.002,.05,0xe8e0c8)}

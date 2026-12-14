@@ -275,6 +275,11 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  run(1);assert(Math.abs(sock.rot)>0,'windsock swings')
  game.restore(game.snapshot(),false);run(.2);assert(sock.active&&!folded.active,'windsock stays up after loading')
  warp(7.6,7.8,.45);run(.3);assert.match(tip,/барометр/,tip);action();assert(sideOf('forecast'))
+ // Episode 19: the corridor chart on the hangar wall, then the route once the forecast and fuel are done.
+ const chart=game.land.items.find(a=>a.name==='Карта коридора');assert(chart&&chart.active,'chart on the wall')
+ warp(167,88.2,0);move(170.4,88.2);run(.3);assert.match(tip,/карту коридора/,tip);action();assert(sideOf('corridor'))
+ run(.3);assert.match(tip,/маршрут/,tip);action();assert(sideOf('route'))
+ run(.3);assert(!/маршрут|коридор/i.test(tip),'chart done '+tip)
  warp(159.6,84.6,0);run(.3);assert.match(tip,/после полёта/,tip);action();assert(sideOf('inspect'))
  assert(sideOf('upper')&&sideOf('hangarb'),'upper deck and hangar B visited on the main route')
  const note=game.land.items.find(a=>a.record==='passenger');warp(9.1,197.2,5.28);run(.3);aim(note.pos);assert.match(tip,/Записка/,tip+' cam '+[cam.x,cam.y,cam.z].map(v=>v.toFixed(2))+' note '+[note.pos.x,note.pos.y,note.pos.z,note.active].join());action();assert(sideOf('passenger'))

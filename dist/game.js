@@ -70,11 +70,11 @@ export async function create(opts,load,ui,audio){
  ['tracks','Осмотреть следы',.6,-.6,1.8],['mend','Заделать щели ветками',-19.4,33,1.8],
  ['sign:claw','Осмотреть сухой ствол',-12,20,1.9],['sign:feathers','Осмотреть перья',-8.5,47,1.7],['sign:paws','Осмотреть отпечатки в грязи',-13.5,33.3,1.7],
  ['larder','Ящик для припасов',-17.35,35.6,1.45],
- ['windsock','Поднять ветроуказатель',181,20,2.2],['workshop','Навести порядок в мастерской',164.5,81.6,2.3],['forecast','Посмотреть на барометр',7.75,8,1.35]
+ ['windsock','Поднять ветроуказатель',181,20,2.2],['workshop','Навести порядок в мастерской',164.5,81.6,2.3],['forecast','Посмотреть на барометр',7.75,8,1.35],['corridor','Изучить карту коридора',170.7,88.2,1.6]
  ]
  const parts=[['battery','аккумулятор'],['altimeter','высотомер'],['wingtip','законцовка крыла']]
  const partOf={'Аккумулятор':'battery','Высотомер':'altimeter','Законцовка крыла':'wingtip','Удочка':'rod'}
- for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Хлам в мастерской')it.fixture='!workshop';if(it.name==='Инструменты на стене')it.fixture='workshop';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
+ for(const it of items){if(partOf[it.name])it.part=partOf[it.name];if(it.name==='Законцовка «Авроры»')it.fixture='repair';if(it.name==='Ветроуказатель')it.fixture='windsock';if(it.name==='Сложенный ветроуказатель')it.fixture='!windsock';if(it.name==='Хлам в мастерской')it.fixture='!workshop';if(it.name==='Инструменты на стене')it.fixture='workshop';if(it.name==='Карта коридора')it.fixture='!unpinned';if(it.name==='Поплавок'){it.creature=it.gear=true;it.active=false}}
  const bobber=items.find(it=>it.gear)
  items.filter(it=>it.type==='can').forEach((it,i)=>it.part='fuel'+i)
  // Bow and arrows: eight arrow models reused for the quiver, the nocked arrow and arrows in flight
@@ -438,6 +438,9 @@ export async function create(opts,load,ui,audio){
    }
    if(q==='inspect'){mark('inspect');audio.effect('card',.3);save();ui.read('После посадки',sidePages.inspect);return}
    if(q==='forecast'){mark('forecast');audio.effect('card',.3);save();ui.read('Барометр',sidePages.forecast);return}
+   if(q==='corridor'){mark('corridor');audio.effect('card',.3);save();ui.read('Карта коридора',sidePages.corridor);return}
+   if(q==='route'){mark('route');audio.effect('card',.4);save();ui.read('Штурманский расчёт',sidePages.route);return}
+   if(q==='chartwait'){ui.notice(state.flags.forecast?'Сначала заправь «Аврору»':'Сначала проверь прогноз по барометру в «Метео»',2600);return}
    if(q==='larder'){
     const st=larder(),c=state.berries+state.fish+state.meat
     if(c){
@@ -682,7 +685,7 @@ export async function create(opts,load,ui,audio){
  }
  function inspect(){
   focus=null;let best=10
-  if(seated&&fly.f.on&&ending>=0){ui.tip('Курс 090    ·    '+Math.round(fly.f.u*3.6)+' км/ч    ·    Высота '+Math.round(fly.f.y)+' м',false);return}
+  if(seated&&fly.f.on&&ending>=0){ui.tip((state.flags.route?'Коридор «Маяк»    ·    ':'')+'Курс 090    ·    '+Math.round(fly.f.u*3.6)+' км/ч    ·    Высота '+Math.round(fly.f.y)+' м',false);return}
   if(seated&&fly.f.on){
    focus={task:'unseat',name:'Заглушить двигатель'}
    const f=fly.f,kmh=Math.round(f.u*3.6),alt=Math.round(max(0,fly.height()))
@@ -705,6 +708,10 @@ export async function create(opts,load,ui,audio){
    if((task.startsWith('sign:')||task==='windsock')&&state.flags[task])continue
    if(task==='workshop'&&(state.flags.workshop||!state.flags.aurora))continue
    if(task==='forecast'&&(state.flags.forecast||!state.flags.landing))continue
+   if(task==='corridor'){
+    if(!state.flags.landing||state.flags.route)continue
+    if(state.flags.corridor){if(state.flags.forecast&&state.flags.refuel){task='route';name='Рассчитать маршрут по карте'}else{task='chartwait';name='Карта коридора · для расчёта нужны прогноз и полный бак'}}
+   }
    if(task==='aurora'&&state.flags.landing&&!state.flags.inspect){task='inspect';name='Осмотреть «Аврору» после полёта'}
    if(task==='larder'){const st=larder(),n=st.berries+st.fish+st.meat,c=state.berries+state.fish+state.meat;name=c?'Сложить еду в ящик · с собой '+c:n?'Взять порцию из ящика · в ящике '+n:'Ящик для припасов · пусто'}
    if(task==='food'&&state.harvest===state.day)continue
