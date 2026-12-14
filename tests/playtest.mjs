@@ -275,6 +275,10 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  game.restore(game.snapshot(),false);run(.2);assert(sock.active&&!folded.active,'windsock stays up after loading')
  warp(7.6,7.8,.45);run(.3);assert.match(tip,/барометр/,tip);action();assert(sideOf('forecast'))
  warp(159.6,84.6,0);run(.3);assert.match(tip,/после полёта/,tip);action();assert(sideOf('inspect'))
+ assert(sideOf('upper')&&sideOf('hangarb'),'upper deck and hangar B visited on the main route')
+ const note=game.land.items.find(a=>a.record==='passenger');warp(9.1,197.2,5.28);run(.3);aim(note.pos);assert.match(tip,/Записка/,tip+' cam '+[cam.x,cam.y,cam.z].map(v=>v.toFixed(2))+' note '+[note.pos.x,note.pos.y,note.pos.z,note.active].join());action();assert(sideOf('passenger'))
+ const junk=game.land.items.find(a=>a.name==='Хлам в мастерской'),tools=game.land.items.find(a=>a.name==='Инструменты на стене')
+ assert(junk.active&&!tools.active);warp(163,83,0);run(.3);assert.match(tip,/порядок/,tip);action();assert(sideOf('workshop')&&!junk.active&&tools.active)
  const box=game.land.items.find(a=>a.type==='case');warp(6.1,-38.6);run(1);game.key('KeyX',true);run(2);game.key('KeyX',false)
  aim(box.pos);console.log('case',cam.y.toFixed(2),box.pos.y.toFixed(2),tip);assert.match(tip,/Ящик/,tip);action();assert(sideOf('sunken')&&!box.active)
  for(const l of game.land.items.filter(a=>a.type==='letter')){
