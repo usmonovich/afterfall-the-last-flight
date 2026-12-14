@@ -60,6 +60,7 @@ move(8,158.4);assert(cam.y>9.4)
 assert(game.save('1'));assert(get('1').flags.airbus)
 warp(158,72);move(158,84.21);action();assert(game.state.flags.aurora)
 move(163.7,84);aim(game.land.items.find(a=>a.record==='form').pos);action();assert(game.state.flags.form)
+move(166,84.1);aim(game.land.items.find(a=>a.record==='theory').pos);assert.match(tip,/Учебник/,tip);action();assert(game.state.flags.theory)
 move(161,72);move(201,72);assert.equal(mission(game.state),16)
 move(161,72);move(156,80);move(155.6,89.4);assert.match(tip,/кресло/,tip);action();assert(game.state.flags.seat&&game.seated());run(1);assert(Math.abs(cam.x-157.69)<.01&&cam.y<2)
 action();assert(!game.seated())
@@ -91,7 +92,7 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  const drive=(done,ctl,max=90)=>{let i=0;for(;i<max*60&&!done();i++){const k=ctl();for(const c of keysUsed)game.key(c,!!k[c]);cb(now+=1000/60)}for(const c of keysUsed)game.key(c,false);return i<max*60}
  const head=(want,k={})=>{const e=wrap(want-F.rot);if(e>.02)k.KeyA=true;else if(e< -.02)k.KeyD=true;return k}
  const pace=(v,k)=>{if(F.u<v-1&&F.throttle<.6)k.KeyW=true;if(F.u>v+1){k.KeyS=true;k.Space=true};return k}
- warp(156,84);move(156,89.55);action();assert(game.seated());assert.match(tip,/вырулить/,tip)
+ warp(156,84);move(156,89.55);action();assert(game.seated());assert.match(tip,/вырулить/,tip);assert(game.state.flags.instruments,'instrument lesson on the first seat after the repair')
  action();assert(F.on,'engine started for taxi');assert.match(tip,/Газ/,tip)
  assert(drive(()=>F.z<68,()=>pace(5,head(0)),40),'out of the hangar '+F.x.toFixed(1)+' '+F.z.toFixed(1))
  assert(drive(()=>F.x>198,()=>pace(6,head(-Math.PI/2)),60),'to the runway '+F.x.toFixed(1)+' '+F.z.toFixed(1))

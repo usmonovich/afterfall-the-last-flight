@@ -341,6 +341,7 @@ export function world(tex,progress){
    for(const [y,z,h,w,c] of [[.25,-.6,.5,.05,0x5c6066],[.2,-.3,.42,.06,0x6a6e72],[.18,0,.36,.04,0x9a3a28],[.22,.3,.46,.05,0x5c6066],[.15,.6,.3,.09,0x2d4f7a],[-.3,-.45,.25,.4,0x4a4c4e],[-.32,.3,.2,.55,0x7a5a36]])plain(-.05,y,z,.04,h,w,c)
   }
   else if(type==='letter'){radius=.03;plain(0,0,0,.21,.006,.15,0xe8dcc0);plain(.03,.004,.01,.12,.001,.006,0x6b6a66);plain(.02,.004,-.02,.14,.001,.006,0x6b6a66)}
+  else if(type==='manual'){radius=.05;plain(0,-.012,0,.5,.014,.35,0x223a58);for(const s of [-1,1]){plain(s*.12,.004,0,.23,.02,.32,0xeae3cc);for(let j=0;j<6;j++)plain(s*.12,.0145,-.12+j*.045,.17,.001,.006,0x6a6a66)}}
   else if(type==='logbook'){radius=.04;plain(0,0,0,.25,.05,.33,0x2c4a3a);plain(-.1,.026,0,.03,.004,.3,0x8a8f8c);plain(.01,.027,.06,.14,.002,.05,0xe8e0c8)}
   else if(type==='book'){radius=.034;plain(0,0,0,.23,.068,.32,0xecd7ad);face('book',[-.12,.035,.163],[.12,.035,.163],[.12,.035,-.163],[-.12,.035,-.163])}
   let item={name,type,r:radius,root:V(...root),pos:V(...root),rot:0,vel:V(),map,asleep:true,active:true}

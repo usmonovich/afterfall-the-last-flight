@@ -101,6 +101,8 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   for(let i=0;i<3;i++){beam([x+2.5,.04,z+i],[x+2.5,1.16,z+i],.44,white,'rust',14);collide(x+2.5,.6,z+i,.87,1.15,.87)}
  }
  // Hangar B workshop (episode 13): clutter on the floor until it is cleared, then tools on the wall.
+ // Episode 17: the pilot's handbook lies open on the same bench as the form.
+ prop('Учебник пилота',166.05,.97,85.25,'manual')
  prop('Хлам в мастерской',164.5,.02,81.6,'clutter');prop('Инструменты на стене',171.55,1.55,84.5,'toolboard')
  function wheel(x,y,z,r,w){
   beam([x-w/2,y,z],[x+w/2,y,z],r,0x141517,'white',18)
