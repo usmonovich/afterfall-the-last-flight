@@ -295,8 +295,8 @@ export function world(tex,progress){
   }
   else if(type==='can'){
    // A 20-litre steel jerrycan: pressed body, three-bar handle and a capped spout.
-   radius=.24;const red=0x9b2a1f
-   plain(0,0,0,.165,.45,.34,red);plain(0,.0,0,.172,.38,.27,0x7e2219)
+   radius=.24;const red=0x7a2a20
+   plain(0,0,0,.165,.45,.34,red);plain(0,.0,0,.172,.38,.27,0x5f2219)
    for(const k of [-.07,0,.07])rod([0,.226,k-.012],[0,.226,k+.012],.018,red)
    rod([0,.23,-.11],[0,.23,.11],.012,red);rod([0,.225,.13],[0,.29,.16],.024,0x5a5f5c);rod([0,.29,.16],[0,.31,.17],.028,0x2c3033)
   }
@@ -357,7 +357,8 @@ export function world(tex,progress){
     for(const v of [-w,w])face('wood',P(-l/2,v,y-.03),P(l/2,v,y-.03),P(l/2,v,y+.03),P(-l/2,v,y+.03),[.7,.58,.45])
    }
    box(-1.1,.22,-.35,.6,.44,.5,[.55,.42,.3],'wood');box(-1.05,.5,-.3,.5,.12,.42,[.5,.38,.27],'wood')
-   box(.1,.16,-.15,.62,.3,.3,[.75,.2,.14],'white');box(.42,.04,.15,.28,.05,.12,[.3,.31,.33],'white')
+   // Steel toolbox in chipped red enamel, with a seam under the lid, a black handle and two latches.
+   box(.1,.16,-.15,.62,.3,.3,[.56,.17,.13],'paint');box(.1,.24,-.15,.63,.012,.31,[.25,.12,.1],'rust');box(.1,.34,-.15,.36,.035,.05,[.12,.12,.12],'rust');for(const k of [-.2,.2])box(.1+k,.25,-.3,.05,.06,.012,[.6,.6,.58],'tin');box(.42,.04,.15,.28,.05,.12,[.3,.31,.33],'white')
    for(let j=0;j<3;j++)plain(-1.3+j*.5,.015,.9-j*.3,.4,.02,.3,[0x6b6358,0x4f5a5c,0x7a6a55][j])
    for(let j=0;j<8;j++){const a=j*TAU/8,b=(j+1)*TAU/8;beam([1.9+.35*cos(a),.04,.6+.35*sin(a)],[1.9+.35*cos(b),.04,.6+.35*sin(b)],.035,[.15,.15,.14],'white',5)}
   }else if(type==='toolboard'){
@@ -570,19 +571,28 @@ export function world(tex,progress){
  for(let j=0;j<16;j++){let x=j%2?1.7:-1.53,z=4+j*.94;prop('Сухая ветка',x,.09,z,'log')}
  for(let j=0;j<9;j++)prop('Галька',-4+j,.096,-12,'rock')
  set(2.85,39)
- box(0,1,0,2.32,1.09,4.96,white,'rust',true)
- box(0,1.96,.68,2.36,1.91,3.66,[.95,1,.89],'tin',true)
- plain(0,2,-1.35,2.12,.93,1.5,0x21353b,true)
- box(0,2.48,-1.35,2.29,.15,1.72,white,'rust')
+ // An abandoned box van, nose to -z: black chassis, a cab in faded blue paint with a raked
+ // windscreen, and a cargo box in chalky white with ribs and rust running from its seams.
+ const cabC=[.56,.66,.72],boxC=[.86,.85,.79],chassis=[.13,.13,.13]
+ box(0,.62,0,1.9,.24,4.9,chassis,'rust',true)
+ box(0,1.32,-1.72,2.24,1.16,1.5,cabC,'paint',true)
+ box(0,2.12,-1.55,2.2,.46,1.16,cabC,'paint',true)
+ face('white',pt(-1.04,1.92,-2.48),pt(1.04,1.92,-2.48),pt(1.04,2.32,-2.15),pt(-1.04,2.32,-2.15),[.1,.13,.15]);face('white',pt(1.04,1.92,-2.48),pt(-1.04,1.92,-2.48),pt(-1.04,2.32,-2.15),pt(1.04,2.32,-2.15),[.1,.13,.15])
+ for(const i of [-1,1]){face('white',pt(i*1.125,1.55,-2.2),pt(i*1.125,1.55,-1.25),pt(i*1.125,2.25,-1.25),pt(i*1.125,2.25,-2.05),[.12,.15,.17]);face('white',pt(i*1.125,1.55,-1.25),pt(i*1.125,1.55,-2.2),pt(i*1.125,2.25,-2.05),pt(i*1.125,2.25,-1.25),[.12,.15,.17])}
+ box(0,.98,-2.5,2.3,.24,.14,chassis,'rust')
+ box(0,1.38,-2.48,1.3,.4,.04,[.2,.21,.21],'rust');for(let j=0;j<5;j++)box(0,1.22+j*.08,-2.5,1.24,.025,.03,[.4,.41,.4],'tin')
+ for(const i of [-1,1])plain(i*.82,1.38,-2.49,.3,.18,.04,[1.6,1.55,1.4])
+ box(0,1.92,.82,2.3,2.36,3.26,boxC,'paint',true)
+ for(const z of [-.7,0,.75,1.55,2.4])for(const i of [-1,1])box(i*1.16,1.92,z,.04,2.36,.08,mul(boxC,.82),'paint')
+ for(const i of [-1,1])box(i*1.17,.86,.82,.03,.12,3.2,[.55,.42,.32],'rust')
+ box(0,1.92,2.46,2.2,2.2,.04,mul(boxC,.9),'paint');box(0,1.92,2.49,.04,2.2,.04,[.3,.3,.3],'rust')
  for(let i of [-1,1]){
   for(let z of [-1.54,1.49]){
-   beam([i*.83,.47,z],[i*1.27,.47,z],.47,0x212224,'white',14)
-   beam([i*1.27,.47,z],[i*1.3,.47,z],.224,white,'rust',10)
+   beam([i*.83,.47,z],[i*1.2,.47,z],.47,0x212224,'white',14)
+   beam([i*1.2,.47,z],[i*1.23,.47,z],.22,[.55,.55,.53],'rust',10)
   }
-  plain(.84*i,1,-2.49,.48,.21,.09,0xbda67a)
-  beam([1.07*i,1.45,-2.1],[1.07*i,2.45,-1.99],.08,white,'rust')
+  beam([1.14*i,1.9,-2.2],[1.3*i,1.95,-2.25],.025,chassis,'rust');plain(1.32*i,1.9,-2.25,.05,.22,.14,[.12,.13,.13])
  }
- for(let j=0;j<6;j++)plain(0,.72+j*.09,-2.49,1.01,.046,.05,0x292a27)
  set()
  for(const [x,z,n] of [[-1.79,-1,'РОДНИК'],[-3.5,28,'АЭРОПОРТ'],[5,60,'ПОЛОСА']]){
    set(x,z,n==='РОДНИК'?0:Math.PI);box(0,1,0,.12,2,.15,dark,'wood',true);label(n,0,1.73,.12,2,.42);set(x,z,n==='РОДНИК'?Math.PI:0);label(n,0,1.73,.12,2,.42);set()
