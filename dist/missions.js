@@ -1,4 +1,9 @@
+import {initial} from './saves.js'
 import {goals,names,boundaries,side,routeEpisodes,extra,lateEpisodes,nature,goalChapter,chapter} from './story.js'
+
+// Saves predating the character selector still have a position and story progress.
+// Showing a character choice must never trigger the opening sequence for those saves.
+export const missionStart=saved=>({data:saved??initial(),fresh:saved==null})
 
 const all=[...goals,...extra,...Object.values(side).flat(),...nature]
 export const groups=names.map((_,j)=>j<3?goals.slice(boundaries[j],boundaries[j+1]):

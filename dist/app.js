@@ -1,4 +1,4 @@
-import {groups,groupOf,project,practice,unlocked} from './missions.js'
+import {groups,groupOf,project,practice,unlocked,missionStart} from './missions.js'
 import {setupPanel,flightPanel,lesson} from './flight-ui.js'
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
@@ -57,7 +57,8 @@ const ui={
  },
  read(title,text){
   const summary=(text||'').replace(/<br.*$/,'').split(/(?<=[.!?])\s/)[0]
-  ui.notice(title+(summary&&summary.length<115?' · '+summary:'')+'　[J] Дневник',4100)
+  const excerpt=summary.startsWith('«')&&!summary.includes('»')?summary.replace(/[.!?]$/,'')+'…»':summary
+  ui.notice(title+(excerpt&&excerpt.length<115?' · '+excerpt:'')+'　[J] Дневник',4100)
  },
  credits(text){
   const s=game.snapshot(),f=s.flags,goalsSide=[...Object.values(side).flat(),...extra],done=goalsSide.filter(([k])=>f[k]).length,seen=species.filter(([t])=>f['seen:'+t]).length,mins=Math.floor((s.time||0)/60)
@@ -223,7 +224,7 @@ function choose(idx){
  $('viewPage').textContent=pad(s.i+1)+' / '+pad(group.length)
  $('viewNext').hidden=$('viewPrev').hidden=group.length<2
  $('viewSteps').innerHTML=group.map(([q,t],i)=>'<button aria-label="'+t+'" aria-pressed="'+(i===s.i)+'" data-idx="'+i+'" class="'+(s.data.flags[q]?'done':'')+'"></button>').join('')
- $('viewGo').textContent=key===pinned?'Убрать метку':s.target?'Показать путь':started?'Вернуться в игру':s.data.hero?'Продолжить игру':'Начать игру'
+ $('viewGo').textContent=key===pinned?'Убрать метку':s.target?'Показать путь':started?'Вернуться в игру':s.fresh?'Начать игру':'Продолжить игру'
  $('viewFly').hidden=!training
  $('viewFly').textContent=practice[key]==='wind'?'Попробовать посадку':'В лётную школу'
  world.classList.toggle('under',game.cpu&&key==='sunken')
@@ -249,8 +250,7 @@ async function showMission(id){
  const origin=tab,scroll=modal.scrollTop
  if(active)freeze(false)
  if(!await prepare())return
- const data=started?game.snapshot():latest()||initial()
- shot={j,origin,scroll,id,data}
+ shot={j,origin,scroll,id,...missionStart(started?game.snapshot():latest())}
  tab='';home.hidden=modal.hidden=hud.hidden=$('tools').hidden=true
  viewer.hidden=false
  $('viewBack').textContent='‹　'+({episodes:'Эпизоды',journal:'Дневник',achieve:'Достижения'}[origin]||'В игру')
@@ -265,7 +265,7 @@ function leaveShot(action=''){
  if(action==='fly')return train(practice[s.key])
  if(action==='go'){
   const target=s.target?s.key:''
-  if(!started)return begin(s.data,!s.data.hero,target)
+  if(!started)return begin(s.data,s.fresh,target)
   pinned=target;previousChapter='';resume();return
  }
  if(s.origin){

@@ -389,8 +389,15 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
 // Test visual guidance even while the actual player is airborne. The render callback
 // also lets us assert that visual poses are applied at draw time only.
 {
- const {groups,project,unlocked}=await import('../dist/missions.js')
+ const {groups,project,unlocked,missionStart}=await import('../dist/missions.js')
  const {goals,side,extra,nature}=await import('../dist/story.js')
+ const archived={...initial(),x:10,z:7,day:2,flags:{water:true,food:true,night:true}}
+ delete archived.hero
+ const priorGame=missionStart(validate(archived))
+ assert(!priorGame.fresh&&!priorGame.data.hero&&priorGame.data.flags.night)
+ game.restore(priorGame.data,priorGame.fresh)
+ assert(!game.opening()&&game.cam.x===10&&game.cam.z===7,'legacy mission resume keeps the player at the cabin')
+ assert(missionStart(null).fresh)
  const ids=groups.flat().map(([k])=>k)
  const canonical=[...goals,...Object.values(side).flat(),...extra,...nature].map(([k])=>k)
  assert.equal(groups.length,21)

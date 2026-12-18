@@ -1,6 +1,6 @@
 # Состояние AFTERFALL
 
-Версия 0.35.0. Дата проверки — 18 декабря 2026 года. Продолжение разработки начинать с этого файла, затем прочитать [план](ROADMAP.md), [замысел](GAME_VISION.md) и [ограничения](KNOWN_ISSUES.md). При следующем запросе «Продолжай» переходить к первому незавершённому пункту.
+Версия 0.35.1. Дата проверки — 18 декабря 2026 года. Продолжение разработки начинать с этого файла, затем прочитать [план](ROADMAP.md), [замысел](GAME_VISION.md) и [ограничения](KNOWN_ISSUES.md). При следующем запросе «Продолжай» переходить к первому незавершённому пункту.
 
 [Играть](https://usmonovich.github.io/afterfall-the-last-flight/) · [Код](https://github.com/usmonovich/afterfall-the-last-flight) · [Сборки](https://github.com/usmonovich/afterfall-the-last-flight/actions/workflows/pages.yml)
 
