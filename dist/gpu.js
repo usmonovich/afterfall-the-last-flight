@@ -328,6 +328,9 @@ export function graphics(g){
    vec3 amb=mix(groundAmb,skyAmb,n.y*.5+.5)*(.36+.64*sky)*occl;
    amb+=(groundAmb*.55+skyAmb*.25)*(1.-sky)*occl;
    amb+=lightColor*vec3(.11,.1,.09)*(1.-sky)*occl;
+   // Under a roof, daylight bounced off the sunlit floor and through open doors reaches walls
+   // and ceilings far more than the sky's own light, so interiors do not sink to black.
+   amb+=lightColor*vec3(.1,.095,.085)*(1.-sky)*(1.-max(n.y,0.))*occl;
    vec3 direct=lightColor*ndl*vis;
    if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.45*vec3(.9,1.,.6);
    vec3 col=base*(amb*1.05+direct*1.12);

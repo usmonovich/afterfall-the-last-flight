@@ -33,12 +33,13 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
  function signage(n,x,y,z,w,h){face(n,pt(x+w/2,y-h/2,z),pt(x-w/2,y-h/2,z),pt(x-w/2,y+h/2,z),pt(x+w/2,y+h/2,z))}
  function hangar(x,z,W,D,H,opening,n){
   set(x,z)
-  const half=W/2,len=D/2,h=H*.79,k=H/40,bays=H>20?16:6,r=H>20?.24:.11,panels=H>20?12:4
+  // Walls in a lighter weathered grey-green than bare steel, as old painted cladding looks inside.
+  const wall=[.8,.9,.92],half=W/2,len=D/2,h=H*.79,k=H/40,bays=H>20?16:6,r=H>20?.24:.11,panels=H>20?12:4
   plane('slab',0,-7,W+5,D+25,.04,[.88,.91,.93],6)
   for(let i=0;i<bays;i++){
    const b=-len+i*D/bays,d=D/bays
    for(const s of [-1,1]){
-    box(s*half,h/2,b+d/2,.35,h,d,steel,'tin',true)
+    box(s*half,h/2,b+d/2,.35,h,d,wall,'tin',true)
     box(s*(half-.42),h*.5,b,.58,h,.55,white,'rust')
     tube([s*(half-.66),.2,b],[s*(half-.66),h,b+d],r*.54)
     for(let j=0;j<panels/2;j++){
@@ -61,7 +62,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   for(const s of [-1,1]){
    for(let j=0;j<panels;j++){
     let a=W/panels,X=-half+a*(j+.5),y=H-(H-h)*Math.abs(X)/half
-    box(X,(y+h)/2,s*len,a,y-h+.4,.42,steel,'tin')
+    box(X,(y+h)/2,s*len,a,y-h+.4,.42,wall,'tin')
    }
    box(s*(W+opening)/4,h/2,-len,(W-opening)/2,h,.65,[.78,.8,.76],'tin',true)
    const edge=s*opening*.5
@@ -70,7 +71,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
    stripe(s*opening*.49,-2,.16,D+21)
    for(let j=0;j<8;j++)box(s*(half-(j+.5)*(W-opening)/32),h/2,-len-.41,.14,h,.14,white,'rust')
   }
-  plate(0,h/2,len,W,h,.42,steel,true)
+  plate(0,h/2,len,W,h,.42,wall,true)
   box(0,h-1,-len,W,2,.91,white,'rust',true)
   signage(n,0,h-.93,-len-.51,H*.31,H*.069)
   for(let j=0;j<(W>60?70:11);j++){

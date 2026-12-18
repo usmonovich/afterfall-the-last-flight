@@ -124,10 +124,16 @@ export async function textures(progress){
   c.fillStyle='#3a3a30';c.font='bold 27px Arial';c.textAlign='center';c.fillText(['К А Р Т А   П Е Р Е В А Л А','М Е Т Е О Ж У Р Н А Л','С Х Е М А   А Э Р О Д Р О М А'][k],256,298)
  })
  // Birch bark.
- tex.birch=canvas(128,256,c=>{
-  c.fillStyle='#ece8dc';c.fillRect(0,0,128,256)
-  for(let i=0;i<70;i++){c.fillStyle=`rgba(${20+rand()*30|0},${20+rand()*25|0},20,${range(.55,.95)})`;c.fillRect(range(-10,120),range(0,256),range(8,40),range(1.5,5))}
-  for(let i=0;i<300;i++){c.fillStyle='rgba(120,110,90,.15)';c.fillRect(rand()*128,rand()*256,1,range(2,8))}
+ tex.birch=canvas(256,512,c=>{
+  // Chalk-white bark with a faint warm tint, horizontal lenticels of every length that taper at
+  // both ends, grey-black scars where branches fell, and thin curls of peeling bark.
+  c.fillStyle='#e6e1d3';c.fillRect(0,0,256,512)
+  for(let i=0;i<900;i++){c.fillStyle=`rgba(${150+rand()*60|0},${140+rand()*55|0},${115+rand()*50|0},.12)`;c.fillRect(rand()*256,rand()*512,range(2,20),range(1,3))}
+  const dash=(x,y,l,t,a)=>{c.fillStyle=`rgba(${18+rand()*25|0},${16+rand()*20|0},${14+rand()*14|0},${a})`;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+l/2,y-t,x+l,y+range(-1,1));c.quadraticCurveTo(x+l/2,y+t,x,y);c.fill()}
+  for(let i=0;i<260;i++){const x=range(-20,250),y=range(0,512);dash(x,y,range(3,18),range(.6,1.6),range(.35,.8))}
+  for(let i=0;i<26;i++){const x=range(-30,240),y=range(0,512),l=range(18,60);dash(x,y,l,range(2,5),range(.7,.95));if(x+l>256)dash(x-256,y,l,range(2,5),.85)}
+  for(let i=0;i<7;i++){const x=range(20,230),y=range(20,490);c.fillStyle='rgba(25,22,18,.9)';c.beginPath();c.moveTo(x,y);c.lineTo(x-range(12,26),y+range(8,16));c.lineTo(x+range(12,26),y+range(8,16));c.closePath();c.fill()}
+  for(let i=0;i<14;i++){c.fillStyle='rgba(200,170,130,.35)';c.fillRect(range(0,240),range(0,512),range(8,30),range(2,5))}
  })
  tex.book=canvas(128,192,c=>{c.fillStyle='#33635e';c.fillRect(0,0,128,192);c.strokeStyle='#ffe6ae';c.strokeRect(8,8,112,176);c.font='bold 21px Arial';c.fillStyle='#ffe6ae';c.fillText('ДНЕВНИК',10,64,108)})
  return tex
@@ -164,7 +170,7 @@ export function world(tex,progress){
  const color=(n,k=1)=>[((n>>16)&255)/255*k,((n>>8)&255)/255*k,(n&255)/255*k]
  const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
  const mul=(a,f)=>a.map(v=>v*f)
- const white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
+ const deadwood=[.5,.47,.43],white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
  function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false,u0=0,v0=0){
   let id=mat+(proxy?'#'+proxy:'')
   if(map===batches||map===forest){
@@ -203,7 +209,7 @@ export function world(tex,progress){
   const ring=(j,k)=>(k?end:start).clone().addScaledVector(X,cos(j*TAU/N)*(k?r2:r)).addScaledVector(Y,sin(j*TAU/N)*(k?r2:r)).toArray()
   const h=start.distanceTo(end)
   // Round stems get smooth normals, and bark runs on round the stem without a seam at every facet.
-  const round=N>=6,bark=mat==='log',U=bark?max(1,Math.round(TAU*r*1.9))/N:0
+  const round=N>=6,bark=mat==='log'||mat==='birch',U=bark?max(1,Math.round(TAU*r*(mat==='log'?1.9:1)))/N:0
   const dn=j=>{const a=j*TAU/N,slope=(r-r2)/max(h,.01);return V().addScaledVector(X,cos(a)).addScaledVector(Y,sin(a)).addScaledVector(dir,slope).normalize().toArray()}
   for(let i=0;i<N;i++){
    const p=ring(i,false),q=ring(i+1,false),o=ring(i+1,true),n=ring(i,true)
@@ -631,8 +637,9 @@ export function world(tex,progress){
    beam([x+cos(a)*r*2.2,y+.02,z+sin(a)*r*2.2],[ex,terrain(ex,ez)-.1,ez],r*.24,[.92,.86,.8],'log',7,r*.05)
   }
  }
- function pine(x,z,h,r,young=false){
+ function pine(x,z,h,r,young=false,ghost=false){
   let y=terrain(x,z),k=range(.86,1.2)
+  if(ghost){rand();rand();for(let i=0;i<196;i++)rand();trees.push([x,z,0]);return}
   beam([x,y-.33,z],[x,y+h,z],r,[1.06,1,.94],'log',young?5:9,.05)
   collide(x,y+h*.5,z,r*1.67,h,r*1.67)
   trees.push([x,z,r])
@@ -642,7 +649,8 @@ export function world(tex,progress){
    let f=start+(1-start)*i/(young?25:49),a=i*2.4+rand(),l=(.44+min(1,(1-f)*2.6))*range(1.25,2.27)*k*(young?.61:1)
    let d=sin(a),e=cos(a),b=y+f*h,u=range(-.43,.24)*l
    const p=(length,lateral,rise)=>[x+d*length*l+e*lateral*l,b+u*length+rise*l,z+e*length*l-d*lateral*l]
-   if(i<9&&!young)beam([x,b,z],p(.78,0,.01),.07,dark,'log',4,.022)
+   // Lower whorls: dead, grey, thin twigs that kink and droop, not straight orange sticks.
+   if(i<9&&!young){const m=p(.3,0,-.012),t=p(.6,.035,-.085);beam([x,b,z],m,.042,deadwood,'log',5,.026);beam(m,t,.026,deadwood,'log',4,.008)}
    let col=mul(needles,.52+.22*rand()+.16*f)
    face('spray',p(-.07,0,-.12),p(1.15,0,-.12),p(1.15,.05,.5),p(-.07,0,.5),col,1,1,[0,.94,0])
    face('spray',p(0,-.38,0),p(1.15,-.38,0),p(1.15,.38,.07),p(0,.38,.07),col,1,1,[0,.84,0])
@@ -653,7 +661,9 @@ export function world(tex,progress){
  for(let j=0;j<470;j++){
   let x=range(-32,32),z=range(-17,96)
   if(grassAt(x,z)<1.1||trees.some(t=>hyp(x-t[0],z-t[1])<3.8)||abs(x)<3||hyp(x+4,z-5)<3)continue
-  const young=rand()<.29;pine(x,z,young?range(3.1,5.4):range(11,20),young?.128:range(.24,.46),young)
+  // Nothing mature grows through the concrete apron in front of hangar A: those pines are left
+  // out, but their share of the random stream is still used so the rest of the wood stays put.
+  const young=rand()<.29;pine(x,z,young?range(3.1,5.4):range(11,20),young?.128:range(.24,.46),young,z>74.5&&!young)
  }
  // Keep the same two crossed crowns per tree, grouped for drawing from the air.
  for(let j=0;j<4700;j++){
@@ -673,6 +683,8 @@ export function world(tex,progress){
  function birch(x,z,h){
   const y=terrain(x,z),lean=[range(-.5,.5),range(-.5,.5)],top=[x+lean[0],y+h,z+lean[1]]
   beam([x,y-.2,z],top,.17,[1,1,1],'birch',7,.07)
+  // Older birches go black and deeply furrowed for the first metre or so above the ground.
+  {const f=(.7+.9*hash(x,z,3))/h;beam([x,y-.2,z],[x+lean[0]*f,y+f*h,z+lean[1]*f],.188,[.42,.4,.37],'log',9,.172-.1*f)}
   collide(x,y+h*.4,z,.45,h*.8,.45);trees.push([x,z,.17])
   const leaves=blend(white,color(pick([0xb9d27a,0xa6c86c,0xd2d47e])),.2)
   for(let i=0;i<30;i++){
@@ -1074,7 +1086,13 @@ export function world(tex,progress){
   }
  }
  for(const [x,z,h] of [[3.5,-35,.5],[8.5,-35.4,.9],[3.3,-40.6,.2],[8.8,-41,.7],[3.6,-46,-.4],[8.6,-46.3,.4]]){
-  const y=terrain(x,z);beam([x,y,z],[x,h,z],.17,[.38,.31,.25],'wood',7);collide(x,(y+h)/2,z,.34,h-y,.34)
+  // Old pier pilings: sun-bleached grey timber above the water, a dark slimy band of weed
+  // and barnacles round the waterline, and each post leaning a little where the sea pushed it.
+  const y=terrain(x,z),lx=.06*sin(x*3.1+z),lz=.06*cos(x*1.7-z*2.3),top=[x+lx,h,z+lz],at=f=>[x+lx*f,y+(h-y)*f,z+lz*f]
+  beam([x,y,z],top,.17,[.86,.82,.74],'wood',9,.16);collide(x,(y+h)/2,z,.34,h-y,.34)
+  const w0=(-.36-y)/(h-y),w1=(.03-y)/(h-y)
+  if(w1>0)beam(at(max(0,w0)),at(min(1,w1)),.182,[.34,.38,.27],'wood',9,.176)
+  if(h>0)beam(at(min(1,w1)),at(min(1,(.09-y)/(h-y))),.178,[.6,.6,.52],'wood',9,.172)
  }
  prop('Ящик',6.1,terrain(6.1,-40.8)+.09,-40.8,'case')
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
@@ -1214,6 +1232,7 @@ export function world(tex,progress){
   map=batches
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
+ for(let i=trees.length-1;i>=0;i--)if(!trees[i][2])trees.splice(i,1)
  return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
 }
 
