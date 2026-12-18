@@ -331,6 +331,9 @@ export function graphics(g){
    // Under a roof, daylight bounced off the sunlit floor and through open doors reaches walls
    // and ceilings far more than the sky's own light, so interiors do not sink to black.
    amb+=lightColor*vec3(.1,.095,.085)*(1.-sky)*(1.-max(n.y,0.))*occl;
+   // Outdoors, walls facing away from the sun still get light bounced off the sunlit ground and
+   // the walls around them, so a shaded side reads as a grey wall in shade, not a black cutout.
+   amb+=lightColor*vec3(.075,.07,.06)*sky*(1.-abs(n.y))*occl;
    vec3 direct=lightColor*ndl*vis;
    if(leaf>.5)direct+=lightColor*vis*pow(max(dot(dir,lightDir),0.),3.)*.45*vec3(.9,1.,.6);
    vec3 col=base*(amb*1.05+direct*1.12);

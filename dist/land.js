@@ -214,9 +214,12 @@ export function world(tex,progress){
   for(let i=0;i<N;i++){
    const p=ring(i,false),q=ring(i+1,false),o=ring(i+1,true),n=ring(i,true)
    const nrm=round?[dn(i),dn(i+1),dn(i+1),dn(i)]:null
-   if(bark)face(mat,p,q,o,n,col,U,h*.46,nrm,false,i*U)
+   // Bark tiles as square as round the stem, so the plates are not drawn out into long streaks.
+   // A colour pair {lo,hi} shades the stem from its foot to its top.
+   const cc=col.lo?[col.lo,col.lo,col.hi,col.hi]:col
+   if(bark)face(mat,p,q,o,n,cc,U,h*(mat==='log'?1.55:.46),nrm,false,i*U)
    else face(mat,p,q,o,n,col,.23,h*.46,nrm)
-   if(mat!=='log'||h<5){face(mat,n,o,end.toArray(),null,col);face(mat,q,p,start.toArray(),null,col)}
+   if(mat!=='log'||h<5){face(mat,n,o,end.toArray(),null,col.hi||col);face(mat,q,p,start.toArray(),null,col.lo||col)}
   }
  }
  const rod=(a,b,r,col)=>beam(a,b,r,col,'white',6)
@@ -607,6 +610,7 @@ export function world(tex,progress){
  // The foot of an old pine: the trunk swells into low buttresses that run out and sink into the
  // soil, with a few surface roots beyond them. Shaped from the position alone, so the random
  // stream that places everything else stays the same.
+ const pineLo=[.8,.76,.72],pineHi=[1.12,.98,.86]
  function flare(x,y,z,r,h){
   const seedOf=k=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v)}
   const lobes=4+(seedOf(1)*3|0),ph=seedOf(2)*TAU,N=24,U=max(1,Math.round(TAU*r*1.9))
@@ -628,21 +632,25 @@ export function world(tex,progress){
    const o=at(k,i);if(n.x*(o[0]-x)+n.z*(o[2]-z)<0)n.negate()
    return n.toArray()
   }
+  const bark=(k,h)=>blend(pineLo,pineHi,clamp((lift[k]+.33)/(h+.33)))
   for(let k=0;k<lift.length-1;k++)for(let i=0;i<N;i++){
    const p=P[k][i],q=P[k][i+1],o=P[k+1][i+1],n=P[k+1][i]
-   face('log',p,q,o,n,[1.06,1,.94],U/N,(lift[k+1]-lift[k])*.46,[normal(k,i),normal(k,i+1),normal(k+1,i+1),normal(k+1,i)],false,i*U/N,(h-lift[k+1])*.46)
+   // Same bark colour and tiling as the stem above, so there is no line where the flare meets it.
+   const c0=bark(k,h),c1=bark(k+1,h)
+   face('log',p,q,o,n,[c0,c0,c1,c1],U/N,(lift[k+1]-lift[k])*1.55,[normal(k,i),normal(k,i+1),normal(k+1,i+1),normal(k+1,i)],false,i*U/N,(h-lift[k+1])*1.55)
   }
   for(let j=0;j<lobes;j++){
    if(seedOf(10+j)<.35)continue
    const a=-(TAU*j-ph)/lobes,R=r*3.1,len=r*(2.2+2.4*seedOf(20+j)),bend=(seedOf(30+j)-.5)*.5
    const ex=x+cos(a+bend)*(R+len),ez=z+sin(a+bend)*(R+len)
-   beam([x+cos(a)*r*2.2,y+.02,z+sin(a)*r*2.2],[ex,terrain(ex,ez)-.1,ez],r*.24,[.92,.86,.8],'log',7,r*.05)
+   beam([x+cos(a)*r*2.2,y+.02,z+sin(a)*r*2.2],[ex,terrain(ex,ez)-.1,ez],r*.24,pineLo,'log',7,r*.05)
   }
  }
  function pine(x,z,h,r,young=false,ghost=false){
   let y=terrain(x,z),k=range(.86,1.2)
   if(ghost){rand();rand();for(let i=0;i<196;i++)rand();trees.push([x,z,0]);return}
-  beam([x,y-.33,z],[x,y+h,z],r,[1.06,1,.94],'log',young?5:9,.05)
+  // Scots pine: grey-brown furrowed bark low down, thin orange bark towards the crown.
+  beam([x,y-.33,z],[x,y+h,z],r,{lo:pineLo,hi:pineHi},'log',young?5:9,.05)
   collide(x,y+h*.5,z,r*1.67,h,r*1.67)
   trees.push([x,z,r])
   const start=young?.11:range(.34,.51)
@@ -1229,7 +1237,10 @@ export function world(tex,progress){
   }
   for(const p of survivors)collide(p.x,Y+.9,p.z,.6,1.8,.6)
   tent(C.x-10,C.z+7,.3,[.95,.92,.72]);tent(C.x+1,C.z+11,-.1,[.78,.82,.64]);tent(C.x+11,C.z+6,-.5,[1,.94,.76])
-  for(let j=0;j<10;j++){const a=j*TAU/10;stone(C.x+cos(a)*.95,Y+.12,C.z+sin(a)*.95,.22,.16,.2,[.62,.6,.56])}
+  // Fire ring of scanned field stones, the same kind as the camp on the island, half sunk in the ground.
+  proxy='scan'
+  for(let j=0;j<13;j++){const a=j*TAU/13+.2*hash(j,C.x),r=.95+.08*hash(C.z,j);stone(C.x+cos(a)*r,Y+.12,C.z+sin(a)*r,.22,.2,.2,white);rock(C.x+cos(a)*r,Y+.01,C.z+sin(a)*r,.2,.18)}
+  proxy=''
   for(let j=0;j<4;j++){const a=j*1.6;beam([C.x+cos(a)*.6,Y+.1,C.z+sin(a)*.6],[C.x-cos(a)*.15,Y+.35,C.z-sin(a)*.15],.07,[.3,.22,.16],'log',5)}
   plain(C.x,Y+.3,C.z,.5,.28,.5,[2.8,1.35,.35]);plain(C.x,Y+.55,C.z,.28,.3,.28,[3,1.8,.6])
   for(const [x,z] of [[C.x-3.2,C.z-2.5],[C.x+3.4,C.z-2.2]])box(x,Y+.22,z,1.8,.22,.4,[.5,.4,.3],'log',true)
