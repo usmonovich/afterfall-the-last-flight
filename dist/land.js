@@ -49,7 +49,7 @@ function canvas(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c
 }
 export async function textures(progress){
- const tex={},files={asphalt:'asphalt_02',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',sand:'coast_sand_01',sky:'sky',log:'pine_bark',wood:'rough_wood',planks:'brown_planks_03',roof:'grey_roof_01',soil:'forest_ground_04',rock:'mossy_rock',fern:'fern',grass:'grass',branch:'branch',spray:'spray',pine0:'pine0',pine1:'pine1',pine2:'pine2',leaf:'leaf',shrub0:'shrub0',shrub1:'shrub1'}
+ const tex={},files={asphalt:'asphalt_02',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',sand:'coast_sand_01',sky:'sky',log:'pine_bark',wood:'rough_wood',planks:'brown_planks_03',roof:'grey_roof_01',soil:'forest_ground_04',rock:'mossy_rock',fern:'fern',grass:'grass',branch:'branch',spray:'spray',pine0:'pine0',pine1:'pine1',pine2:'pine2',leaf:'leaf',shrub0:'shrub0',shrub1:'shrub1',cloth:'../models/cloth-twill'}
  let count=0
  await Promise.all(Object.keys(files).map(async k=>{
   const image=new Image();image.src='art/'+files[k]+'.webp';await image.decode()
@@ -57,7 +57,7 @@ export async function textures(progress){
  }))
  tex.dashOn=canvas(1536,512,c=>dashboard(c,true))
  tex.dashOff=canvas(1536,512,c=>dashboard(c,false))
- tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
+ tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.pool=canvas(2,2,c=>{c.fillStyle='#24302d';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
  tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas)
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
@@ -165,7 +165,7 @@ export function world(tex,progress){
  const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
  const mul=(a,f)=>a.map(v=>v*f)
  const white=[1,1,1],trim=color(0xffcf93,1.65),timber=color(0xffbf85,1.4),dark=color(0x915532,1.4),iron=color(0x46514b)
- function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false){
+ function face(mat,p,q,r,t,col=white,u=1,v=1,normal,flip=false,u0=0,v0=0){
   let id=mat+(proxy?'#'+proxy:'')
   if(map===batches||map===forest){
    const tile=map===forest?54:/grass|flower|fern/.test(mat)?6:18
@@ -181,7 +181,7 @@ export function world(tex,progress){
   let n=normal||V(...q).sub(V(...p)).cross(V(...r).sub(V(...p))).normalize().toArray()
   const each=Array.isArray(n[0])
   if(!each&&!Number.isFinite(n[0]))n=[0,1,0]
-  const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push((flip?b:a)*u,(flip?a:b)*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...(each?n[i]:n))}
+  const vert=(pos,a,b,i)=>{g.xyz.push(...pos);g.uv.push(flip?b*u:u0+a*u,flip?u0+a*v:v0+b*v);g.rgb.push(...(Array.isArray(col[0])?col[i]:col));g.norm.push(...(each?n[i]:n))}
   vert(p,0,1,0);vert(q,1,1,1);vert(r,.5+!!t*.5,0,2);if(t){vert(p,0,1,0);vert(r,1,0,2);vert(t,0,0,3)}
   return g
  }
@@ -202,9 +202,14 @@ export function world(tex,progress){
   let X=V().crossVectors(dir,abs(dir.y)>.96?V(0,0,1):up).normalize(),Y=V().crossVectors(dir,X)
   const ring=(j,k)=>(k?end:start).clone().addScaledVector(X,cos(j*TAU/N)*(k?r2:r)).addScaledVector(Y,sin(j*TAU/N)*(k?r2:r)).toArray()
   const h=start.distanceTo(end)
+  // Round stems get smooth normals, and bark runs on round the stem without a seam at every facet.
+  const round=N>=6,bark=mat==='log',U=bark?max(1,Math.round(TAU*r*1.9))/N:0
+  const dn=j=>{const a=j*TAU/N,slope=(r-r2)/max(h,.01);return V().addScaledVector(X,cos(a)).addScaledVector(Y,sin(a)).addScaledVector(dir,slope).normalize().toArray()}
   for(let i=0;i<N;i++){
    const p=ring(i,false),q=ring(i+1,false),o=ring(i+1,true),n=ring(i,true)
-   face(mat,p,q,o,n,col,mat==='log'?r*1.3:.23,h*.46)
+   const nrm=round?[dn(i),dn(i+1),dn(i+1),dn(i)]:null
+   if(bark)face(mat,p,q,o,n,col,U,h*.46,nrm,false,i*U)
+   else face(mat,p,q,o,n,col,.23,h*.46,nrm)
    if(mat!=='log'||h<5){face(mat,n,o,end.toArray(),null,col);face(mat,q,p,start.toArray(),null,col)}
   }
  }
@@ -385,10 +390,30 @@ export function world(tex,progress){
    const w=z<-28?3:abs(x)<27&&z<24?1:z<96?3:6
    const pts=[[x,z+d],[x+w,z+d],[x+w,z],[x,z]]
    {
-    const sand=z<shore(x)+4
-    proxy=sand?'':'ground'
-    const g=face(sand?'sand':'soil',...pts.map(([a,b])=>[a,terrain(a,b),b]),pts.map(a=>sand?white:terrainColor(...a)),w/4,d/4,[0,1,0])
-    for(let i=g.uv.length-12;i<g.uv.length;i+=2){g.uv[i]+=x/4;g.uv[i+1]+=z/4}
+    // Where the beach meets the turf the cell is cut along the edge of the sand, so the edge
+    // follows the shore in a wavering line instead of stepping from cell to cell.
+    const edge=a=>shore(a)+4+.45*sin(a*.83)+.3*sin(a*2.1+1.3)
+    const e0=edge(x),e1=edge(x+w),side=([a,b])=>b-(e0+(e1-e0)*(a-x)/w)
+    const kinds=pts.map(side)
+    if(kinds.every(v=>v<0)||kinds.every(v=>v>=0)){
+     const sand=kinds[0]<0
+     proxy=sand?'':'ground'
+     const g=face(sand?'sand':'soil',...pts.map(([a,b])=>[a,terrain(a,b),b]),pts.map(a=>sand?white:terrainColor(...a)),w/4,d/4,[0,1,0])
+     for(let i=g.uv.length-12;i<g.uv.length;i+=2){g.uv[i]+=x/4;g.uv[i+1]+=z/4}
+    }else for(const sand of [true,false]){
+     const poly=[]
+     for(let i=0;i<4;i++){
+      const A=pts[i],B=pts[(i+1)%4],fa=side(A),fb=side(B),inA=sand?fa<0:fa>=0,inB=sand?fb<0:fb>=0
+      if(inA)poly.push(A)
+      if(inA!==inB){const t=fa/(fa-fb);poly.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t])}
+     }
+     proxy=sand?'':'ground'
+     for(let i=1;i+1<poly.length;i++){
+      const tri=[poly[0],poly[i],poly[i+1]]
+      const g=face(sand?'sand':'soil',...tri.map(([a,b])=>[a,terrain(a,b),b]),null,tri.map(a=>sand?white:terrainColor(...a)),1,1,[0,1,0])
+      for(let k=0;k<3;k++){g.uv[g.uv.length-6+2*k]=tri[k][0]/4;g.uv[g.uv.length-5+2*k]=tri[k][1]/4}
+     }
+    }
    }
    x+=w
   }
@@ -523,7 +548,8 @@ export function world(tex,progress){
   proxy='scan';stone(1.28*cos(a),.05,-4+.87*sin(a),.37,range(.08,.38),.33,white);proxy=''
   rock(1.28*cos(a),0,-4+.87*sin(a),.3,.27)
  }
- stone(0,.02,-4,1.24,.07,.9,[.33,.85,1.04],'slab',1)
+ // The spring itself: still, clear water over a dark bed (shaded as water by the renderer).
+ for(let j=0;j<28;j++){const a=j*TAU/28,b=(j+1)*TAU/28;face('pool',[0,.035,-4],[1.22*cos(b),.035,-4+.86*sin(b)],[1.22*cos(a),.035,-4+.86*sin(a)],null,white,1,1,[0,1,0])}
  for(let x of [-3.1,-4.35,-5.6]){
    for(let j=0;j<9;j++){
     const a=j*2.4, y=range(.51,1.15),X=x+.48*cos(a),Z=-4+.5*sin(a)
@@ -570,6 +596,41 @@ export function world(tex,progress){
   const ex=-sin(a)*tilt,ez=cos(a)*tilt
   face(mat,[x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx+ex,y+h,z+dz+ez],[x-dx+ex,y+h,z-dz+ez],[mul(col,.5),mul(col,.5),col,col],1,1,[.05,1,.1])
  }
+ // The foot of an old pine: the trunk swells into low buttresses that run out and sink into the
+ // soil, with a few surface roots beyond them. Shaped from the position alone, so the random
+ // stream that places everything else stays the same.
+ function flare(x,y,z,r,h){
+  const seedOf=k=>{const v=sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v)}
+  const lobes=4+(seedOf(1)*3|0),ph=seedOf(2)*TAU,N=24,U=max(1,Math.round(TAU*r*1.9))
+  const lift=[-.14,.1,.34,.7,1.15,1.6],spread=[1,.78,.46,.2,.06,0]
+  const P=[]
+  for(let k=0;k<lift.length;k++){
+   const row=[]
+   for(let i=0;i<=N;i++){
+    const a=i*TAU/N,f=Math.pow(.5+.5*cos(lobes*a+ph),3),R=r*(1.02+spread[k]*(.45+1.85*f))
+    const px=x+cos(a)*R,pz=z-sin(a)*R,g=terrain(px,pz)
+    row.push([px,k===0?g-.16-.06*f:k===1?max(y+lift[k],g+.05):y+lift[k],pz])
+   }
+   P.push(row)
+  }
+  const at=(k,i)=>P[max(0,min(P.length-1,k))][(i+N)%N]
+  const normal=(k,i)=>{
+   const a=at(k,i-1),b=at(k,i+1),c=at(k-1,i),d=at(k+1,i)
+   const n=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]).cross(V(d[0]-c[0],d[1]-c[1],d[2]-c[2])).normalize()
+   const o=at(k,i);if(n.x*(o[0]-x)+n.z*(o[2]-z)<0)n.negate()
+   return n.toArray()
+  }
+  for(let k=0;k<lift.length-1;k++)for(let i=0;i<N;i++){
+   const p=P[k][i],q=P[k][i+1],o=P[k+1][i+1],n=P[k+1][i]
+   face('log',p,q,o,n,[1.06,1,.94],U/N,(lift[k+1]-lift[k])*.46,[normal(k,i),normal(k,i+1),normal(k+1,i+1),normal(k+1,i)],false,i*U/N,(h-lift[k+1])*.46)
+  }
+  for(let j=0;j<lobes;j++){
+   if(seedOf(10+j)<.35)continue
+   const a=-(TAU*j-ph)/lobes,R=r*3.1,len=r*(2.2+2.4*seedOf(20+j)),bend=(seedOf(30+j)-.5)*.5
+   const ex=x+cos(a+bend)*(R+len),ez=z+sin(a+bend)*(R+len)
+   beam([x+cos(a)*r*2.2,y+.02,z+sin(a)*r*2.2],[ex,terrain(ex,ez)-.1,ez],r*.24,[.92,.86,.8],'log',7,r*.05)
+  }
+ }
  function pine(x,z,h,r,young=false){
   let y=terrain(x,z),k=range(.86,1.2)
   beam([x,y-.33,z],[x,y+h,z],r,[1.06,1,.94],'log',young?5:9,.05)
@@ -586,9 +647,7 @@ export function world(tex,progress){
    face('spray',p(-.07,0,-.12),p(1.15,0,-.12),p(1.15,.05,.5),p(-.07,0,.5),col,1,1,[0,.94,0])
    face('spray',p(0,-.38,0),p(1.15,-.38,0),p(1.15,.38,.07),p(0,.38,.07),col,1,1,[0,.84,0])
   }
-  if(!young){
-   for(let j=0;j<6;j++){let a=j*1.1;beam([x,y+.35,z],[x+cos(a)*r*2.78,y-.03,z+sin(a)*r*2.78],r*.46,white,'log',4,.02)}
-  }
+  if(!young)flare(x,y,z,r,h)
  }
  for(let q of [[-2.7,1.8,16,.37],[4.22,-6.67,15,.34],[-3.9,-7.7,16,.44],[4,4,14,.32],[2.85,13.2,12,.27],[-4.5,15.3,13,.31],[-8.52,3,15,.44],[-9.7,-6.8,13,.4],[7.65,-8.2,14,.4],[11,-9.17,12,.39],[12,-8,10,.27],[-7.6,-8.4,12,.3],[-8,20.5,13,.32]])pine(...q)
  for(let j=0;j<470;j++){
@@ -1004,8 +1063,15 @@ export function world(tex,progress){
   }
  }
  for(let i=0;i<9;i++){
-  const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.02,k=i%2?.09:-.09,col=[.12,.09,.07]
-  for(const side of [-1,1]){const cx=x+cos(a)*(k+side*.05),cz=z-sin(a)*(k+side*.05);face('white',[cx-.04,y,cz+.085],[cx+.04,y,cz+.085],[cx+.034,y,cz-.07],[cx-.034,y,cz-.07],col)}
+  const x=.5+.08*sin(i*1.7),z=-2.9+i*.55,a=.12*sin(i*1.3),y=terrain(x,z)+.012,k=i%2?.07:-.07
+  // A roe deer's slot: two pointed halves of the cloven hoof pressed into the damp path, darker
+  // and wetter at the bottom of the print than at its rim.
+  for(const side of [-1,1]){
+   const cx=x+cos(a)*(k+side*.004),cz=z-sin(a)*(k+side*.004),rim=[.56,.49,.42],pit=[.24,.2,.16]
+   const shape=t=>{const u=t*TAU,w=.024*Math.pow(abs(sin(u/2)),.7)*(1-.35*cos(u/2)),l=.042*cos(u/2);return [w*side,l]}
+   const rot=([dx,dz])=>[cx+cos(a)*dx+sin(a)*dz,y,cz-sin(a)*dx+cos(a)*dz]
+   for(let j=0;j<10;j++){let A=rot(shape(j/10)),B=rot(shape((j+1)/10));const C=rot([.006*side,.004]);if((A[2]-C[2])*(B[0]-C[0])-(A[0]-C[0])*(B[2]-C[2])<0)[A,B]=[B,A];face('white',C,A,B,null,[pit,rim,rim],1,1,[0,1,0])}
+  }
  }
  for(const [x,z,h] of [[3.5,-35,.5],[8.5,-35.4,.9],[3.3,-40.6,.2],[8.8,-41,.7],[3.6,-46,-.4],[8.6,-46.3,.4]]){
   const y=terrain(x,z);beam([x,y,z],[x,h,z],.17,[.38,.31,.25],'wood',7);collide(x,(y+h)/2,z,.34,h-y,.34)

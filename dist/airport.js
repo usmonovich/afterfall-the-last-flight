@@ -7,6 +7,29 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
  const plane=(mat,x,z,w,d,y,tint=white,scale=4)=>face(mat,pt(x-w/2,y,z+d/2),pt(x+w/2,y,z+d/2),pt(x+w/2,y,z-d/2),pt(x-w/2,y,z-d/2),tint,w/scale,d/scale,[0,1,0])
  const plate=(x,y,z,w,h,d,c=steel,block=false)=>box(x,y,z,w,h,d,c,'tin',block)
  const stripe=(x,z,w,d,c=amber)=>plane('white',x,z,w,d,.065,c)
+ // A padded block with rounded edges and smooth normals (seat cushions, backs, armrests).
+ // tilt leans it back about its bottom edge; the fabric runs on across the quads without seams.
+ function cushion(x,y,z,w,h,d,col,R=.05,tilt=0,mat='cloth',sides=[1,1,1,1,1,1]){
+  const H=[w/2,h/2,d/2],o=pt(0,0,0),ct=cos(tilt),st=sin(tilt)
+  const place=([a,b,c])=>{const yy=b+h/2,Y=yy*ct-c*st,Z=yy*st+c*ct;return pt(x+a,y-h/2+Y,z+Z)}
+  const turn=([a,b,c])=>{const Y=b*ct-c*st,Z=b*st+c*ct,q=pt(a,Y,Z);return [q[0]-o[0],q[1]-o[1],q[2]-o[2]]}
+  const stops=k=>{const e=H[k],r=Math.min(R,e*.9);return [-e,-(e-r),e-r,e]}
+  const surf=c=>{
+   const inner=c.map((v,k)=>Math.max(-(H[k]-R),Math.min(H[k]-R,v))),dv=c.map((v,k)=>v-inner[k]),l=Math.hypot(...dv)||1
+   const n=dv.map(v=>v/l);return [inner.map((v,k)=>v+n[k]*R),n]
+  }
+  // Each face: the fixed axis, its sign, and the two axes that run across it.
+  const faces=[[2,1,0,1],[2,-1,1,0],[0,1,1,2],[0,-1,2,1],[1,1,2,0],[1,-1,0,2]]
+  faces.forEach(([k,sg,i,j],f)=>{
+   if(!sides[f])return
+   const A=stops(i),B=stops(j)
+   for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+    const corner=(da,db)=>{const c=[0,0,0];c[k]=sg*H[k];c[i]=A[a+da];c[j]=B[b+db];return surf(c)}
+    const P=[corner(0,0),corner(1,0),corner(1,1),corner(0,1)]
+    face(mat,place(P[0][0]),place(P[1][0]),place(P[2][0]),place(P[3][0]),col,(A[a+1]-A[a])*3.5,(B[b+1]-B[b])*3.5,P.map(p=>turn(p[1])),false,(A[a]+H[i])*3.5,(B[b]+H[j])*3.5)
+   }
+  })
+ }
  function signage(n,x,y,z,w,h){face(n,pt(x+w/2,y-h/2,z),pt(x-w/2,y-h/2,z),pt(x-w/2,y+h/2,z),pt(x+w/2,y+h/2,z))}
  function hangar(x,z,W,D,H,opening,n){
   set(x,z)
@@ -177,15 +200,17 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
    }
    wheel(.36*s,.64,-24.75,.6,.45)
    for(let [a,b] of [[-31.7,-28.15],[-25.85,22]])collide(s*3.29,7.49,(a+b)/2,.39,4.97,b-a)
-   plate(s*2.37,7.36,0,1.28,.43,42,paint)
-   plate(s*2.09,9.67,0,1.02,.37,42,paint)
+   // Overhead bins in cream plastic with a seam between the doors, and the ceiling lining.
+   box(s*2.37,7.36,0,1.28,.43,42,[.88,.87,.83],'white')
+   box(s*2.09,9.67,0,1.02,.37,42,[.88,.87,.83],'white')
+   for(let j=0;j<28;j++){plain(s*1.728,7.36,-20.77+j*1.54,.012,.4,.012,0x8e8d88);plain(s*1.578,9.67,-20.77+j*1.54,.012,.34,.012,0x8e8d88)}
    for(let j=0;j<28;j++)plain(s*1.47,7.57,-20+j*1.54,.11,.06,1.36,0xe0dec6)
   }
   collide(3.29,7.42,-27,.42,4.88,2.3)
   rod([0,.64,-24.75],[0,2.94,-25.04],.19,0xc3ced2);collide(0,1.36,-24.75,1.27,2.62,1.4)
   collide(0,3.68,-12.5,6.4,3.19,41);collide(0,3.68,22.65,6.4,3.19,7.3);cargoHold();plate(0,5.19,-4.76,5.8,.17,54.92,steel)
   plane('blanket',0,-4.26,6.58,56.61,5.282,[.35,.39,.42],2)
-  plate(0,7.82,2.89,5.95,.16,44.22,[.69,.67,.62],true)
+  plate(0,7.82,2.89,5.95,.16,44.22,[.69,.67,.62],true);plain(0,7.735,2.89,5.9,.012,44.2,[.84,.83,.79])
   for(let s of [-1,1])plate(s*1.94,7.82,-24,2.01,.16,9.85,paint,true)
   for(let j=0;j<15;j++)plate(0,5.28+.1746*(j+.5),-23.925+j*.3333,1.64,.175,.335,steel,2)
   for(let j=0;j<30;j++){
@@ -214,11 +239,17 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
     let z=-16+j*1.04
     if(j===13||j===26||k&&j>29)continue
     for(let x of seats){
-     const col=j%7===0?0x62423b:0x334852
-     plain(x,y+.45,z,.486,.148,.54,col)
-     box(x,y+.846,z+.225,.465,.866,.139,color(col,1.66),'blanket');plain(x+.235,y+.68,z-.07,.055,.064,.51,0x413a32)
-     plain(x,y+1.21,z+.187,.394,.224,.218,j%6?0x958977:0x655f52)
-     if(j%2===1)plain(x,y+.75,z+.3,.379,.288,.042,0x7d827e)
+     // Economy seat: padded cushion and back in woven fabric, a linen headrest cover, plastic
+     // armrests, and a steel frame with two legs to the seat track.
+     const col=j%7===0?[.56,.33,.31]:[.4,.46,.54],shell=0x4a4d50
+     cushion(x,y+.47,z-.02,.46,.13,.5,col,.05,0,'cloth',[0,1,1,1,1,0])
+     cushion(x,y+.56,z+.22,.45,.72,.11,col,.045,.16,'cloth',[1,1,1,1,1,0])
+     cushion(x,y+1.06,z+.34,.4,.2,.13,j%6?[.92,.9,.85]:[.7,.72,.75],.04,.16,'cloth',[1,1,1,1,1,0])
+     plain(x,y+.38,z,.44,.05,.46,shell)
+     cushion(x,y+.5,z+.29,.45,.62,.03,[.62,.62,.6],.012,.16,'white',[1,0,1,1,1,0])
+     cushion(x+.235,y+.66,z-.04,.05,.05,.44,0x3b3936,.022,0,'white',[1,1,1,1,1,0])
+     for(const k of [-.17,.17]){plain(x+k,y+.19,z-.16,.035,.38,.035,0x8e9193);plain(x+k,y+.19,z+.18,.035,.38,.035,0x8e9193)}
+     if(j%2===1)plain(x,y+.8,z+.33,.37,.27,.02,0x6f7470)
     }
    }
    section(0)

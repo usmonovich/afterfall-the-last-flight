@@ -156,7 +156,7 @@ export function graphics(g){
  const scene=new T.Scene(),water=new T.Scene()
  const loader=new T.TextureLoader(),maps={},normalMaps={},materials={},depthMats={},meshes=[]
  gl.autoClear=true;gl.info.autoReset=false
- for(let [name,path] of Object.entries({log:'pine_bark',soil:'forest_ground_04',rock:'mossy_rock',sand:'coast_sand_01',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',asphalt:'asphalt_02',planks:'brown_planks_03'})){
+ for(let [name,path] of Object.entries({log:'pine_bark',soil:'forest_ground_04',rock:'mossy_rock',sand:'coast_sand_01',tin:'metal_plate_02',rust:'rusty_metal_sheet',slab:'concrete_floor_02',asphalt:'asphalt_02',planks:'brown_planks_03',cloth:'../models/cloth-twill'})){
   const t=loader.load('art/'+path+'-n.webp');t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;normalMaps[name]=t
  }
  for(const [name,img] of Object.entries(land.tex)){
@@ -230,7 +230,7 @@ export function graphics(g){
 
  const surface=(group,o={})=>{
   const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint|livery/.test(mat)?1:0,coat=/paint|livery/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
-  const defines={...(/slab|asphalt/.test(mat)?{PAVEMENT:1}:{}),...(mat==='dashOn'?{PANEL:1}:{}),...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
+  const defines={...(/slab|asphalt/.test(mat)?{PAVEMENT:1}:{}),...(mat==='pool'?{POOL:1}:{}),...(mat==='dashOn'?{PANEL:1}:{}),...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
   return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},coat:{value:coat},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
   attribute vec3 tint; varying vec3 al,nn; varying vec2 texUV; uniform float plant;
@@ -350,6 +350,21 @@ export function graphics(g){
     float fres=.036+.96*pow(1.-clamp(-dir.y,0.,1.),5.);
     vec3 glint=lightColor*pow(max(0.,dot(lake,lightDir)),128.)*vis;
     col=mix(col,col*.67+(fogTint(lake)*(.15+.72*sky)+glint)*fres,wet);
+   }
+   #endif
+   #ifdef POOL
+   // Still spring water: a dark bed seen through the surface, the sky and the canopy above
+   // reflected more at grazing angles, slow rings from the inflow, and a sharp sun glint.
+   {
+    vec2 q=(pos.xz-vec2(0.,-4.))*7.;float rr=length(q);
+    vec2 g=.012*vec2(sin(q.x*.9+tick*.8+sin(q.y*.7)),cos(q.y*.8-tick*.7+sin(q.x*.6)))+.01*normalize(q+1e-4)*sin(rr*2.2-tick*2.1)*exp(-rr*.08);
+    vec3 wn=normalize(vec3(g.x,1.,g.y));
+    vec3 r=reflect(dir,wn);r.y=abs(r.y);
+    float f=.02+.98*pow(1.-max(dot(-dir,wn),0.),5.);
+    float edge=smoothstep(1.,.55,length((pos.xz-vec2(0.,-4.))/vec2(1.22,.86)));
+    vec3 bed=mix(vec3(.2,.17,.12),vec3(.05,.06,.05),edge)*(amb*1.05+direct*.75);
+    vec3 env=fogTint(r)*mix(.18,1.,sky)*mix(.55,1.,occl);
+    col=mix(bed,env,f)+lightColor*pow(max(dot(r,lightDir),0.),300.)*vis*3.;
    }
    #endif
    if(coat>.5){
