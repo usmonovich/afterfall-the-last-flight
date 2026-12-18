@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
-const code=readFileSync('dist/game.js','utf8').replace("import {renderer} from './render.js'",'const renderer=()=>({draw(){},update(){},cpu:true,stats:()=>[1,1,0,0]})').replace("const tex=await textures(load)","const tex={}").replaceAll("from './","from '"+pathToFileURL(process.cwd()+'/dist/'))
+const code=readFileSync('dist/game.js','utf8').replace("import {renderer} from './render.js'",'const renderer=()=>({draw(cam){globalThis.inspectDraw?.(cam)},update(){},cpu:true,stats:()=>[1,1,0,0]})').replace("const tex=await textures(load)","const tex={}").replaceAll("from './","from '"+pathToFileURL(process.cwd()+'/dist/'))
 let cb,now=1000,tip='',notice=''
 // Fixed clock: frame times start at the same value on every machine, so the wildlife and
 // archery checks run exactly the same way locally and on CI.
@@ -386,4 +386,76 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  game.pause();assert.deepEqual(files,prior,'no writes to campaign in training')
  game.restore(campaign);assert(!game.training&&game.save('auto'),'campaign saves resume')
 }
+// Test visual guidance even while the actual player is airborne. The render callback
+// also lets us assert that visual poses are applied at draw time only.
+{
+ const {groups,project,unlocked}=await import('../dist/missions.js')
+ const {goals,side,extra,nature}=await import('../dist/story.js')
+ const ids=groups.flat().map(([k])=>k)
+ const canonical=[...goals,...Object.values(side).flat(),...extra,...nature].map(([k])=>k)
+ assert.equal(groups.length,21)
+ assert.deepEqual([...ids].sort(),canonical.sort())
+ assert.equal(new Set(ids).size,ids.length)
+ assert(unlocked(0,initial())&&!unlocked(19,initial()))
+ const sight={x:0,y:1,z:0,yaw:0,pitch:0,fov:66}
+ assert.deepEqual(project(sight,[0,1,-5],1.5),{x:50,y:50,distance:5,angle:null})
+ assert(project(sight,[-4,1,1],1.5).x<15)
+ assert(project(sight,[4,1,1],1.5).x>85)
+ game.train('final')
+ game.land.splashes.push({born:0,x:0,z:0})
+ const flight=game.flight(),plane=game.land.crafts[0]
+ const state=()=>JSON.stringify([{...game.snapshot(),date:0},game.cam,flight.f,game.land.splashes,
+  game.land.items.map(i=>[i.active,...i.pos.toArray(),i.rot,i.tilt,i.roll,i.asleep])])
+ const before=state(),prior=new Map(files)
+ let detail
+ globalThis.inspectDraw=c=>{detail=[c.x,c.y,c.z,c.yaw,c.pitch,c.fov,...plane.pos.toArray()]}
+ for(const id of ids){
+  const render=game.scene(id)
+  const dest=game.destination(id,game.state,game.cam)
+  assert(id==='bow'||dest.slice(0,3).every(Number.isFinite),id)
+  for(const seconds of [0,3.3,5.41,5.7]){
+   const m=render(seconds,.11,1)
+   assert(detail.every(Number.isFinite)&&Number.isFinite(m.x+m.y),id)
+   if(seconds===5.41&&id==='takeoff')assert(detail[7]>1,'preview must lift off')
+   if(seconds===5.41&&id==='landing')assert(detail[7]<.25,'preview must touch down')
+  }
+ }
+ assert.equal(state(),before,'previews cannot change campaign, aircraft or objects')
+ assert.deepEqual(files,prior,'previews made no save writes')
+ globalThis.inspectDraw=()=>{throw Error('draw interrupted')}
+ assert.throws(()=>game.scene('arrive')(1),/interrupted/)
+ delete globalThis.inspectDraw
+ assert.equal(state(),before,'even failed previews restore scene transforms')
+ console.log(ids.length,'animated objectives, guidance, reads and pose isolation passed')
+}
+{
+ game.restore(initial())
+ game.play();run(.06)
+ const wood=game.land.items.find(i=>i.type==='log'),ball=game.land.items.find(i=>i.type==='ball')
+ for(const [i,obj] of [wood,ball].entries()){
+  obj.pos.set(i,1,-32);obj.vel.set(0,-1,0);obj.asleep=false
+ }
+ run(4)
+ for(const obj of [wood,ball]){
+  assert(obj.asleep&&obj.pos.y>-.49&&obj.pos.y<-.35,'buoyancy settles on the water')
+  assert.equal(obj.pos.z,-32)
+ }
+ const old=game.snapshot()
+ assert(validate(old));game.restore(old);run(1)
+ assert.equal(wood.pos.z,-32,'floating wood survives saves')
+ const thrown=game.land.items.find(i=>i.type==='rock')
+ thrown.pos.set(0,2.2,11);thrown.asleep=false;thrown.vel.set(0,0,0)
+ run(.31)
+ assert(thrown.pos.y>1.64&&thrown.pos.y<1.78,'ballistic drop near 9.81 m/s²')
+ let frame
+ const mug=game.land.gestures.cup
+ globalThis.inspectDraw=()=>{if(mug.active)frame=mug.pos.toArray()}
+ warp(0,-3.25);action();run(.66)
+ assert(frame&&frame[1]>.6,'cup rises from the spring during the live action')
+ assert(!mug.active&&game.state.flags.water,'gesture is absent from authoritative state')
+ delete globalThis.inspectDraw
+ console.log('Floating props, gravity and in-world interaction passed')
+}
+
+
 console.log('All routes, physics and persistence passed')
