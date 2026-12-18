@@ -854,6 +854,32 @@ export function world(tex,progress){
   const it={name:'',type:'beast',r:.2,root:V(),pos:V(),rot:0,tilt:0,roll:0,vel:V(),map,asleep:true,active:false,creature:true,...extra}
   items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
  }
+ // Render-only interaction props. They never enter the inventory or the collision grid.
+ const gestures={}
+ gestures.cup=piece(()=>{
+  beam([0,-.08,0],[0,.071,0],.082,0xeee5cc,'white',16,.091)
+  beam([0,.071,0],[0,.075,0],.092,0x304646,'white',16)
+  beam([0,.075,0],[0,.076,0],.082,0x6099a3,'white',16)
+  for(let i=0;i<9;i++){
+   const p=k=>[.079+.056*sin(k*Math.PI/9),.048*cos(k*Math.PI/9),0]
+   rod(p(i),p(i+1),.008,0xefe7cb)
+  }
+ })
+ gestures.fruit=piece(()=>{
+  rod([-.09,-.045,0],[.083,.038,0],.004,0x56672c)
+  for(let j=0;j<9;j++){
+   const x=j*.016-.07,y=.036*sin(j*2.5),z=.027*cos(j*2.5)
+   stone(x,y,z,.027,.029,.027,j%3?0xb1242b:0x8e0e19,'white')
+   stone(x,y+.026,z,.008,.006,.008,0x5f5221,'white')
+  }
+  for(const s of [-1,1])leaf([.04,0,0],[.12,.035,s*.013],[.064,.076,s*.027],0x638338)
+ })
+ gestures.board=piece(()=>{
+  box(0,0,0,2.28,.17,.82,[.98,.76,.63],'wood')
+  for(const s of [-1,1])plain(s*.75,.13,0,.18,.11,.82,0xc09549)
+ })
+ gestures.rubble=Array.from({length:8},(_,i)=>piece(()=>stone(0,0,0,.43,.18+.09*(i%3),.4,[1,.95,.87])))
+
  const shade=(back,belly,line,patch)=>p=>p[1]>line?back:patch&&patch(p)||blend(back,belly,clamp((line-p[1])*12))
  function animal(name,type,x,z,y=terrain(x,z)){
   const limbs=[],L=(off,build,extra)=>{const it=piece(build,{name});limbs.push({it,off,...extra});return it}
@@ -1097,6 +1123,7 @@ export function world(tex,progress){
   if(h>0)beam(at(min(1,w1)),at(min(1,(.09-y)/(h-y))),.178,[.6,.6,.52],'wood',9,.172)
  }
  prop('Ящик',6.1,terrain(6.1,-40.8)+.09,-40.8,'case')
+ prop('Мяч',1.71,.156,2.34,'ball',0xf28b40)
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
  mainland()
@@ -1260,7 +1287,7 @@ export function world(tex,progress){
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
  for(let i=trees.length-1;i>=0;i--)if(!trees[i][2])trees.splice(i,1)
- return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
+ return {tex,gestures,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

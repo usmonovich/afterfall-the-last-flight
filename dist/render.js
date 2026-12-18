@@ -231,16 +231,17 @@ export function renderer(land,host,settings){
   ctx.globalAlpha=1
   land.splashes=land.splashes.filter(v=>t-v.born<1.8)
   for(const v of land.splashes){
-   const a=t-v.born,center=show(v.x,-.48,v.z)
-   if(!center||center[2]<.28||!cam.clear(v.x,-.45,v.z))continue
+   const plane=v.y??-.48,a=t-v.born,center=show(v.x,plane,v.z)
+   if(!center||center[2]<.28||!cam.clear(v.x,plane+.03,v.z))continue
    const [x,y,d]=center,scale=h*.73/d
    for(let k=0;k<3;k++){
-    const r=scale*(a-k*.115)*.89
+    const r=scale*(a-k*.115)*(v.small?.53:.89)
     if(r<=0)continue
     ctx.strokeStyle='rgba(196,235,239,'+(.46*(1-a/1.8))+')'
     ctx.lineWidth=1.4
-    ctx.beginPath();ctx.ellipse(x,y,r,r*min(.94,(cam.y+.48)/d),0,0,TAU);ctx.stroke()
+    ctx.beginPath();ctx.ellipse(x,y,r,r*clamp((cam.y-plane)/d,.04,.94),0,0,TAU);ctx.stroke()
    }
+   if(v.small)continue
    for(let j=0;j<32;j++){
     const dy=a*(2.41+1.6*sin(j*4.3))-5.5*a*a
     if(dy<=0)continue
@@ -377,7 +378,7 @@ function software(g){
     let rgba=texture[((v0i%th+th)%th)*tw+(u%tw+tw)%tw]
     if((rgba>>>24)<alpha)continue
     const X=x-cx,py=ey+(oy+X*ry)*dist
-    if(py<-.48)continue
+    if(py<-.48&&!cam.under)continue
     const px=ex+(ox+X*rx)*dist,pz=ez+(oz+X*rz)*dist
     const uu=((px-sx*py+shadow.ox)*rate)|0,vv=((pz-szd*py+shadow.oz)*rate)|0,index=vv*sz+uu
     let light=shade
@@ -412,7 +413,7 @@ function software(g){
    const model=new T.Matrix4().makeRotationFromEuler(new T.Euler(item.tilt||0,item.rot,item.roll||0,'YXZ')).setPosition(item.pos)
    m=mat.multiplyMatrices(camera.matrixWorldInverse,model).elements
   }
-  if(native)return native.draw(b,item||b.rotor?m:null)
+  if(native&&!cam.under)return native.draw(b,item||b.rotor?m:null)
   const xScale=cx/focal,yScale=cy/focal,near=.045
   for(let i=0,j=0;i<a.length;i+=9,j+=6){
    if(fast&&!item&&b.fine&&i%36>=18)continue

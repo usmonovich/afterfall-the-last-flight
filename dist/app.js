@@ -1,8 +1,9 @@
+import {groups,groupOf,project,practice,unlocked,missionStart} from './missions.js'
 import {setupPanel,flightPanel,lesson} from './flight-ui.js'
 import {soundscape} from './audio.js'
 const $=id=>document.getElementById(id),icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 import {initial,get,latest,put,validate,prefs,readPrefs} from './saves.js'
-import {goals,chapter,goalChapter,mission,names,pages,scenes,intro,boundaries,nature,species,flora,side,routeEpisodes,extra,lateEpisodes} from './story.js'
+import {goals,chapter,goalChapter,mission,names,pages,scenes,intro,boundaries,nature,species,flora,side,sidePages,extra,lateEpisodes} from './story.js'
 let touch=matchMedia('(pointer:coarse)').matches
 const opts=readPrefs({sound:true,volume:.55,q:touch?1:3,rays:true,bob:true,sensitivity:1,timeScale:1,scale:1,adaptive:true,view:'first'})
 const sound=soundscape(opts),home=$('home'),modal=$('dialog'),content=$('content'),hud=$('hud'),world=$('world'),film=$('film'),gallery=$('gallery')
@@ -32,11 +33,13 @@ const ui={
   $('chapter').innerHTML='<small>'+(i>=0&&i<3?'ЭПИЗОД '+['I','II','III'][i]:i===13?'ЭПИЗОД 14':'ИССЛЕДОВАНИЕ')+'</small>'+title
   $('chapter').style.opacity=1;clearTimeout(chapterTimer);chapterTimer=setTimeout(()=>$('chapter').style.opacity=0,3200)
  },
- hud(s,cam,fps,stats){
-  const h=mission(s),i=chapter(s),code=i+'-'+h
+ hud(s,cam,fps,stats,view){
+  waypoint(s,view)
+  const h=mission(s),i=chapter(s),code=i+'-'+h+pinned
   if(previousChapter!==code){
    previousChapter=code
-   $('goal').innerHTML='<strong>'+(i<3?'Эпизод '+pad(i+1)+' · ':'')+chapterName(i)+'</strong>'+(h===0?'Осмотритесь и найдите источник пресной воды.':h<0?'Все доступные цели выполнены':goals[h][1])
+   const pinGroup=groupOf(pinned)
+   $('goal').innerHTML=pinned?'<strong>◇ '+(names[pinGroup]||'Природа острова')+'</strong>'+groups[pinGroup].find(g=>g[0]===pinned)[1]:'<strong>'+(i<3?'Эпизод '+pad(i+1)+' · ':'')+chapterName(i)+'</strong>'+(h===0?'Осмотритесь и найдите источник пресной воды.':h<0?'Все доступные цели выполнены':goals[h][1])
   }
   let angle=(Math.round(cam.yaw*180/Math.PI)%360+360)%360,txt=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°  ·  '+clock(cam.hour)
   const piloting=!!cam.flying
@@ -52,7 +55,11 @@ const ui={
   if(game.cpu)world.classList.toggle('under',!!cam.under)
   if(!$('debug').hidden)$('debug').textContent=(game.cpu?'Canvas':'WebGL 2')+'  '+fps+' FPS\n'+stats[0]+' × '+stats[1]+'   '+stats[2]+' вызовов\n'+loc(cam.x,cam.z)+'\n'+[cam.x,cam.y,cam.z].map(x=>x.toFixed(2)).join('  ')
  },
- read(title,text){pause('read',title,'<p>'+text+'</p>'+choice('resume','Закрыть'))},
+ read(title,text){
+  const summary=(text||'').replace(/<br.*$/,'').split(/(?<=[.!?])\s/)[0]
+  const excerpt=summary.startsWith('«')&&!summary.includes('»')?summary.replace(/[.!?]$/,'')+'…»':summary
+  ui.notice(title+(excerpt&&excerpt.length<115?' · '+excerpt:'')+'　[J] Дневник',4100)
+ },
  credits(text){
   const s=game.snapshot(),f=s.flags,goalsSide=[...Object.values(side).flat(),...extra],done=goalsSide.filter(([k])=>f[k]).length,seen=species.filter(([t])=>f['seen:'+t]).length,mins=Math.floor((s.time||0)/60)
   const roll=[['AFTERFALL','The Last Flight · часть первая'],['Проект и разработка','usmonovich'],['Движок и графика','Three.js, собственные шейдеры воды, неба и погоды'],['Текстуры и небо','Poly Haven, CC0'],['Персонажи','на основе MakeHuman, CC0'],['Животные, рыбы и самолёты','созданы программно для этой игры'],['Звук','синтезируется в браузере'],['Шрифты','Manrope и Oswald, SIL Open Font License']]
@@ -100,6 +107,7 @@ function hint(){
  $('guide').style.opacity=1;clearTimeout(guideTimer);guideTimer=setTimeout(()=>$('guide').style.opacity=0,11000)
 }
 function front(){
+ pinned=pending='';heroWait=null
  if(active)freeze()
  token++;started=false;tab='';menuContext=true;playingIntro=false;film.hidden=modal.hidden=gallery.hidden=hud.hidden=true;home.hidden=$('tools').hidden=false;world.style.filter=''
  sound.suspend()
@@ -111,9 +119,9 @@ function front(){
  nav.onpointerover=nav.onfocusin=e=>{if(e.target.tagName==='BUTTON')mark(e.target)}
  nav.onpointerleave=()=>mark(nav.firstChild)
 }
-function freeze(){
+function freeze(save=true){
  if(!active)return
- active=false;game.pause();hud.hidden=true;drag=null;stickID=null;locking=false;wasLock=false
+ active=false;game.pause(save);hud.hidden=true;drag=null;stickID=null;locking=false;wasLock=false
  $('stick').firstElementChild.style.transform=''
  if(document.pointerLockElement)document.exitPointerLock()
 }
@@ -143,6 +151,7 @@ async function prepare(){
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 let heroWait=null
 async function train(kind){
+ pinned=pending=''
  sound.start()
  if(!await prepare())return
  started=true;playingIntro=false;menuContext=false;heroWait=null;hide=false;previousChapter=''
@@ -150,12 +159,12 @@ async function train(kind){
  game.train(kind)
  resume()
 }
-async function begin(data,newGame=false){
+async function begin(data,newGame=false,target=''){
  sound.start()
  if(!await prepare())return
  home.hidden=modal.hidden=$('tools').hidden=gallery.hidden=true;started=true;menuContext=false;hide=false;previousChapter='';$('chapter').style.opacity=0;$('notice').hidden=true;tab=''
- if(!data.hero){heroWait=[data,newGame];started=false;open('hero');return}
- game.restore(data,newGame);playingIntro=newGame
+ if(!data.hero){pending=target;heroWait=[data,newGame];started=false;open('hero');return}
+ pinned=target;pending='';game.restore(data,newGame);playingIntro=newGame
  if(!newGame){game.save();resume();return}
  film.hidden=false;film.style.background='#000';const text=film.querySelector('p')
  const ticket=++token
@@ -174,6 +183,130 @@ function skip(){
  if(!playingIntro)return
  token++;game.skip();film.querySelector('p').innerHTML='';if(!active)resume();else pointer()
 }
+// Mission viewer. The same canvas is used by both paused previews and the live game.
+const viewer=$('viewer'),pin=$('beacon'),reduced=matchMedia('(prefers-reduced-motion:reduce)')
+let shot=null,pinned='',pending=''
+function marker(id,point){
+ const el=$(id)
+ el.hidden=!point
+ if(!point)return
+ el.style.left=point.x+'%';el.style.top=point.y+'%'
+ const edge=point.angle!==null
+ el.classList.toggle('edge',edge)
+ el.style.setProperty('--angle',(point.angle||0)+'rad')
+ if(el===pin){
+  const txt=point.distance+' м'
+  if(el.lastElementChild.textContent!==txt)el.lastElementChild.textContent=txt
+ }
+}
+function waypoint(s,cam){
+ if(pinned&&s.flags[pinned]){pinned='';previousChapter=''}
+ if(!pinned||cam.flying){if(!pin.hidden)pin.hidden=true;return}
+ const dest=game.destination(pinned,s,cam)
+ if(!dest){pin.hidden=true;return}
+ const point=project(cam,dest,innerWidth/innerHeight)
+ marker('beacon',point.distance<2?null:point)
+}
+function card([key,label,hint],s,detail=false){
+ const done=s.flags[key]
+ return '<button data-go="spot-'+key+'" class="entry '+(done?'done':'')+'"><b>'+(done?'✓':'◇')+'</b><span>'+label+(detail&&!done&&hint?'<small>'+hint+'</small>':'')+'</span>'+icon('play')+'</button>'
+}
+function choose(idx){
+ const s=shot,group=groups[s.j]
+ s.i=(idx+group.length)%group.length
+ const [key,label,hint]=group[s.i]
+ s.key=key;s.frame=game.scene(key);s.time=0;s.last=0;s.angle=0;s.zoom=1;s.drag=null
+ const allowed=unlocked(s.j,s.data),done=s.data.flags[key],training=practice[key]&&!started
+ s.target=!done&&allowed&&key!=='bow'&&pinned!==key
+ $('viewChapter').textContent=(s.j<20?pad(s.j+1)+'  /  '+names[s.j]:'Природа острова')+(done?'   ·   Выполнено':allowed?'':'   ·   Закрыто по сюжету')
+ $('viewName').textContent=label
+ $('viewHint').textContent=hint||''
+ $('viewPage').textContent=pad(s.i+1)+' / '+pad(group.length)
+ $('viewNext').hidden=$('viewPrev').hidden=group.length<2
+ $('viewSteps').innerHTML=group.map(([q,t],i)=>'<button aria-label="'+t+'" aria-pressed="'+(i===s.i)+'" data-idx="'+i+'" class="'+(s.data.flags[q]?'done':'')+'"></button>').join('')
+ $('viewGo').textContent=key===pinned?'Убрать метку':s.target?'Показать путь':started?'Вернуться в игру':s.fresh?'Начать игру':'Продолжить игру'
+ $('viewFly').hidden=!training
+ $('viewFly').textContent=practice[key]==='wind'?'Попробовать посадку':'В лётную школу'
+ world.classList.toggle('under',game.cpu&&key==='sunken')
+ viewer.classList.toggle('sky',!!practice[key])
+ drawShot(performance.now())
+}
+function drawShot(now){
+ const s=shot
+ if(!s)return
+ s.time+=s.last?Math.min(.15,(now-s.last)/1000):0;s.last=now
+ const target=s.frame(reduced.matches?.85:s.time,s.angle,s.zoom)
+ marker('reticle',practice[s.key]?null:target)
+}
+function previewTick(now){
+ if(!shot)return
+ if(!document.hidden&&!reduced.matches&&now-shot.last>=(game.cpu?66:32))drawShot(now)
+ shot.raf=requestAnimationFrame(previewTick)
+}
+async function showMission(id){
+ if(shot||loading||playingIntro)return
+ const j=groupOf(id)
+ if(j<0)return
+ const origin=tab,scroll=modal.scrollTop
+ if(active)freeze(false)
+ if(!await prepare())return
+ shot={j,origin,scroll,id,...missionStart(started?game.snapshot():latest())}
+ tab='';home.hidden=modal.hidden=hud.hidden=$('tools').hidden=true
+ viewer.hidden=false
+ $('viewBack').textContent='‹　'+({episodes:'Эпизоды',journal:'Дневник',achieve:'Достижения'}[origin]||'В игру')
+ choose(groups[j].findIndex(g=>g[0]===id))
+ shot.raf=requestAnimationFrame(previewTick)
+ $('viewBack').focus({preventScroll:true})
+}
+function leaveShot(action=''){
+ const s=shot
+ if(!s)return
+ cancelAnimationFrame(s.raf);shot=null;viewer.hidden=true;world.classList.toggle('under',!!(started&&game.cpu&&game.cam.under))
+ if(action==='fly')return train(practice[s.key])
+ if(action==='go'){
+  const target=s.target?s.key:''
+  if(!started)return begin(s.data,s.fresh,target)
+  pinned=target;previousChapter='';resume();return
+ }
+ if(s.origin){
+  if(!started)home.hidden=$('tools').hidden=false
+  open(s.origin)
+  modal.scrollTop=s.scroll
+  content.querySelector('[data-go="spot-'+s.id+'"]')?.focus({preventScroll:true})
+ }else resume()
+}
+$('viewBack').onclick=()=>leaveShot()
+$('viewGo').onclick=()=>leaveShot('go')
+$('viewFly').onclick=()=>leaveShot('fly')
+$('viewNext').onclick=()=>choose(shot.i+1)
+$('viewPrev').onclick=()=>choose(shot.i-1)
+$('viewSteps').onclick=e=>{if(e.target.dataset.idx!==undefined)choose(+e.target.dataset.idx)}
+viewer.onpointerdown=e=>{
+ if(!shot||e.target.closest('button'))return
+ viewer.setPointerCapture(e.pointerId)
+ shot.drag={x:e.clientX,y:e.clientY,a:shot.angle,z:shot.zoom}
+}
+viewer.onpointermove=e=>{
+ const d=shot?.drag
+ if(!d)return
+ shot.angle=Math.max(-.75,Math.min(.75,d.a+(e.clientX-d.x)*.004))
+ shot.zoom=Math.max(.6,Math.min(1.36,d.z+(e.clientY-d.y)*.003))
+ if(reduced.matches)drawShot(performance.now())
+}
+viewer.onpointerup=viewer.onlostpointercapture=viewer.onpointercancel=()=>{if(shot)shot.drag=null}
+viewer.onwheel=e=>{
+ e.preventDefault()
+ shot.zoom=Math.max(.6,Math.min(1.36,shot.zoom+e.deltaY*.0006))
+ if(reduced.matches)drawShot(performance.now())
+}
+$('goal').onclick=()=>{
+ if(!active||game.training)return
+ const id=pinned||goals[mission(game.state)]?.[0]
+ if(id)showMission(id)
+ else pause('journal')
+}
+
+
 function panel(where,title,html,wide=false){
  tab=where;modal.hidden=false;modal.scrollTop=0;$('title').textContent=title
  modal.firstElementChild.classList.toggle('wide',wide)
@@ -224,23 +357,25 @@ function open(k){
   p(k==='load'?'Загрузить игру':'Сохранить игру',(rows||'<p>Сохранений пока нет.</p>')+((latest()||started)?choice('export','Скачать сохранение'):'')+choice('import','Импортировать из файла'))
  }
  if(k==='episodes'){
-  p('Эпизоды','<p>Главы открываются по мере прохождения. После третьей доступен маршрут по аэродромам. Побочные эпизоды можно проходить в любое время.</p><div class="episodes">'+names.map((n,j)=>{
-   const lateIds=lateEpisodes[j],late=lateIds?goalChapter(goals.findIndex(([id])=>id===lateIds[0])):undefined,route=routeEpisodes[j],open=j<3||late!==undefined||!!side[j]||!!route,list=j<3?goals.slice(boundaries[j],boundaries[j+1]):lateIds?lateIds.map(id=>goals.find(g=>g[0]===id)||extra.find(g=>g[0]===id)):side[j]?side[j]:route?route.map(id=>goals.find(g=>g[0]===id)||extra.find(g=>g[0]===id)):[],count=list.filter(([flag])=>s.flags[flag]).length,locked=late?i<late:side[j]?false:route?i<3:j>=3||j>i
-   return '<article class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(!open?'В разработке':locked?'Закрыт':count===list.length?'Пройден':(count>0||!side[j])&&s.time>0?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p>'+(open?'<small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[late||j]||0)/60)+' мин</small>':'')+'</div></article>'
+  p('Эпизоды','<p>Выбери эпизод, чтобы осмотреть место и пролистать цели. Просмотр не меняет ход игры.</p><div class="episodes">'+names.map((n,j)=>{
+   const list=groups[j],count=list.filter(([flag])=>s.flags[flag]).length,locked=!unlocked(j,s)
+   const id=(list.find(([key])=>!s.flags[key])||list[0])[0]
+   return '<button data-go="spot-'+id+'" class="episode '+(locked?'locked':'')+'"><div class="pic" style="background-position:'+(j%4*100/3)+'% '+Math.floor(j/4)*25+'%"><span>'+icon('play')+'Смотреть</span></div><div class="body"><span class="badge">'+pad(j+1)+'　'+(count===list.length?'Пройден':locked?'Закрыт':count?'В процессе':'Доступен')+'</span><strong>'+n+'</strong><p>'+scenes[j]+'</p><small>'+Math.round(count/list.length*100)+'%　 Цели '+count+' / '+list.length+'　 '+Math.floor((s.times[lateEpisodes[j]?goalChapter(goals.findIndex(g=>g[0]===list[0][0])):j]||0)/60)+' мин</small></div></button>'
   }).join('')+'</div>',true)
  }
  if(k==='journal'||k==='achieve'){
-  let list=k==='journal'?goals.slice(boundaries[Math.min(i,4)],boundaries[Math.min(i+1,5)]):goals
+  let list=k==='journal'?goals.slice(boundaries[i],boundaries[i+1]):goals
   let txt=k==='journal'?'<span class="badge">'+chapterName(i)+'</span><p>'+(h<0?'Маршрут завершён. Можно продолжать исследовать мир.':goals[h][2])+'</p>':''
-  txt+=list.map(([key,label])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+'</div>').join('')
-  txt+='<h3>Побочные эпизоды</h3>'+Object.entries(side).map(([j,list])=>'<div class="entry"><b></b><em>'+names[j]+'</em></div>'+list.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')).join('')
-  if(s.flags.strip||i>=4)txt+='<h3>На аэродроме</h3>'+extra.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
-  txt+='<h3>Природа острова</h3>'+nature.map(([key,label,hint])=>'<div class="entry '+(s.flags[key]?'done':'')+'"><b>'+(s.flags[key]?'✓':'◇')+'</b>'+label+(k==='journal'&&!s.flags[key]?'<small>'+hint+'</small>':'')+'</div>').join('')
+  const rows=arr=>arr.map(g=>card(g,s,k==='journal'&&arr!==list)).join('')
+  txt+=rows(list)
+  txt+='<h3>Побочные эпизоды</h3>'+Object.entries(side).map(([j,arr])=>'<div class="entry"><em>'+names[j]+'</em></div>'+rows(arr)).join('')
+  if(s.flags.strip||i>=4||k==='achieve')txt+='<h3>На аэродроме</h3>'+rows(extra)
+  txt+='<h3>Природа острова</h3>'+rows(nature)
   if(k==='journal'&&(s.flags.aurora||s.flags.seat||s.flags.strip)){
    const f=s.flags
    txt+='<h3>Аврора S-2</h3>'+line('Детали',[f.battery,f.altimeter,f.wingtip].filter(Boolean).length+' / 3')+line('Правое крыло',f.repair?'Восстановлено':f.aurora?'Повреждено':'Не осмотрено')+line('Приборная панель',f.repair?'Есть питание':'Отключена')+line('Двигатель',f.engine?'Проверен':'Не проверен')+line('Завалы на полосе',[f.clear0,f.clear1,f.clear2].filter(Boolean).length+' / 3 убрано')
   }
-  if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.keys(pages).filter(q=>s.flags[q]).map(q=>'<p>'+pages[q]+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
+  if(k==='journal')txt+='<h3>Полевые записи</h3>'+Object.entries({...sidePages,...pages}).filter(([q])=>s.flags[q.replace('sign_','sign:')]).map(([,text])=>'<p>'+text+'</p>').join('')+(!s.time?'<p>Первые записи появятся после пробуждения.</p>':'')
   p(k==='journal'?'Дневник':'Достижения',txt)
  }
  if(k==='hero'){
@@ -253,7 +388,7 @@ function open(k){
  if(k==='health')p('Самочувствие',[['Здоровье',s.health],['Сытость',s.food],['Вода',s.water],['Запас сил',s.stamina]].map(([n,v])=>line(n,Math.ceil(v)+' / 100')).join('')+'<p>Еда и вода заканчиваются быстрее во время бега. Сон восстанавливает здоровье.</p>')
  if(k==='skills')p('Навыки',[['Поиск воды','water'],['Собирательство','food'],['Устройство укрытия','shelter'],['Готовка','cook'],['Осмотр самолёта','aurora'],['Ремонт планера','repair']].map(([n,v])=>line(n,s.flags[v]?'Освоено':'Не освоено')).join('')+[['Рыбалка','caught:fishing'],['Охота','caught:game']].map(([n,v])=>{const c=s.flags[v]||0;return line(n,(!c?'Новичок':c<5?'Ученик':c<15?'Умелый':'Мастер')+' · '+c)}).join('')+line('Наблюдение за природой',species.filter(([t])=>s.flags['seen:'+t]).length+' / '+species.length+' видов')+'<p>Каждая пойманная рыба и добыча повышают шанс на успех.</p>')
  if(k==='atlas')p('Атлас природы','<p>Виды, которые ты встретил на острове. Подходи пригнувшись, так звери подпускают ближе.</p>'+species.map(([t,n,d])=>{const seen=s.flags['seen:'+t],c=s.flags['caught:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не встречен')+(seen?'<small>'+d+(c?' Добыто: '+c+'.':'')+'</small>':'')+'</div>'}).join('')+'<h3>Растения</h3>'+flora.map(([t,n,d])=>{const seen=s.flags['flora:'+t];return '<div class="entry '+(seen?'done':'')+'"><b>'+(seen?'✓':'?')+'</b>'+(seen?n:'Ещё не описано')+(seen?'<small>'+d+'</small>':'')+'</div>'}).join(''),true)
- if(k==='controls')p('Управление',[['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Закрылки · взгляд по курсу','X · F'],['Скорость воздушная / путевая','IAS / GS'],['Высота над поверхностью · вертикальная скорость','РВ · V/S'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc'],['Геймпад: ходьба · обзор','Левый · правый стик'],['Геймпад: прыжок · присесть · действие','A · B · X'],['Геймпад: вид · ветка в рюкзак · лук','Y · LB · RB'],['Геймпад: бросок или выстрел · прицел','RT · LT'],['Геймпад в кабине: газ + · газ −','RT · LT'],['Закрылки · руль направления','B · крестовина ← →'],['Геймпад: бег · дневник · пауза','Нажать левый стик · Back · Start'],['Геймпад: фонарь · положить · укрытие · R','Крестовина ↑ ↓ ← →']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене. На сенсорном экране в кабине появляются кнопки «Газ +», «Газ −» и «Тормоз».</p>')
+ if(k==='controls')p('Управление',[['Показать цель в мире','I · нажать на цель'],['Листать цели · назад','← → · Esc'],['Ходьба и обзор','WASD · мышь / стрелки'],['Бег · прыжок · присесть','Shift · Пробел · Ctrl'],['В воде: всплыть · нырнуть','Пробел · X или Ctrl'],['Действие · взять предмет','E'],['Собрать ветку в рюкзак','F'],['Запуск S-2 · выйти из кресла','E · F'],['Повторить проверку двигателя','R'],['Полёт: газ · руль на земле','W/S · A/D'],['Полёт: нос вниз / вверх · крен','↑ ↓ · ← →'],['Полёт: тормоз · вид · заглушить','Пробел · V · E'],['Закрылки · взгляд по курсу','X · F'],['Скорость воздушная / путевая','IAS / GS'],['Высота над поверхностью · вертикальная скорость','РВ · V/S'],['Бросить · положить','ЛКМ или Q · G'],['Приблизить взгляд','ПКМ / Z'],['Вращение · расстояние','R · колесо мыши'],['Рюкзак · укрытие','Tab · B'],['Дневник · карта · эпизоды','J · M · P'],['Атлас природы','N'],['Лук: достать · убрать','T'],['Лук: натянуть · выстрелить','Зажать ЛКМ · отпустить'],['Удочка: закинуть · подсечь','E у воды'],['Велосипед: сесть · слезть · звонок','E · E · R'],['Велосипед: педали · тормоз · руль','W · S · A/D или мышь'],['Фонарь · здоровье · навыки','L · H · K'],['Вид от первого / третьего лица','V'],['Скрыть интерфейс · снимок','U · C'],['Показать FPS · пауза','F3 · Esc'],['Геймпад: ходьба · обзор','Левый · правый стик'],['Геймпад: прыжок · присесть · действие','A · B · X'],['Геймпад: вид · ветка в рюкзак · лук','Y · LB · RB'],['Геймпад: бросок или выстрел · прицел','RT · LT'],['Геймпад в кабине: газ + · газ −','RT · LT'],['Закрылки · руль направления','B · крестовина ← →'],['Геймпад: бег · дневник · пауза','Нажать левый стик · Back · Start'],['Геймпад: фонарь · положить · укрытие · R','Крестовина ↑ ↓ ← →']].map(([a,b])=>line(a,b)).join('')+'<p>Если захват мыши недоступен, зажми левую кнопку и веди по сцене. На сенсорном экране в кабине появляются кнопки «Газ +», «Газ −» и «Тормоз».</p>')
  if(k==='settings'){
   const select=(label,id,list,values)=>'<label class="option">'+label+'<select data-opt="'+id+'">'+list.map((l,i)=>'<option value="'+values[i]+'" '+(opts[id]===values[i]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'
   const range=(label,id,max)=>'<label class="option">'+label+'<input data-opt="'+id+'" type="range" min="'+(id==='volume'?0:.25)+'" max="'+max+'" step=".05" value="'+opts[id]+'"></label>'
@@ -315,6 +450,7 @@ content.oninput=e=>{
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest('[data-go]')?.dataset.go;if(!k||loading)return
+ if(k.startsWith('spot-'))return showMission(k.slice(5))
  if(k==='home')return front()
  if(k.startsWith('fly-'))return train(k.slice(4))
  if(k==='reload')return location.reload()
@@ -329,7 +465,7 @@ document.addEventListener('click',e=>{
  }
  if(k==='heroF'||k==='heroM'){
   const h=k==='heroF'?'f':'m'
-  if(heroWait){const [d,n]=heroWait;heroWait=null;return begin({...d,hero:h},n)}
+  if(heroWait){const [d,n]=heroWait;heroWait=null;return begin({...d,hero:h},n,pending)}
   if(started){game.setHero(h);open('hero');return}
   return
  }
@@ -408,6 +544,13 @@ world.onwheel=e=>{if(active)game.wheel(e.deltaY)}
 window.onkeydown=e=>{
  if(e.metaKey||e.altKey||loading||e.repeat)return
  const key=e.code
+ if(shot){
+  if(key==='Escape'||key==='KeyI')leaveShot()
+  else if(key==='ArrowLeft'||key==='ArrowRight')choose(shot.i+(key==='ArrowRight'?1:-1))
+  else if(key==='Space'&&e.target===document.body)leaveShot('go')
+  else return
+  e.preventDefault();return
+ }
  if(playingIntro){if(['Escape','Space','Enter'].includes(key)){e.preventDefault();skip()}return}
  if(!gallery.hidden){
   if(key==='Escape')front()
@@ -425,6 +568,7 @@ window.onkeydown=e=>{
   return
  }
  e.preventDefault()
+ if(key==='KeyI')return $('goal').click()
  if(key==='Escape')return pause()
  if(tabs[key]&&!game.training)return pause(tabs[key])
  if(key==='F3')$('debug').hidden=!$('debug').hidden
@@ -434,7 +578,7 @@ window.onkeydown=e=>{
  if(key==='KeyV'&&!game.training)prefs(opts)
 }
 window.onkeyup=e=>{if(active)game.key(e.code,false)}
-window.onresize=()=>game?.refresh()
+window.onresize=()=>{game?.refresh();if(shot)drawShot(performance.now())}
 window.onblur=()=>{if(active&&!playingIntro)pause()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!playingIntro)pause()})
 window.onpagehide=()=>{if(active)game.save()}
@@ -453,7 +597,8 @@ window.onpagehide=()=>{if(active)game.save()}
   const down=g.buttons.map(b=>b.pressed||b.value>.5)
   const press=i=>down[i]&&!was[i],lift=i=>!down[i]&&was[i]
   if(!active){
-   if(!gallery.hidden){if(press(1)||press(9))window.onkeydown(fake('Escape'));if(press(14))window.onkeydown(fake('ArrowLeft'));if(press(15))window.onkeydown(fake('ArrowRight'))}
+   if(shot){if(press(1)||press(9))leaveShot();else if(press(0))leaveShot('go');else if(press(14))choose(shot.i-1);else if(press(15))choose(shot.i+1)}
+   else if(!gallery.hidden){if(press(1)||press(9))window.onkeydown(fake('Escape'));if(press(14))window.onkeydown(fake('ArrowLeft'));if(press(15))window.onkeydown(fake('ArrowRight'))}
    else if(tab){if(press(1)||press(9))window.onkeydown(fake('Escape'))}
    else{
     if(press(12))window.onkeydown(fake('ArrowUp'));if(press(13))window.onkeydown(fake('ArrowDown'))
