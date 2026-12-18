@@ -600,7 +600,9 @@ export function world(tex,progress){
  const sprout=(mat,x,y,z,w,h,a,col,tilt=0)=>{
   const dx=cos(a)*w/2,dz=sin(a)*w/2
   const ex=-sin(a)*tilt,ez=cos(a)*tilt
-  face(mat,[x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx+ex,y+h,z+dz+ez],[x-dx+ex,y+h,z-dz+ez],[mul(col,.5),mul(col,.5),col,col],1,1,[.05,1,.1])
+  // Darker at the foot for shade, but less so on distant pines, whose bare trunks would turn black.
+  const k=/^pine/.test(mat)?.84:.5
+  face(mat,[x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx+ex,y+h,z+dz+ez],[x-dx+ex,y+h,z-dz+ez],[mul(col,k),mul(col,k),col,col],1,1,[.05,1,.1])
  }
  // The foot of an old pine: the trunk swells into low buttresses that run out and sink into the
  // soil, with a few surface roots beyond them. Shaped from the position alone, so the random

@@ -190,22 +190,22 @@ def roe_deer():
     s.bone('neck', (0, .95, -.46), 'chest'); s.bone('head', (0, 1.22, -.66), 'neck'); s.bone('tail', (0, .93, .58), 'root')
     for sd, n in ((1, 'L'), (-1, 'R')):
         x = .1 * sd
-        s.bone('ear.' + n, (.045 * sd, 1.32, -.66), 'head')
+        s.bone('ear.' + n, (.05 * sd, 1.33, -.655), 'head')
         s.bone('arm.' + n, (x, .84, -.4), 'chest'); s.bone('fore.' + n, (x, .53, -.37), 'arm.' + n)
         s.bone('cannon.' + n, (x, .3, -.38), 'fore.' + n); s.bone('hoof.' + n, (x, .065, -.39), 'cannon.' + n)
         s.bone('thigh.' + n, (x, .88, .42), 'root'); s.bone('shank.' + n, (x, .57, .32), 'thigh.' + n)
         s.bone('hock.' + n, (x, .37, .5), 'shank.' + n); s.bone('hind.' + n, (x, .065, .47), 'hock.' + n)
-    # body
-    s.ell((0, .885, .42), (.12, .135, .17), 'root'); s.ell((0, .84, .06), (.14, .15, .3), 'spine')
-    s.ell((0, .815, -.29), (.13, .17, .19), 'chest'); s.ell((0, .9, -.34), (.08, .06, .14), 'chest')
-    s.ell((0, .76, -.08), (.11, .1, .22), 'spine')
+    # body: a deep chest and belly, so the deer stands on its legs rather than on stilts
+    s.ell((0, .87, .42), (.125, .165, .18), 'root'); s.ell((0, .8, .06), (.15, .21, .31), 'spine')
+    s.ell((0, .77, -.28), (.14, .23, .2), 'chest'); s.ell((0, .9, -.34), (.08, .06, .14), 'chest')
+    s.ell((0, .68, -.06), (.12, .12, .24), 'spine')
     for sd in (1, -1):
         s.ell((.07 * sd, .83, .42), (.075, .16, .13), 'thigh.' + ('L' if sd > 0 else 'R'))
         s.ell((.075 * sd, .8, -.37), (.06, .14, .09), 'arm.' + ('L' if sd > 0 else 'R'))
     # neck and head
-    s.cone((0, .92, -.4), (0, 1.17, -.63), .095, .05, 'neck'); s.cone((0, .84, -.44), (0, 1.12, -.67), .06, .042, 'neck')
-    s.ell((0, 1.265, -.685), (.058, .062, .078), 'head'); s.cone((0, 1.255, -.73), (0, 1.195, -.855), .047, .026, 'head')
-    s.ell((0, 1.205, -.76), (.036, .03, .075), 'head'); s.ell((0, 1.29, -.66), (.045, .035, .05), 'head')
+    s.cone((0, .92, -.4), (0, 1.17, -.63), .115, .058, 'neck'); s.cone((0, .82, -.44), (0, 1.1, -.67), .085, .05, 'neck')
+    s.ell((0, 1.265, -.685), (.068, .072, .088), 'head'); s.cone((0, 1.255, -.73), (0, 1.19, -.865), .053, .03, 'head')
+    s.ell((0, 1.2, -.765), (.041, .035, .08), 'head'); s.ell((0, 1.295, -.66), (.052, .04, .056), 'head')
     s.cone((0, .93, .56), (0, .9, .62), .03, .018, 'tail')
     # legs
     for sd, n in ((1, 'L'), (-1, 'R')):
@@ -221,13 +221,13 @@ def roe_deer():
     def ears(V):
         out = []
         for sd, n in ((1, 'L'), (-1, 'R')):
-            base = np.array((.042 * sd, 1.315, -.655)); tip = base + (.075 * sd, .1, .03)
+            base = np.array((.048 * sd, 1.325, -.65)); tip = base + (.088 * sd, .13, .035)
             ax = (tip - base); w = np.cross(ax, (0, 0, 1)); w /= np.linalg.norm(w)
-            ol = [base + ax * t + w * math.sin(math.pi * min(1, t * 1.1)) * .03 * (1 - .3 * t) * c + (0, 0, -.012 * math.sin(math.pi * t)) for c in (1, -1) for t in (np.linspace(0, 1, 9) if c > 0 else np.linspace(1, 0, 9))]
+            ol = [base + ax * t + w * math.sin(math.pi * min(1, t * 1.1)) * .039 * (1 - .3 * t) * c + (0, 0, -.012 * math.sin(math.pi * t)) for c in (1, -1) for t in (np.linspace(0, 1, 9) if c > 0 else np.linspace(1, 0, 9))]
             out.append((ol, 'ear.' + n))
         return out
     s.ears = ears(None)
-    s.eyes = [((.044, 1.288, -.738), .0135), ((-.044, 1.288, -.738), .0135)]
+    s.eyes = [((.052, 1.29, -.742), .015), ((-.052, 1.29, -.742), .015)]
     s.h = .011; s.k = .028
 
     def coat(P, N):

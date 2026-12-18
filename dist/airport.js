@@ -327,20 +327,21 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
    }
    for(const z of [9,12,15,18])plain(0,5.05,z,3.4,.04,.08,0x3e4245)
    plain(0,5.06,13.5,.1,.02,10.4,0xe6e1d0)
-   // Containers: closed ones strapped, one open with luggage spilling out.
+   // Containers: ribbed aluminium, closed ones strapped, one open with luggage spilling out.
    const alu=0xb7bcbf
    for(const [x,z] of [[-1,9],[-1,10.65],[-1,17.85],[1,9],[1,17.85]]){
-    plain(x,F+.8,z,1.5,1.6,1.5,alu,true)
+    box(x,F+.8,z,1.5,1.6,1.5,alu,'tin',true)
     for(const y of [.35,.8,1.25])for(const s of [-1,1])plain(x,F+y,z+s*.76,1.42,.035,.012,0x34383a)
     plain(x,F+1.45,z-.765,.5,.14,.01,0xd8c36a)
    }
    const ox=-1,oz=16.2
-   plain(ox,F+.8,oz+.73,1.5,1.6,.04,alu,true)
-   for(const s of [-1,1])plain(ox+s*.73,F+.8,oz,.04,1.6,1.5,alu,true)
-   plain(ox,F+1.58,oz,1.5,.04,1.5,alu,true)
+   box(ox,F+.8,oz+.73,1.5,1.6,.04,alu,'tin',true)
+   for(const s of [-1,1])box(ox+s*.73,F+.8,oz,.04,1.6,1.5,alu,'tin',true)
+   box(ox,F+1.58,oz,1.5,.04,1.5,alu,'tin',true)
    plain(ox+.4,F+.03,oz-.9,.06,.03,.8,0x2d2f30)
    for(const [x,y,z,w,h,d,c] of [[-1.3,.22,16.4,.5,.44,.7,0x2b3f5c],[-.75,.2,16.5,.45,.4,.66,0x5a2e2a],[-1.2,.62,16.5,.48,.36,.62,0x3c3e40],[-.8,.15,15.1,.62,.3,.45,0x7a5c34],[-.2,.13,14.7,.55,.26,.4,0x2e4a3c],[-1.25,.12,14.9,.42,.24,.6,0x6b6f72]]){
-    plain(x,F+y,z,w,h,d,c)
+    // Soft bags in woven fabric, each with a dark carry handle on top.
+    box(x,F+y,z,w,h,d,c,'cloth')
     plain(x,F+y+h/2+.02,z,.16,.03,.05,0x1e1f20)
    }
    prop('Технический журнал',1.05,F+1.64,9.5,'logbook')
