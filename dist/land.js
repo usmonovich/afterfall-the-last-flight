@@ -854,32 +854,6 @@ export function world(tex,progress){
   const it={name:'',type:'beast',r:.2,root:V(),pos:V(),rot:0,tilt:0,roll:0,vel:V(),map,asleep:true,active:false,creature:true,...extra}
   items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
  }
- // Render-only interaction props. They never enter the inventory or the collision grid.
- const gestures={}
- gestures.cup=piece(()=>{
-  beam([0,-.08,0],[0,.071,0],.082,0xeee5cc,'white',16,.091)
-  beam([0,.071,0],[0,.075,0],.092,0x304646,'white',16)
-  beam([0,.075,0],[0,.076,0],.082,0x6099a3,'white',16)
-  for(let i=0;i<9;i++){
-   const p=k=>[.079+.056*sin(k*Math.PI/9),.048*cos(k*Math.PI/9),0]
-   rod(p(i),p(i+1),.008,0xefe7cb)
-  }
- })
- gestures.fruit=piece(()=>{
-  rod([-.09,-.045,0],[.083,.038,0],.004,0x56672c)
-  for(let j=0;j<9;j++){
-   const x=j*.016-.07,y=.036*sin(j*2.5),z=.027*cos(j*2.5)
-   stone(x,y,z,.027,.029,.027,j%3?0xb1242b:0x8e0e19,'white')
-   stone(x,y+.026,z,.008,.006,.008,0x5f5221,'white')
-  }
-  for(const s of [-1,1])leaf([.04,0,0],[.12,.035,s*.013],[.064,.076,s*.027],0x638338)
- })
- gestures.board=piece(()=>{
-  box(0,0,0,2.28,.17,.82,[.98,.76,.63],'wood')
-  for(const s of [-1,1])plain(s*.75,.13,0,.18,.11,.82,0xc09549)
- })
- gestures.rubble=Array.from({length:8},(_,i)=>piece(()=>stone(0,0,0,.43,.18+.09*(i%3),.4,[1,.95,.87])))
-
  const shade=(back,belly,line,patch)=>p=>p[1]>line?back:patch&&patch(p)||blend(back,belly,clamp((line-p[1])*12))
  function animal(name,type,x,z,y=terrain(x,z)){
   const limbs=[],L=(off,build,extra)=>{const it=piece(build,{name});limbs.push({it,off,...extra});return it}
@@ -1123,7 +1097,6 @@ export function world(tex,progress){
   if(h>0)beam(at(min(1,w1)),at(min(1,(.09-y)/(h-y))),.178,[.6,.6,.52],'wood',9,.172)
  }
  prop('Ящик',6.1,terrain(6.1,-40.8)+.09,-40.8,'case')
- prop('Мяч',1.71,.156,2.34,'ball',0xf28b40)
  prop('Удочка',.9,terrain(.9,-6.6)+.03,-6.6,'rod');prop('Поплавок',0,-.4,0,'float')
  for(let i=0;i<8;i++)prop('Стрела',0,-.4,0,'arrow');prop('Лук',0,-.4,0,'bow')
  mainland()
@@ -1148,7 +1121,7 @@ export function world(tex,progress){
   for(let z=-320;z<520;z+=10)for(let x=2360;x<3260;x+=10){
    const pts=[[x,z+10],[x+10,z+10],[x+10,z],[x,z]],sand=x<coastX(z)+26
    if(x+10<coastX(z)-60||x+10<coastX(z+10)-60)continue
-   const col=pts.map(([a,b])=>sand?white:mul(blend([1.18,1.12,.94],[.74,1,.52],clamp(.75+.35*sin(a*.05+b*.031)*cos(b*.07))),1+.06*sin(a*.3+b*.2)))
+   const col=pts.map(([a,b])=>sand?white:mul(blend([1.02,.96,.8],[.6,.75,.45],clamp(.7+.35*sin(a*.05+b*.031)*cos(b*.07))),1+.08*sin(a*.3+b*.2)))
    const g=face(sand?'sand':'soil',...pts.map(([a,b])=>at(a,b)),col,2.5,2.5,[0,1,0])
    for(let i=g.uv.length-12;i<g.uv.length;i+=2){g.uv[i]+=x/4;g.uv[i+1]+=z/4}
   }
@@ -1190,26 +1163,45 @@ export function world(tex,progress){
   box(T0.x,Y+1.3,T0.z-2.8,1.6,2.6,.15,[.35,.3,.26],'wood')
   // Hangar: steel frame, corrugated walls, an open door to the south. Inside, crates and a work bench.
   const H=MAIN.hangar,hx0=H.x-H.w/2,hx1=H.x+H.w/2,hz0=H.z-H.d/2,hz1=H.z+H.d/2,wall=[.82,.86,.86]
-  box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'white',true)
-  for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'white',true)
+  box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'tin',true)
+  for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'tin',true)
+  // Steel columns at the corners and along the sides, rust streaks where the paint has gone.
+  for(const x of [hx0+.25,hx1-.25])for(let z=hz0;z<=hz1+.01;z+=H.d/4)box(x,Y+H.h/2,z,.35,H.h,.35,[.7,.66,.6],'rust')
   for(let i=1;i<H.w/4;i++)for(const z of [hz1-.17,hz1+.17])plain(hx0+i*4,Y+H.h/2,z,.12,H.h,.04,[.62,.66,.66])
   const ry=Y+H.h+.05;face('roof',[hx0,ry,hz1],[hx1,ry,hz1],[hx1,ry,hz0],[hx0,ry,hz0],[1.1,1.1,1.1],H.w/4,H.d/4,[0,1,0]);face('roof',[hx0,ry,hz0],[hx1,ry,hz0],[hx1,ry,hz1],[hx0,ry,hz1],[.7,.7,.7],H.w/4,H.d/4,[0,-1,0])
-  box(H.x,Y+H.h-1,hz0,H.w,2,.3,wall,'white',true)
-  for(const x of [hx0+3,hx1-3])box(x,Y+(H.h-2)/2,hz0-.2,6,H.h-2,.25,[.72,.76,.76],'white',true)
+  box(H.x,Y+H.h-1,hz0,H.w,2,.3,wall,'tin',true)
+  for(const x of [hx0+3,hx1-3])box(x,Y+(H.h-2)/2,hz0-.2,6,H.h-2,.25,[.86,.9,.9],'tin',true)
   for(let i=0;i<6;i++)plain(hx0+5+i*6,Y+H.h-.4,H.z,.3,.4,H.d-1,[.45,.47,.48])
   for(let i=0;i<3;i++)box(hx1-4-i*1.6,Y+.6,hz1-2.5,1.4,1.2,1.4,[.58,.48,.34],'wood',true)
-  box(hx0+5,Y+.45,hz1-1.4,4,.9,1.1,[.6,.62,.64],'white',true)
+  box(hx0+5,Y+.45,hz1-1.4,4,.9,1.1,[.78,.8,.82],'tin',true)
   face('МАЯК',[H.x+4,Y+H.h-2,hz0-.17],[H.x-4,Y+H.h-2,hz0-.17],[H.x-4,Y+H.h,hz0-.17],[H.x+4,Y+H.h,hz0-.17])
   // The camp: canvas tents round a fire ring, a table, a flag pole, a fuel truck by the apron.
   const C=MAIN.camp
   const tent=(x,z,a,col)=>{
-   const w=2.2,l=3.4,ht=2,dx=cos(a),dz=sin(a),P=(u,v,y)=>[x+dx*u-dz*v,Y+y,z+dz*u+dx*v]
-   for(const e of [-1,1]){face('wood',P(-l/2,e*w,0),P(l/2,e*w,0),P(l/2,0,ht),P(-l/2,0,ht),col);face('wood',P(l/2,e*w,0),P(-l/2,e*w,0),P(-l/2,0,ht),P(l/2,0,ht),col)}
-   face('wood',P(-l/2,-w,0),P(-l/2,w,0),P(-l/2,0,ht),null,mul(col,.85));face('wood',P(-l/2,w,0),P(-l/2,-w,0),P(-l/2,0,ht),null,mul(col,.85))
+   // A ridge tent in weathered canvas: two sloping sides and closed back, an open front flap,
+   // a ridge pole on two uprights, and guy lines out to pegs at each corner.
+   const w=2.2,l=3.4,ht=2,dx=cos(a),dz=sin(a),P=(u,v,y)=>[x+dx*u-dz*v,Y+y,z+dz*u+dx*v],k=1.6
+   for(const e of [-1,1]){
+    const n=[-dz*e*ht,w,dx*e*ht],m=Math.hypot(...n),nn=n.map(q=>q/m),ni=nn.map(q=>-q)
+    face('cloth',P(-l/2,e*w,0),P(l/2,e*w,0),P(l/2,0,ht),P(-l/2,0,ht),col,l*k,3*k,[nn,nn,nn,nn])
+    face('cloth',P(l/2,e*w,0),P(-l/2,e*w,0),P(-l/2,0,ht),P(l/2,0,ht),mul(col,.8),l*k,3*k,[ni,ni,ni,ni])
+   }
+   const back=mul(col,.9)
+   face('cloth',P(-l/2,-w,0),P(-l/2,w,0),P(-l/2,0,ht),null,back,w*2*k,ht*k);face('cloth',P(-l/2,w,0),P(-l/2,-w,0),P(-l/2,0,ht),null,back,w*2*k,ht*k)
+   // Front: one flap tied back, the other half closed, so the dark inside shows.
+   face('cloth',P(l/2,-w,0),P(l/2,0,0),P(l/2,0,ht),null,back,w*k,ht*k);face('cloth',P(l/2,0,0),P(l/2,-w,0),P(l/2,0,ht),null,back,w*k,ht*k)
+   face('white',P(l/2-.05,w*.96,.02),P(l/2-.05,0,.02),P(l/2-.05,0,ht*.97),null,[.07,.07,.06])
+   face('cloth',P(l/2,w,0),P(l/2+.35,w*.55,.05),P(l/2,0,ht),null,mul(col,.85),w*k,ht*k);face('cloth',P(l/2+.35,w*.55,.05),P(l/2,w,0),P(l/2,0,ht),null,mul(col,.85),w*k,ht*k)
+   for(const u of [-l/2-.02,l/2+.02])beam(P(u,0,0),P(u,0,ht+.08),.025,[.55,.45,.33],'wood',5)
+   beam(P(-l/2-.05,0,ht+.02),P(l/2+.05,0,ht+.02),.022,[.55,.45,.33],'wood',5)
+   for(const u of [-1,1])for(const e of [-1,1]){
+    const peg=P(u*(l/2+.6),e*(w+.7),0);rod(P(u*l/2,e*w*.55,ht*.45),peg,.005,[.8,.76,.66]);plain(peg[0],Y+.06,peg[2],.04,.14,.04,0x5a4a36)
+   }
+   for(const u of [-1,1])rod(P(u*(l/2+.02),0,ht+.06),P(u*(l/2+1.4),0,0),.005,[.8,.76,.66])
    collide(x,Y+1,z,3.6,2,3.6)
   }
   for(const p of survivors)collide(p.x,Y+.9,p.z,.6,1.8,.6)
-  tent(C.x-10,C.z+7,.3,[.62,.62,.44]);tent(C.x+1,C.z+11,-.1,[.55,.6,.48]);tent(C.x+11,C.z+6,-.5,[.66,.6,.46])
+  tent(C.x-10,C.z+7,.3,[.95,.92,.72]);tent(C.x+1,C.z+11,-.1,[.78,.82,.64]);tent(C.x+11,C.z+6,-.5,[1,.94,.76])
   for(let j=0;j<10;j++){const a=j*TAU/10;stone(C.x+cos(a)*.95,Y+.12,C.z+sin(a)*.95,.22,.16,.2,[.62,.6,.56])}
   for(let j=0;j<4;j++){const a=j*1.6;beam([C.x+cos(a)*.6,Y+.1,C.z+sin(a)*.6],[C.x-cos(a)*.15,Y+.35,C.z-sin(a)*.15],.07,[.3,.22,.16],'log',5)}
   plain(C.x,Y+.3,C.z,.5,.28,.5,[2.8,1.35,.35]);plain(C.x,Y+.55,C.z,.28,.3,.28,[3,1.8,.6])
@@ -1218,8 +1210,14 @@ export function world(tex,progress){
   rod([C.x+6,Y,C.z-6],[C.x+6,Y+8,C.z-6],.06,[.75,.75,.75]);face('white',[C.x+6,Y+7.9,C.z-6],[C.x+8.4,Y+7.8,C.z-6.3],[C.x+8.4,Y+6.4,C.z-6.3],[C.x+6,Y+6.5,C.z-6],[.9,.4,.16]);face('white',[C.x+8.4,Y+7.8,C.z-6.3],[C.x+6,Y+7.9,C.z-6],[C.x+6,Y+6.5,C.z-6],[C.x+8.4,Y+6.4,C.z-6.3],[.9,.4,.16])
   // Fuel truck: cab and tank.
   const fx=2760,fz=160
-  box(fx,Y+1.2,fz,2.4,1.9,6.5,[.78,.78,.75],'white',true);box(fx,Y+1.35,fz-4.4,2.4,2.2,2.2,[.85,.34,.13],'white',true)
-  box(fx,Y+1.95,fz-5.3,2.1,.9,.1,[.25,.3,.33],'white')
+  // Tank in dull aluminium with ribs, chassis and bumper in black, cab in faded orange paint.
+  box(fx,Y+1.35,fz,2.3,1.75,6.4,[.84,.86,.84],'paint',true);for(const dz of [-2.6,-.9,.8,2.5])box(fx,Y+1.35,fz+dz,2.36,1.81,.12,[.66,.68,.67],'paint')
+  box(fx,Y+2.27,fz,.5,.08,5.6,[.3,.3,.3],'rust');for(const dz of [-2,1.8])beam([fx,Y+2.23,fz+dz],[fx,Y+2.42,fz+dz],.28,[.6,.62,.6],'paint',10)
+  for(let y=.6;y<2.2;y+=.32)box(fx+1.2,Y+y,fz+3.1,.04,.04,.5,[.3,.3,.3],'rust')
+  box(fx,Y+.48,fz-1,1.9,.3,9,[.16,.16,.16],'rust');box(fx,Y+.55,fz-5.55,2.4,.22,.18,[.2,.2,.2],'rust')
+  box(fx,Y+1.3,fz-4.4,2.4,1.6,2.2,[.85,.38,.16],'paint',true);box(fx,Y+2.4,fz-4.25,2.3,.65,1.9,[.85,.38,.16],'paint')
+  box(fx,Y+2.38,fz-5.21,2.1,.55,.04,[.2,.26,.3],'paint');for(const e of [-1,1])box(fx+e*1.21,Y+2.4,fz-4.3,.03,.5,1.2,[.2,.26,.3],'paint')
+  for(const e of [-1,1])plain(fx+e*.85,Y+1.05,fz-5.52,.3,.18,.04,[2.2,2.1,1.8])
   for(const dz of [-4.2,-.8,2.2])for(const e of [-1,1])beam([fx+e*1.05,Y+.48,fz+dz],[fx+e*1.32,Y+.48,fz+dz],.48,[.12,.12,.13],'white',12)
   // A woodland belt behind the airfield and dunes of grass along the coast, kept clear of the approach.
   for(let j=0;j<1700;j++){
@@ -1262,7 +1260,7 @@ export function world(tex,progress){
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
  for(let i=trees.length-1;i>=0;i--)if(!trees[i][2])trees.splice(i,1)
- return {tex,gestures,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
+ return {tex,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

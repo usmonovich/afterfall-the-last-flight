@@ -29,31 +29,19 @@
  <div class="art"></div><div class="shade"></div><canvas id="dust"></canvas>
  <div class="stack"><div class="logo"><h1>AFTERFALL</h1><div><i></i>THE LAST FLIGHT<i></i></div></div>
  <nav id="nav" aria-label="Главное меню"></nav></div>
- <div class="footer"><button data-go="controls"><svg><use href="#keys"/></svg>Управление</button><span>v0.35.1</span></div>
+ <div class="footer"><button data-go="controls"><svg><use href="#keys"/></svg>Управление</button><span>v0.35.0</span></div>
  <button class="tour" data-go="preview"><b><svg><use href="#play"/></svg></b>Обзор мира</button>
 </section>
 <div id="tools"><button id="sound" title="Звук" aria-label="Звук"></button><button id="expand" title="Полный экран" aria-label="Полный экран"><svg><use href="#full"/></svg></button></div>
 <section id="hud" hidden>
  <div id="avionics"></div><div id="avInfo"><strong id="avName"></strong><span id="avHelp"></span></div>
  <div id="avTouch"><button id="viewBtn">Вид</button><button id="flapBtn">Закр.</button><button id="leftPedal">Руль ‹</button><button id="rightPedal">Руль ›</button></div>
- <div id="compass"></div><button id="goal" title="Осмотреть цель · I"></button><div id="beacon" class="aimPoint" hidden><i></i><span></span></div><div id="stats"></div><div id="air" hidden></div><div id="wet" hidden></div><div id="dot"></div><div id="tip" hidden></div>
+ <div id="compass"></div><div id="goal"></div><div id="stats"></div><div id="air" hidden></div><div id="wet" hidden></div><div id="dot"></div><div id="tip" hidden></div>
  <div id="guide"></div><div id="notice" hidden></div><div id="chapter"></div><div id="debug" hidden></div>
  <div class="hudNav"><button id="atlas" aria-label="Карта"><svg><use href="#map"/></svg></button><button id="pauseBtn" aria-label="Пауза"><svg><use href="#pause"/></svg></button></div>
  <div id="stick"><span></span></div><div id="touch"><button id="pack">F</button><button id="use">E</button><button id="leap"><svg><use href="#jump"/></svg></button><button id="toss">Бросок</button><button id="gasDown">Газ −</button><button id="gasUp">Газ +</button><button id="brake">Тормоз</button></div>
 </section>
-<section id="viewer" hidden aria-label="Осмотр задания">
- <div class="viewTop"><button id="viewBack"></button><div id="viewChapter"></div></div>
- <div id="reticle" class="aimPoint" hidden><i></i></div>
- <div class="viewInfo">
-  <div class="viewCopy" aria-live="polite"><div class="viewCount"><span id="viewPage"></span><div id="viewSteps"></div></div>
-   <h2 id="viewName"></h2><p id="viewHint"></p></div>
-  <div class="viewActions">
-   <button id="viewPrev" aria-label="Предыдущая цель">‹</button><button id="viewNext" aria-label="Следующая цель">›</button>
-   <button id="viewFly" hidden></button><button id="viewGo"></button>
-  </div>
- </div>
-</section>
-<div id="gallery"  hidden><div id="caption"></div><div><button id="prev" aria-label="Назад">‹</button><button id="next" aria-label="Далее">›</button><button data-go="home">В меню</button></div></div>
+<div id="gallery" hidden><div id="caption"></div><div><button id="prev" aria-label="Назад">‹</button><button id="next" aria-label="Далее">›</button><button data-go="home">В меню</button></div></div>
 <div id="loading" hidden><span>AFTERFALL</span><progress value="0" max="100"></progress><p>Загрузка побережья</p></div>
 <div id="film" hidden><p></p><button id="skip">Пропустить <kbd>Пробел</kbd></button></div>
 <div id="dialog" hidden><div class="pane"><button id="back"><svg><use href="#close"/></svg>Назад</button><h2 id="title"></h2><div id="content"></div></div></div>
