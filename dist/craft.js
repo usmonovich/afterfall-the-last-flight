@@ -123,13 +123,24 @@ export const flightDeck=[[-35.4,-34.82,6.14,6.78,6.12,6.86],[-34.74,-34.14,6.1,6
 export function onHull(R,z,y,s,inset=0){const r=ringAt(R,z),w=max(0,r[2]-inset),h=max(.01,r[3]-inset),q=max(-1,min(1,(y-r[1])/h));return [s*w*sqrt(1-q*q),y,z]}
 export const auroraKeys=[[-3.98,1.31,.3,.31],[-3.94,1.29,.41,.47],[-3.21,1.35,.59,.55],[-2.1,1.39,.67,.42],[-1.41,1.59,.77,.92],[.44,1.6,.8,.91],[1.33,1.42,.64,.68],[4.51,1.26,.14,.19],[4.96,1.22,.06,.11]]
 
-function weather(c,W,H,rnd,{streaks=260,belly=.6,soot=0}){
+function weather(c,W,H,rnd,{streaks=260,belly=.6,soot=0,age=0}){
+ // Years outdoors: broad patches where the paint has dulled and chalked, and green-grey algae
+ // in the damp underside and along the lower hull, before the finer streaks go on top.
+ for(let i=0;i<age*70;i++){
+  const x=rnd()*W,y=rnd()*H,rx=80+rnd()*420,ry=20+rnd()*120
+  c.fillStyle=rnd()<.5?`rgba(120,112,96,${.03+rnd()*.06})`:`rgba(250,248,240,${.03+rnd()*.05})`
+  c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill()
+ }
+ for(let i=0;i<age*90;i++){
+  const v=.36+rnd()*.28,x=rnd()*W
+  c.fillStyle=`rgba(86,98,66,${.03+rnd()*.07})`;c.beginPath();c.ellipse(x,v*H,15+rnd()*90,4+rnd()*26,0,0,TAU);c.fill()
+ }
  // Rain streaks under every edge, a dusty belly and darker grime toward the lower sides.
  for(let i=0;i<streaks;i++){
   const x=rnd()*W,side=rnd()<.5,v=side?.12+rnd()*.16:.72+rnd()*.16,y=v*H,len=(.02+rnd()*.07)*H
   const g=c.createLinearGradient(0,y,0,side?y+len:y-len)
-  g.addColorStop(0,`rgba(70,62,50,${.05+rnd()*.07})`);g.addColorStop(1,'rgba(70,62,50,0)')
-  c.fillStyle=g;c.fillRect(x,side?y:y-len,1+rnd()*3,len)
+  g.addColorStop(0,`rgba(70,62,50,${(.05+rnd()*.07)*(1+age)})`);g.addColorStop(1,'rgba(70,62,50,0)')
+  c.fillStyle=g;c.fillRect(x,side?y:y-len,1+rnd()*3*(1+age),len*(1+age*.6))
  }
  const g=c.createLinearGradient(0,0,0,H)
  g.addColorStop(0,'rgba(60,55,45,.05)');g.addColorStop(.32,'rgba(60,55,45,0)');g.addColorStop(.5,`rgba(55,48,38,${.18*belly})`);g.addColorStop(.68,'rgba(60,55,45,0)');g.addColorStop(1,'rgba(60,55,45,.05)')
@@ -195,7 +206,7 @@ export function airlinerLivery(canvas){
    sideText(c,'AF-380',U(27.5),s>0?.2:1-.2,H,40,'bold','#2a2f33',s)
    sideText(c,'THE LAST FLIGHT',U(6),s>0?.122:1-.122,H,24,'bold','#5a6168',s)
   }
-  weather(c,W,H,rnd,{streaks:420,belly:1,soot:60})
+  weather(c,W,H,rnd,{streaks:1100,belly:1.5,soot:220,age:1})
   // Exhaust stain round the tail cone.
   const t=c.createLinearGradient(U(30),0,U(36.35),0);t.addColorStop(0,'rgba(40,36,30,0)');t.addColorStop(1,'rgba(40,36,30,.55)');c.fillStyle=t;c.fillRect(U(30),0,W-U(30),H)
  })

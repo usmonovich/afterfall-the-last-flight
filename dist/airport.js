@@ -159,7 +159,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   set(8,176)
   // Openings in the skin: the forward passenger door on the left, the aft cargo door on the right.
   const hatch=(z,a)=>z>-28.15&&z<-25.85&&a>252*PI/180&&a<297*PI/180||z>12&&z<15&&a>110*PI/180&&a<145*PI/180
-  const sky=[.86,.88,.9],flap=[.7,.72,.74],edge=[.8,.81,.83],under=[.75,.77,.79],navy=[.1,.21,.36]
+  const sky=[.8,.81,.8],flap=[.66,.67,.67],edge=[.76,.76,.76],under=[.68,.69,.68],navy=[.13,.21,.31]
   // Smooth painted hull: the livery carries the windows, doors, cheatline and titles.
   hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:hatch})
   hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'white',col:[.82,.8,.74],inset:.05,cut:hatch})
@@ -174,7 +174,8 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   for(let s of [-1,1]){
    for(let k=0;k<2;k++)for(let j=0;j<65;j++){
     if(j%16===0||j%4)continue
-    box(s*(k?2.91:3.58)-s*.055,(k?8.85:6.43)-.78,-25+j*.69,.063,1.14,.17,[.82,.64,.45],'rust')
+    // Faint rust runs under some window frames, a shade darker than the paint, not orange bars.
+    box(s*(k?2.91:3.58)-s*.065,(k?8.85:6.43)-.6,-25+j*.69,.04,.75,.08,[.6,.52,.44],'rust')
    }
    const sec=(x,y,z,c,t)=>({o:[s*x,y,z],c,t})
    foil(face,pt,[sec(2.72,4,-10,19,1.35),sec(13.5,4.65,-5,12.4,.98),sec(26,5.98,3.56,7,.57),sec(39.9,8.46,13.8,2.25,.15)],{col:wingCol})
