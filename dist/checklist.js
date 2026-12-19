@@ -47,7 +47,7 @@ export function checklist(kind,state,click){
   if(job.done)return
   const j=job
   j.signal=Math.max(0,j.signal-dt)
-  if(dx||dy)move(dx*.285*dt,dy*.285*dt)
+  if(dx||dy){const stride=.285*Math.min(.14,dt);move(dx*stride,dy*stride)}
   j.active=j.holding&&j.ready&&!j.locked
   if(j.active){j.x=j.tx;j.y=j.ty}
   if(j.code==='pour'){

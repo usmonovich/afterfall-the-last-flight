@@ -162,7 +162,7 @@ export function renderer(land,host,settings){
   G.w=max(1,Math.floor(innerWidth*scale*ratio));G.h=max(1,Math.floor(innerHeight*scale*ratio))
  }
  function update(){
-  ratio=1;dimensions()
+  ratio=1;G.limited=false;dimensions()
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   const overlayScale=cpu?min(1,760/innerWidth,620/innerHeight):1
   fx.width=Math.ceil(innerWidth*overlayScale);fx.height=Math.ceil(innerHeight*overlayScale)
@@ -300,9 +300,15 @@ export function renderer(land,host,settings){
   overlay(cam,t)
  }
  // Only sample actual play. Ignore tab switches, opening the menu and still photos.
- let sum=0,frames=0,good=0
+ let sum=0,frames=0,good=0,slow=0
  function timing(ms){
-  if(cpu||settings.adaptive===false||ms<2||ms>240)return
+  if(cpu||settings.adaptive===false||ms<2)return
+  // Repeated long frames are real load too. A single shader compile will not trigger this.
+  slow=ms>=75?slow+1:0
+  if(slow>=5&&!G.limited){
+   G.limited=true;ratio=.6;sum=frames=good=slow=0
+   dimensions();engine.resize();return
+  }
   sum+=Math.min(ms,65);frames++
   if(frames<20)return
   let next=ratio
@@ -310,7 +316,7 @@ export function renderer(land,host,settings){
   else if(sum/frames<17.6){if(++good>=7){next=min(1,ratio+.05);good=0}}
   else good=0
   sum=frames=0
-  if(abs(next-ratio)>.01){ratio=next;dimensions();engine.resize()}
+  if(abs(next-ratio)>.01){ratio=next;if(ratio>.8)G.limited=false;dimensions();engine.resize()}
  }
  return {update,draw,timing,cpu,canvas,ready:engine.ready||Promise.resolve(),stats:()=>[canvas.width,canvas.height,gl?.info.render.calls||0,gl?.info.render.triangles||0],photo(cam,t){
   const out=document.createElement('canvas');out.width=innerWidth;out.height=innerHeight
@@ -492,7 +498,7 @@ function software(g){
  function draw(){
   cam=g.cam;sun=g.sun;ex=cam.x;ey=cam.y;ez=cam.z;shadow=g.shadow;world=camera.matrixWorld.elements;v=camera.matrixWorldInverse.elements
   const start=performance.now()
-  if(lastPosition&&(abs(lastPosition.x-ex)+abs(lastPosition.y-ey)+abs(lastPosition.z-ez)+abs(lastPosition.yaw-cam.yaw)+abs(lastPosition.pitch-cam.pitch)>.0009))movingUntil=start+210
+  if(cam.service||lastPosition&&(abs(lastPosition.x-ex)+abs(lastPosition.y-ey)+abs(lastPosition.z-ez)+abs(lastPosition.yaw-cam.yaw)+abs(lastPosition.pitch-cam.pitch)>.0009))movingUntil=start+210
   lastPosition={x:ex,y:ey,z:ez,yaw:cam.yaw,pitch:cam.pitch}
   const shouldLower=!g.snap&&g.settings.adaptive!==false&&average>24&&start<movingUntil
   if(fast&&shouldLower&&motionFrames>=10){

@@ -67,11 +67,16 @@ export function buildWorkshop({piece,box,plain,rod,beam,stone,color,sweep,face})
    box(s*.185,0,-.02,.026,.268,.133,steel,'tin')
    plain(s*.185,0,.048,.025,.274,.006,steel)
    bolts(s*.185,0,.05,.003,.119)
-   line([[s*.104,.086,-.02],[s*.137,.133,.003],[s*.194,.145,.025],[s*.224,.102,.025],[s*.24,.021,-.031]],.009,s<0?red:rubber)
+   line([[s*.137,.133,.003],[s*.194,.145,.025],[s*.224,.102,.025],[s*.24,.021,-.031]],.009,s<0?red:rubber)
   }
   plain(0,-.115,.008,.386,.02,.096,steel)
   bolts(0,0,-.071,.211,.144,.006)
  })
+ const wires=[-1,1].map(s=>part(()=>{
+  line([[s*.137,.133,.003],[s*.144,.117,.066],[s*.117,.093,.066]],.009,s<0?red:rubber)
+  disc(s*.104,.087,.058,.019,.007,brass,12)
+  disc(s*.104,.087,.065,.013,.003,steel,12)
+ }))
  const battery=part(()=>{
   plain(0,0,-.032,.324,.192,.142,0x28333a)
   plain(0,.078,-.03,.333,.031,.154,iron)
@@ -176,5 +181,5 @@ export function buildWorkshop({piece,box,plain,rod,beam,stone,color,sweep,face})
   pipe([-.05,0,0],[.05,0,0],.026,red)
   for(let i=-3;i<=3;i++)pipe([i*.014,0,0],[i*.014+.003,0,0],.027,0x8b281d)
  })
- return {arms,tray,battery,instrumentPanel,dial,flange,wing,driver,neck,cap,can,stream,yoke,throttle}
+ return {arms,tray,wires,battery,instrumentPanel,dial,flange,wing,driver,neck,cap,can,stream,yoke,throttle}
 }

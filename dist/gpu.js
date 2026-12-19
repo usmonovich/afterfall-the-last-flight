@@ -745,17 +745,17 @@ export function graphics(g){
   gl.setRenderTarget(target);gl.render(post,flat)
  }
  function resize(){
-  const next=settings.q
-  if(q!==next){
-   q=next;shadowSize=sizes[q]||2048
+  const next=settings.q,desired=g.limited?1024:sizes[next]||2048
+  if(q!==next||shadowSize!==desired){
+   q=next;shadowSize=desired
    near.setSize(shadowSize,shadowSize);far.setSize(shadowSize,shadowSize)
    uni.shadowInfo.value.x=uni.shadowInfo.value.y=1/shadowSize
    farCenter=null
   }
-  if(hdr&&hdr.width===g.w&&hdr.height===g.h&&hdr.samples===(q>=2?4:0))return
+  const samples=q>=2&&!g.limited?4:0
+  if(hdr&&hdr.width===g.w&&hdr.height===g.h&&hdr.samples===samples)return
   gl.setSize(g.w,g.h,false)
   for(const t of [hdr,bloomA,bloomB,bloomC,bloomD])t?.dispose()
-  const samples=q>=2?4:0
   hdr=new T.WebGLRenderTarget(g.w,g.h,{...fmt,depthBuffer:true,samples})
   const w4=max(1,g.w>>2),h4=max(1,g.h>>2),w8=max(1,g.w>>3),h8=max(1,g.h>>3)
   bloomA=new T.WebGLRenderTarget(w4,h4,fmt);bloomB=new T.WebGLRenderTarget(w4,h4,fmt)
@@ -835,7 +835,8 @@ export function graphics(g){
   sea.visible=!g.room
   gl.setRenderTarget(hdr);gl.clear();gl.render(scene,camera)
   const w4=bloomA.width,h4=bloomA.height
-  if(q>0){
+  const bloom=q>0&&!g.limited
+  if(bloom){
   run(bright,hdr.texture,bloomA,g.w,g.h)
   run(blur,bloomA.texture,bloomB,w4,h4,u=>u.axis.value.set(1,0))
   run(blur,bloomB.texture,bloomA,w4,h4,u=>u.axis.value.set(0,1))
@@ -843,7 +844,7 @@ export function graphics(g){
   run(blur,bloomC.texture,bloomD,bloomC.width,bloomC.height,u=>u.axis.value.set(1.6,0))
   run(blur,bloomD.texture,bloomC,bloomC.width,bloomC.height,u=>u.axis.value.set(0,1.6))
   }
-  run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=q>0?bloomA.texture:blank;u.glowB.value=q>0?bloomC.texture:blank;u.glow.value=q>0?1:0;u.tick.value=frame++%97;u.night.value=1-L.day;u.under.value=+sub;u.clock.value=g.t})
+  run(grade,hdr.texture,null,g.w,g.h,u=>{u.glowA.value=bloom?bloomA.texture:blank;u.glowB.value=bloom?bloomC.texture:blank;u.glow.value=bloom?1:0;u.tick.value=frame++%97;u.night.value=1-L.day;u.under.value=+sub;u.clock.value=g.t})
  }
  return {resize,draw,ready}
 }

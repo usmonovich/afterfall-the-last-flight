@@ -499,6 +499,12 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  delete globalThis.inspectDraw
  assert(drawn&&kit.arms.every(a=>!a.palm.active)&&!kit.battery.active)
  assert.equal(game.work.progress,0,'cannot install away from socket')
+ // A press can start and finish between two slow renders. Never count time spent paused.
+ align();game.key('KeyE',true);now+=760;game.key('KeyE',false)
+ assert.equal(game.work.index,1)
+ game.pause();now+=4500;game.play();run(.08)
+ assert.equal(game.work.progress,0)
+ game.launch('repair',initial())
  align();game.key('KeyE',true);run(2.3)
  assert.equal(game.work.index,1)
  assert(game.work.locked&&!game.state.flags.repair)

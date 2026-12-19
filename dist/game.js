@@ -117,7 +117,7 @@ export async function create(opts,load,ui,audio){
  for(const it of items)if(it.type==='plant')it.study=flora.find(f=>f[1]===it.name)[0]
  // A diary page of the main story, or of a side episode.
  const page=code=>pages[code]??sidePages[code]
- let work=null,exercise=''
+ let work=null,exercise='',workAt=0
  const controls={pitch:0,bank:0,steer:0}
  const renderFirst=firstPerson(land.workshop,engine.draw)
  const director=visions(land,zoo,crowd,engine,()=>t),{showAction}=director
@@ -912,6 +912,7 @@ export async function create(opts,load,ui,audio){
   if(held)release(false)
   director.resetAction()
   bowOut=drawing=false;zoom=false;speedX=speedZ=0;keys={};stick.x=stick.y=0
+  workAt=performance.now()
   work=checklist(kind,state,kind=>audio.effect(kind,.65))
   ui.station?.(work,exercise);ui.tip('',false)
  }
@@ -950,9 +951,16 @@ export async function create(opts,load,ui,audio){
   if(code==='KeyT'&&on&&work.done&&work.kind==='refuel'){proceed(true);return}
   if(code!=='KeyE'&&code!=='Space')return
   if(work.done&&on&&!work.locked){proceed();return}
-  work.press(on)
+  // Account for key presses entirely between frames on slow devices.
+  const now=performance.now()
+  if(!on&&work.holding)advanceService(now)
+  if(on&&!work.holding)workAt=now
+  work?.press(on)
  }
- function doService(dt){
+ function advanceService(now){
+  const dt=clamp((now-workAt)/1000,0,3)
+  if(!dt)return
+  workAt=now
   const j=work,step=j.index
   const input=(a,b)=>+(!!keys[a]||!!keys[b])
   j.tick(dt,input('KeyD','ArrowRight')-input('KeyA','ArrowLeft')+stick.x,input('KeyW','ArrowUp')-input('KeyS','ArrowDown')-stick.y)
@@ -976,6 +984,11 @@ export async function create(opts,load,ui,audio){
    else mark('refuel')
    save()
   }
+ }
+ function doService(now){
+  advanceService(now)
+  const j=work
+  if(!j)return
   audio.mix(cam,t)
   renderFirst(cam,t,{job:j,flight:fly.f,controls})
   ui.station?.(j,exercise)
@@ -1209,7 +1222,7 @@ export async function create(opts,load,ui,audio){
    frame=requestAnimationFrame(loop);return
   }
   engine.timing?.(dt*1000)
-  if(work){doService(dt);frame=requestAnimationFrame(loop);return}
+  if(work){doService(now);frame=requestAnimationFrame(loop);return}
   survive(dt);if(failed)return
   motor(dt)
   for(let i=0,N=max(1,Math.ceil(dt*85));i<N;i++){
@@ -1234,7 +1247,7 @@ export async function create(opts,load,ui,audio){
   frame=requestAnimationFrame(loop)
  }
  function pause(persist=true){active=false;work?.press(false);audio.quiet?.();cancelAnimationFrame(frame);keys={};stick.x=stick.y=0;zoom=false;if(persist)save()}
- function play(){if(active)return;active=true;then=lastFrame=performance.now();frames=0;frame=requestAnimationFrame(loop)}
+ function play(){if(active)return;active=true;workAt=then=lastFrame=performance.now();frames=0;frame=requestAnimationFrame(loop)}
  function key(code,val){
   keys[code]=val
   if(work){operate(code,val);return}

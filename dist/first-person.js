@@ -6,11 +6,11 @@ const turn=(x=0,y=0,z=0)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ
 const down=V(0,-1,0)
 // Fixed working points on the aircraft, using the same world and material pass as free roam.
 export function stationCamera(job,cam){
- if(job.kind==='start')return {...cam,pitch:-.27,yaw:cam.yaw+.038,fov:68,hero:null}
+ if(job.kind==='start')return {...cam,service:true,pitch:-.27,yaw:cam.yaw+.038,fov:68,hero:null}
  const [x,y,z,yaw,pitch]=job.kind==='refuel'?[153.04,3.32,89.99,0,-.87]:
    job.index<3?[159.47,1.85,87.07,-1.4,-.37]:
    job.index<5?[157.72,1.93,89.54,0,-.59]:[163.04,3.28,90.12,0,-.87]
- return {...cam,x,y,z,yaw,pitch,hero:null,roll:0,hour:max(7.25,min(17.8,cam.hour)),fov:lens(),lamp:false,clear:()=>true}
+ return {...cam,service:true,x,y,z,yaw,pitch,hero:null,roll:0,hour:max(7.25,min(17.8,cam.hour)),fov:lens(),lamp:false,clear:()=>true}
 }
 
 export function firstPerson(kit,draw){
@@ -23,12 +23,12 @@ export function firstPerson(kit,draw){
   euler.setFromQuaternion(q?base.clone().multiply(q):base,'YXZ')
   it.rot=euler.y;it.tilt=euler.x;it.roll=euler.z
  }
- function hand(side,x,y,z,roll=side*.4,bend=-.47,twist=0,open=0){
+ function hand(side,x,y,z,roll=side*.4,bend=-.47,twist=0,open=0,elbow=null){
   const {palm,fingers,sleeve}=arms[side>0?1:0],p=V(x,y,z),q=turn(bend,twist,roll)
   place(palm,p,q)
   place(fingers,V(0,.03,.043).applyQuaternion(q).add(p),q.clone().multiply(turn(open)))
   const wrist=V(0,-.094,.02).applyQuaternion(q).add(p)
-  const forearm=V(side*.36,-.41,.058).sub(wrist).normalize()
+  const forearm=(elbow||V(side*.36,-.41,.058)).sub(wrist).normalize()
   place(sleeve,wrist,new T.Quaternion().setFromUnitVectors(down,forearm))
  }
  const at=(it,x,y,z=0,a=0,b=0,c=0)=>place(it,V(x,y,z-.66),turn(a,b,c))
@@ -42,8 +42,9 @@ export function firstPerson(kit,draw){
     const a=1.05*j.tilt+.017*sin(t*3.4),h=y+.101+wiggle
     at(kit.can,x,h,.029,0,0,a)
     if(j.flow>0)at(kit.stream,nx,h,.028)
-    const grip=(s,dx,dy)=>hand(s,x+dx*cos(a)-dy*sin(a),h+dx*sin(a)+dy*cos(a),-.57,a+s*.19,-.55,0,.05)
-    grip(1,.264,-.058);grip(-1,.051,.084)
+    // Support the spout from the side so the wrist never covers the stream.
+    hand(-1,x+.006*cos(a)-.077*sin(a),h+.006*sin(a)+.077*cos(a),-.583,-1.17+.38*a,-.58,0,.05,V(-.48,-.135,.04))
+    hand(1,x+.249*cos(a)+.108*sin(a),h+.249*sin(a)-.108*cos(a),-.555,a+.19,-.55,0,.05)
     at(kit.cap,-.29,-.095,-.022,-.24)
    }else{
     const lift=(k==='open'?p:1-p),a=lift*2.25
@@ -57,6 +58,7 @@ export function firstPerson(kit,draw){
   const dx=moving?x:0,dy=moving?y:0,dz=moving?push:0
   if(j.index<3){
    at(kit.tray,0,0)
+   for(const [i,wire] of kit.wires.entries())if(j.index>=i+1)at(wire,0,0)
    at(kit.battery,dx,dy,dz,-.09*(1-p)*(k==='battery'))
   }else if(j.index<5){
    at(kit.instrumentPanel,0,0);at(kit.dial,dx,dy,dz,0,0,k==='ring'?-.6+.6*p:-.6)

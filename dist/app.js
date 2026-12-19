@@ -155,7 +155,14 @@ async function prepare(){
  if(game){if(changed){game.refresh();changed=false}return true}
  loading=true;$('loading').hidden=false;modal.hidden=true
  try{
-  const {create}=await import('./game.js')
+  const {create}=await import('./game.js').catch(async error=>{
+   // A failed module URL can stay in the browser's module map until reload.
+   if(!(error instanceof TypeError))throw error
+   await wait(650)
+   const retry=new URL('./game.js',import.meta.url)
+   retry.searchParams.set('retry','1')
+   return import(retry.href)
+  })
   game=await create(opts,p=>$('loading').querySelector('progress').value=p,ui,sound)
   return true
  }catch(e){
@@ -379,7 +386,8 @@ function open(k){
   return
  }
  if(k==='pause'&&game.exercise){
-  p('Практика','<p>'+goalLabel(game.exercise)+' · Сюжетное сохранение не меняется.</p>'+choice('resume','Продолжить')+choice('retryPractice','Начать заново')+choice('toScene','К сцене задания')+choice('home','Главное меню'))
+  const task=game.training?lesson(game.training):game.work?.kind==='refuel'?'Заправка':game.work?.kind==='start'?'Запуск двигателя':goalLabel(game.exercise)
+  p('Практика','<p>'+task+' · Сюжетное сохранение не меняется.</p>'+choice('resume','Продолжить')+choice('retryPractice',game.exercise==='repair'?'Начать с ремонта':'Начать заново')+choice('toScene','К сцене задания')+choice('home','Главное меню'))
   return
  }
  if(k==='pause'&&game.work){
