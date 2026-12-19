@@ -27,3 +27,40 @@ export function project(cam,[x,y,z],aspect){
  const edge=Math.max(1,Math.abs(a)/40,Math.abs(b)/28)
  return {x:50+a/edge,y:50+b/edge,distance:Math.round(Math.hypot(dx,dy,dz)),angle:edge>1?Math.atan2(b,a*aspect):null}
 }
+
+// Most goals start on foot. A rehearsal is isolated from the story if the player has
+// already played that objective, or if it would need items/flags the player hasn't earned.
+const prerequisites={
+ night:['water','food'],cook:['fire'],repair:['battery','altimeter','wingtip'],engine:['repair'],
+ taxi:['engine','repair','clear0','clear1','clear2'],takeoff:['taxi','repair','engine','clear0','clear1','clear2'],
+ circuit:['takeoff'],landing:['takeoff'],flyover:['landing'],refuel:['fuel0','fuel1','fuel2','landing'],
+ pack:['landing'],radio:['landing'],inspect:['landing'],forecast:['landing'],corridor:['landing'],
+ route:['landing','corridor','forecast','refuel'],workshop:['aurora'],instruments:['repair','theory'],
+ depart:['pack','radio','refuel'],arrive:['depart'],reunite:['arrive'],survivors:['reunite'],
+ rest:['mend','food','water'],herd:['tracks'],lynx:['predator'],fish:['rod'],hunt:['bow'],deer:['bow']
+}
+export function rehearsal(id,s){
+ if(!unlocked(groupOf(id),s)||s.flags[id]||prerequisites[id]?.some(k=>!s.flags[k]))return true
+ if(['cover','storm','warm','survivors','reunite','arrive','circuit','landing','flyover','depart'].includes(id))return true
+ if(['shelter','mend','bow','fire'].includes(id)&&s.wood<(id==='fire'?1:id==='bow'?2:3))return true
+ if(['cook','pack','larder'].includes(id)&&s.berries+s.fish+s.meat<(id==='cook'?1:id==='pack'?3:5))return true
+ if(id==='food'&&s.day===s.harvest)return true
+ return false
+}
+export function exerciseData(id,hero){
+ const s=initial(0)
+ s.hero=hero||'m'
+ for(const key of prerequisites[id]||[])s.flags[key]=true
+ if(['shelter','fire','mend','bow'].includes(id))s.wood=3
+ if(['cook','larder','pack'].includes(id))s.berries=5
+ if(['cook','warm'].includes(id))s.fire=true
+ if(['hunt','deer'].includes(id))s.arrows=8
+ if(['cover','storm'].includes(id)){s.day=2;s.hour=15}
+ if(id==='warm')s.wet=75
+ if(id==='lynx')s.hour=7
+ if(id==='night'||id==='rest')s.hour=19
+ if(['refuel','engine','radio','inspect','instruments'].includes(id))s.flags.repair=true
+ if(id==='radio')s.flags.engine=true
+ return s
+}
+export const goalLabel=id=>all.find(g=>g[0]===id)?.[1]

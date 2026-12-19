@@ -71,6 +71,9 @@ export function soundscape(opts){
   if(kind==='wings'){for(let j=0;j<6;j++)noise(500+Math.random()*300,.18*v,.05+.02*j,'bandpass',.7)}
   if(kind==='song'){const f=2100+Math.random()*900;for(let j=0;j<5;j++)tone(f*(1+(j%2)*.18),f*(j%3?1.3:.8),.03*v,.1,.13*j)}
   if(kind==='bell'){for(const d of [0,.16])tone(2350,2330,.09*v,.9,d),tone(3180,3160,.04*v,.6,d)}
+  if(kind==='ratchet'){noise(4900,.16*v,.052,'highpass');tone(1390,710,.08*v,.045)}
+  if(kind==='lock'){tone(870,212,.17*v,.1);noise(1250,.29*v,.14);tone(1540,637,.1*v,.065,.084)}
+  if(kind==='pour'){noise(860,.44*v,.46,'bandpass');noise(2890,.12*v,.4,'bandpass');tone(190,345,.12*v,.093)}
   if(kind==='tick'){noise(4200,.05*v,.02,'highpass',1)}
   if(kind==='bump'){tone(140,60,.25*v,.18);noise(700,.25*v,.12,'lowpass',1)}
   if(kind==='plop'){tone(420,180,.2*v,.14);noise(1800,.2*v,.25,'bandpass')}

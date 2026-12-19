@@ -1,3 +1,4 @@
+import {buildWorkshop} from './workshop.js'
 import {dashboard} from './instruments.js'
 import {airport} from './airport.js'
 import {airlinerLivery,auroraLivery,foil} from './craft.js'
@@ -873,6 +874,7 @@ export function world(tex,progress){
   items.push(it);map=batches;ox=X;oz=Z;s=s0;c=c0;return it
  }
  // Render-only interaction props. They never enter the inventory or the collision grid.
+ const workshop=buildWorkshop({piece,box,plain,rod,beam,stone,color,sweep,face})
  const gestures={}
  gestures.cup=piece(()=>{
   beam([0,-.08,0],[0,.071,0],.082,0xeee5cc,'white',16,.091)
@@ -1308,7 +1310,7 @@ export function world(tex,progress){
  }
  finish(batches);items.forEach(v=>{if(v.creature)smooth(v.map);finish(v.map)})
  for(let i=trees.length-1;i>=0;i--)if(!trees[i][2])trees.splice(i,1)
- return {tex,gestures,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
+ return {tex,workshop,gestures,batches,solid,items,places,trees,lights,shelter,scans,swimmers,beasts,domes,bike,crafts,splat:splat(trees)}
 }
 
 // Ground layer weights for the WebGL terrain: R worn trail, G needles under trees,

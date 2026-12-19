@@ -191,27 +191,21 @@ export function visions(land,zoo,crowd,engine,clock){
   action={key,it,start:t,duration,from:it?.pos.clone()}
   if(key==='water')land.splashes.push({x:0,y:.044,z:-4,born:t,small:true})
  }
- function drawAction(cam,eye,dir,up,right,time){
+ function drawAction(cam,eye,dir,up,right,time,draw){
   if(!action||time>=action.start+action.duration){
-   action=null;engine.draw(cam,time);return
+   action=null;draw();return
   }
   const {use,reset}=poseFrame(),{key,it,from}=action,u=(time-action.start)/action.duration
   const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
   const lift=smooth(u/.48),fall=smooth((u-.62)/.38),pulse=lift-fall
   try{
-   if(key==='repair'){
-    const k=1-smooth(u)
-    use(tip);tip.pos.y-=1.56*k;tip.pos.x+=.42*k;tip.roll=.39*k
-   }else if(key==='windsock'){
+   if(key==='windsock'){
     const sock=use(fixture('windsock'))
     sock.pos.y-=4.81*(1-smooth(u));sock.tilt=.09*sin(10*u)
    }else if(key==='shelter'){
     use(shelter);shelter.pos.y-=1.82*(1-smooth(u));shelter.roll=.15*(1-smooth(u))
    }else if(key.startsWith('clear')){
     debris(use,key,u)
-   }else if(key==='refuel'){
-    const can=use(byId.get('fuel0'))
-    can.pos.set(152.34+.27*pulse,1.12+1.88*pulse,89.22);can.roll=-1.52*pulse
    }else if(key==='workshop'){
     const trash=use(fixture('!workshop'))
     trash.pos.x+=2.1*smooth(u);trash.pos.y+=.31*sin(PI*u)-.56*fall;trash.rot=1.6*u
@@ -229,7 +223,7 @@ export function visions(land,zoo,crowd,engine,clock){
     it.tilt=paper?(cam.pitch+1.08)*pulse:drink?-.72*pulse:cam.pitch*lift
     it.roll=.14*sin(PI*u)
    }
-   engine.draw(cam,time)
+   draw(it)
   }finally{reset()}
  }
  function debris(use,key,u){

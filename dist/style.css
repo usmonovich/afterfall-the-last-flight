@@ -187,8 +187,8 @@ button.episode{align-self:stretch;border-radius:4px;touch-action:pan-y}
 #viewName{font-size:clamp(27px,3.4vw,55px);padding:0;margin:.09em 0 .27em;line-height:1.13}
 #viewHint{font-size:clamp(14px,1.1vw,18px);line-height:1.53;margin:0;max-width:62ch;color:#f1f0e6;text-wrap:pretty}
 #viewer :is(#viewPrev,#viewNext){width:44px;font:400 33px/1 Arial;padding:0 0 4px}
-#viewer #viewGo{background:var(--gold);color:#2d2413;border-color:transparent}
-#viewer #viewGo:hover{background:#ffe2ae}
+#viewer #viewStart{background:var(--gold);color:#2d2413;border-color:transparent}
+#viewer #viewStart:hover{background:#ffe2ae}
 .aimPoint{position:absolute;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 1px 3px #000)}
 .aimPoint i{display:block;width:14px;height:14px;transform:rotate(45deg);border:2px solid #ffdb89;background:#2b200a50;box-shadow:inset 0 0 0 2px #23190080}
 #reticle i{width:18px;height:18px;animation:locate 2.4s ease-in-out infinite}
@@ -209,7 +209,7 @@ button.episode{align-self:stretch;border-radius:4px;touch-action:pan-y}
  #viewHint{font-size:13px;line-height:1.35}
  #viewer button{font-size:12px;padding:0 .75em}
  #viewer :is(#viewPrev,#viewNext){width:36px}
- #viewFly{order:2}
+ #viewStart{order:2}
  #viewName{font-size:26px}
  #viewHint{max-height:7em;pointer-events:auto;overflow:auto;touch-action:pan-y}
 }
@@ -220,7 +220,63 @@ button.episode{align-self:stretch;border-radius:4px;touch-action:pan-y}
  .viewActions{max-width:216px;flex-shrink:0;justify-content:end;flex-wrap:wrap;gap:4px}
  #viewer button{min-height:33px;font-size:11px;padding:0 .65em}
  #viewer :is(#viewPrev,#viewNext){width:34px;height:33px;font-size:27px}
- #viewFly{order:-1;flex-basis:100%}
+ #viewStart{order:-1;flex-basis:100%}
  #viewSteps button{min-height:18px}
 }
 @media(prefers-reduced-motion:reduce){#reticle i{animation:none}}
+
+/* The full centre of the viewport is a drag plane. Instructions stay on the edges. */
+#hud.servicing>:not(#station){display:none!important}
+#station{position:absolute;inset:0;z-index:1;pointer-events:auto;touch-action:none;cursor:grab;
+ background:linear-gradient(180deg,#030a11ba,transparent 19%,transparent 70%,#03080bed)}
+#station:active{cursor:grabbing}
+.benchHead,.benchFoot{position:absolute;left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;gap:20px;pointer-events:none}
+.benchHead{top:max(var(--gap),env(safe-area-inset-top));align-items:start}
+.benchFoot{bottom:max(4.2vh,env(safe-area-inset-bottom));align-items:end}
+#jobKind,#jobStep{color:var(--gold);font-size:clamp(11px,1vw,15px);letter-spacing:.15em;text-transform:uppercase}
+#jobName{margin:.19em 0 0;padding:0;font-size:clamp(25px,3.3vw,48px);text-shadow:0 2px 8px #000b}
+.taskButtons{display:flex;align-items:center;gap:8px;flex-shrink:0;pointer-events:auto}
+#station button{font-size:clamp(13px,1.07vw,17px);padding:0 1.15em;height:46px;border:1px solid #f8eac27a;background:#071319b8;color:var(--paper);border-radius:4px;touch-action:none}
+#station button:hover{color:var(--gold);border-color:currentColor}
+#station #workPause{padding:0;width:46px}
+#station #applyPart{height:54px;min-width:210px;background:var(--gold);color:#201907;box-shadow:0 6px 24px #0004}
+#station #applyPart.unready{background:#1e282ccc;color:#ddd7cc}
+#station #applyPart.holding{background:#dcffde}
+.taskNote{width:min(47vw,535px);text-shadow:0 1px 4px #000}
+.taskNote>div:first-child{display:flex;align-items:center;justify-content:space-between}
+#jobInfo{font-size:clamp(13px,1.08vw,17px);line-height:1.4}
+#jobGauge{font-variant-numeric:tabular-nums;color:#fff4dd}
+.rail{width:100%;height:4px;margin:11px 0;background:#dedbc957;overflow:hidden;border-radius:2px}
+.rail i{display:block;width:100%;height:100%;background:var(--gold);transform-origin:left}
+.holdButton{position:relative}
+.holdButton .rail{position:absolute;bottom:0;margin:0;height:6px;pointer-events:none;background:#0003}
+#jobProgress{background:#5bba88}
+#aimPart,#toolPart,#fitLine{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 3px #000)}
+#aimPart,#toolPart{border-radius:50%;transform:translate(-50%,-50%)}
+#aimPart{width:clamp(44px,6.8vh,68px);aspect-ratio:1;border:3px dashed #ffca67;background:#ffc45c14}
+#toolPart{width:22px;height:22px;border:3px solid white;background:#dae2de3d;box-shadow:0 0 0 2px #1b170d66}
+#aimPart.fit{border-color:#92f4aa;border-style:solid;background:#7cfa9a45}
+#fitLine{height:2px;background:repeating-linear-gradient(90deg,#ffcf7dc9 0 5px,transparent 5px 11px);transform-origin:left}
+@media(max-width:700px){
+ .viewActions{flex-wrap:wrap}
+ .benchFoot{flex-direction:column;align-items:stretch;gap:12px;bottom:max(18px,env(safe-area-inset-bottom))}
+ .benchHead{gap:10px}
+ .taskNote{width:100%}
+ .benchFoot .taskButtons{justify-content:end}
+ .holdButton{flex:1}
+ #station #applyPart{width:100%;min-width:0;font-size:14px;height:51px}
+ #station #workPause{width:40px}
+ #station button{height:40px;padding:0 9px;font-size:12px}
+ #jobGauge{font-size:14px}
+}
+@media(max-height:550px){
+ .benchHead{top:10px}
+ .benchFoot{bottom:11px;flex-direction:row;align-items:end;gap:9px}
+ #jobName{font-size:21px}
+ #jobKind,#jobStep{font-size:10px}
+ #station button,#station #applyPart{height:40px;font-size:12px;min-width:0;padding:0 10px}
+ #jobInfo,#jobGauge{font-size:11px}
+ .rail{margin:5px 0}
+ #aimPart{width:33px}#toolPart{width:16px;height:16px}
+ .taskNote{width:min(46vw,390px)}
+}

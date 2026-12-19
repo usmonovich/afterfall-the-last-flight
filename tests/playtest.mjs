@@ -28,6 +28,18 @@ const files=new Map()
 globalThis.localStorage={setItem:(k,v)=>files.set(k,v),getItem:k=>files.get(k)}
 const warp=(x,z,ground=0)=>{game.restore({...game.snapshot(),x,z,ground});run(.22)}
 const action=(key='KeyE')=>{game.key(key,true);game.key(key,false);run(.15)}
+function performService(kind){
+ assert.equal(game.work?.kind,kind)
+ for(let n=0;n<12&&game.work&&!game.work.done;n++){
+  const j=game.work,i=j.index
+  if(j.align)j.move(j.tx-j.x,j.ty-j.y)
+  game.key('KeyE',true)
+  for(let t=0;t<330&&game.work&&game.work.index===i&&!j.done;t++)cb(now+=1000/60)
+  game.key('KeyE',false)
+  assert(!game.work||game.work.index!==i||j.done,'Service stalled at '+j.code)
+ }
+ if(game.work?.done)action()
+}
 game.restore(initial(1),true);run(.55);game.skip();run(.35)
 assert(game.cam.y>1.5)
 move(0,-3.2);assert.match(tip,/Напиться/);action()
@@ -67,7 +79,7 @@ move(161,72);move(156,80);move(155.6,89.4);assert.match(tip,/кресло/,tip);
 action();assert(!game.seated())
 move(155.6,84);move(161,84);move(163.3,88.6);assert.match(tip,/детали/,tip);action();assert.match(notice,/законцовка/);assert(!game.state.flags.repair)
 warp(196,40);move(196.6,31.9);aim(part('Законцовка крыла').pos);assert.match(tip,/Законцовка/,tip);action();assert(game.state.flags.wingtip)
-warp(161,84);move(163.3,88.6);action();assert(game.state.flags.repair&&part('Законцовка «Авроры»').active)
+warp(161,84);move(163.3,88.6);action();assert(!game.state.flags.repair);performService('repair');assert(game.state.flags.repair&&part('Законцовка «Авроры»').active)
 // The last 0.7.0 milestone is a valid entry point after an update.
 const previous=validate(JSON.parse(JSON.stringify(game.snapshot())))
 assert.equal(mission(previous),21)
@@ -127,7 +139,7 @@ assert(cam.z>110);assert.equal(mission(game.state),25);assert(!previous.flags.en
  const cans=game.land.items.filter(a=>a.type==='can');assert.equal(cans.length,3)
  for(const c of cans){warp(c.pos.x+1.3,c.pos.z,c.pos.y>.5?.4:0);aim(c.pos);assert.match(tip,/Канистра/,tip+' at '+c.pos.toArray());action()}
  assert(game.state.flags.fuel0&&game.state.flags.fuel1&&game.state.flags.fuel2)
- warp(152.5,87.6);move(152.5,89.3);assert.match(tip,/бензин/,tip);action();assert(game.state.flags.refuel)
+ warp(152.5,87.6);move(152.5,89.3);assert.match(tip,/бензин/,tip);action();assert(!game.state.flags.refuel);performService('refuel');assert(game.state.flags.refuel)
  game.state.berries=2;game.state.fish=1;move(156,93);move(158,95.1);assert.match(tip,/припасы/,tip);action();assert(game.state.flags.pack&&!game.state.berries&&!game.state.fish)
  move(156,93);move(156,89.55);action();assert(game.seated());assert.match(tip,/Радио/,tip);action('KeyR');assert(game.state.flags.radio)
  action();assert(F.on);Object.assign(F,{x:300,z:100,y:80,rot:-Math.PI/2,tilt:0,roll:0,u:40,throttle:.8,air:true})
@@ -464,5 +476,81 @@ assert(!validate({x:5}));assert(put('auto',game.snapshot()));assert(put('bak1',g
  console.log('Floating props, gravity and in-world interaction passed')
 }
 
+
+// Entry points use the same simulation, draw calls and controls as the main route.
+{
+ const {groups}=await import('../dist/missions.js')
+ const {goals}=await import('../dist/story.js')
+ const prior=new Map(files),kit=game.land.workshop
+ const checkTip={water:/Напиться/,food:/Собрать ягоды/,night:/Спать/,rest:/Спать/,battery:/Аккумулятор/,altimeter:/Высотомер/,wingtip:/Законцовка/,fuel0:/Канистра/,fuel1:/Канистра/,fuel2:/Канистра/}
+ game.play()
+ for(const [id] of groups.flat()){
+  game.launch(id,initial(),true);run(.06)
+  assert.equal(game.exercise,id)
+  assert([cam.x,cam.y,cam.z,cam.pitch,cam.yaw].every(Number.isFinite),id)
+  if(checkTip[id])assert.match(tip,checkTip[id],id+' · '+tip)
+ }
+ const align=()=>{let j=game.work;j.move(j.tx-j.x,j.ty-j.y);assert(j.ready)}
+ game.launch('repair',initial())
+ assert.equal(game.work.code,'battery')
+ let drawn=false
+ globalThis.inspectDraw=()=>{drawn=kit.arms.every(a=>a.palm.active&&a.fingers.active&&a.sleeve.active)&&kit.battery.active}
+ hold('KeyE',1.4)
+ delete globalThis.inspectDraw
+ assert(drawn&&kit.arms.every(a=>!a.palm.active)&&!kit.battery.active)
+ assert.equal(game.work.progress,0,'cannot install away from socket')
+ align();game.key('KeyE',true);run(2.3)
+ assert.equal(game.work.index,1)
+ assert(game.work.locked&&!game.state.flags.repair)
+ game.key('KeyE',false)
+ performService('repair')
+ assert.equal(game.work.kind,'refuel')
+ assert(game.state.flags.repair&&game.state.assembly===8)
+ const partialPour=()=>{
+  hold('KeyE',1);align()
+  game.key('KeyE',true);run(.12);assert.equal(game.work.litres,0)
+  run(.91);assert(game.work.flow>0)
+  game.key('KeyE',false);run(.1)
+  const n=game.work.litres
+  assert(n>0&&n<12&&!game.state.flags.refuel&&game.work.flow===0)
+  run(.7);assert.equal(game.work.litres,n)
+  return n
+ }
+ partialPour();performService('refuel')
+ assert(game.state.flags.refuel&&game.state.fuelAdded===36&&!game.state.flags.capOpen)
+ assert.equal(game.work.kind,'start')
+ assert(game.work.runway)
+ performService('start')
+ const fly=game.flight(),f=fly.f
+ assert(f.on&&game.view()==='first'&&game.training==='roll'&&Math.abs(f.z-14)<1)
+ game.key('KeyW',true)
+ for(let i=0;i<1500&&fly.height()<16;i++){
+  game.key('ArrowDown',f.ias>25&&f.tilt<.16)
+  cb(now+=1000/60)
+ }
+ game.key('ArrowDown',false);game.key('KeyW',false)
+ assert(f.air&&fly.height()>=16,'manual takeoff from the workshop')
+ game.launch('refuel',initial(),true)
+ for(let i=0;i<5;i++){if(game.work.align)align();hold('KeyE',3.8)}
+ assert(game.work.done);action('KeyT')
+ assert(!game.work.runway);performService('start')
+ assert(game.training==='taxi'&&f.on&&Math.abs(f.x-158)<3)
+ assert(!game.save())
+ const data=initial()
+ data.hero='f';data.items.shelter=[0,.02,13,0,1]
+ for(const [key] of goals.slice(0,goals.findIndex(g=>g[0]==='refuel')))data.flags[key]=true
+ game.launch('refuel',data,true);assert.equal(game.exercise,'refuel')
+ assert.deepEqual(files,prior,'no campaign writes from practice, even with eligible progress')
+ game.launch('refuel',data);assert(!game.exercise)
+ const litres=partialPour()
+ action('KeyF')
+ assert(get().flags.capOpen&&!get().flags.refuel&&get().fuelAdded===litres)
+ game.launch('refuel',get())
+ assert.equal(game.work.code,'pour')
+ assert.equal(game.work.litres,litres)
+ performService('refuel')
+ assert(get().flags.refuel&&!game.work&&!game.exercise)
+ console.log('Interactive mission entries, hand poses, interrupted refuelling, engine start, taxi and takeoff passed')
+}
 
 console.log('All routes, physics and persistence passed')

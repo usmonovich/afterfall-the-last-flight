@@ -29,11 +29,27 @@
  <div class="art"></div><div class="shade"></div><canvas id="dust"></canvas>
  <div class="stack"><div class="logo"><h1>AFTERFALL</h1><div><i></i>THE LAST FLIGHT<i></i></div></div>
  <nav id="nav" aria-label="Главное меню"></nav></div>
- <div class="footer"><button data-go="controls"><svg><use href="#keys"/></svg>Управление</button><span>v0.39.0</span></div>
+ <div class="footer"><button data-go="controls"><svg><use href="#keys"/></svg>Управление</button><span>v0.40.0</span></div>
  <button class="tour" data-go="preview"><b><svg><use href="#play"/></svg></b>Обзор мира</button>
 </section>
 <div id="tools"><button id="sound" title="Звук" aria-label="Звук"></button><button id="expand" title="Полный экран" aria-label="Полный экран"><svg><use href="#full"/></svg></button></div>
 <section id="hud" hidden>
+ <div id="station" hidden>
+  <div class="benchHead">
+   <div><span id="jobKind"></span><h2 id="jobName"></h2></div>
+   <div class="taskButtons"><button id="stopTask">Выйти</button><button id="workPause" aria-label="Пауза задания"><svg><use href="#pause"/></svg></button></div>
+  </div>
+  <i id="fitLine"></i><i id="aimPart"></i><i id="toolPart"></i>
+  <div class="benchFoot">
+   <div class="taskNote">
+    <div><span id="jobStep"></span><b id="jobGauge"></b></div>
+    <div class="rail"><i id="jobTotal"></i></div>
+    <p id="jobInfo"></p>
+   </div>
+   <div class="taskButtons"><button id="viaTaxi" hidden>С рулением</button>
+    <div class="holdButton"><button id="applyPart"></button><div class="rail"><i id="jobProgress"></i></div></div></div>
+  </div>
+ </div>
  <div id="avionics"></div><div id="avInfo"><strong id="avName"></strong><span id="avHelp"></span></div>
  <div id="avTouch"><button id="viewBtn">Вид</button><button id="flapBtn">Закр.</button><button id="leftPedal">Руль ‹</button><button id="rightPedal">Руль ›</button></div>
  <div id="compass"></div><button id="goal" title="Осмотреть цель · I"></button><div id="beacon" class="aimPoint" hidden><i></i><span></span></div><div id="stats"></div><div id="air" hidden></div><div id="wet" hidden></div><div id="dot"></div><div id="tip" hidden></div>
@@ -49,7 +65,7 @@
    <h2 id="viewName"></h2><p id="viewHint"></p></div>
   <div class="viewActions">
    <button id="viewPrev" aria-label="Предыдущая цель">‹</button><button id="viewNext" aria-label="Следующая цель">›</button>
-   <button id="viewFly" hidden></button><button id="viewGo"></button>
+   <button id="viewGo"></button><button id="viewStart"></button>
   </div>
  </div>
 </section>

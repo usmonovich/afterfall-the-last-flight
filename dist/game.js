@@ -1,3 +1,7 @@
+import {checklist} from './checklist.js'
+import {firstPerson} from './first-person.js'
+import {exerciseData,rehearsal} from './missions.js'
+import {onFoot} from './entry.js'
 import {visions} from './visions.js'
 import {initial,put} from './saves.js'
 import {chapter,names,pages,sidePages} from './story.js'
@@ -113,6 +117,9 @@ export async function create(opts,load,ui,audio){
  for(const it of items)if(it.type==='plant')it.study=flora.find(f=>f[1]===it.name)[0]
  // A diary page of the main story, or of a side episode.
  const page=code=>pages[code]??sidePages[code]
+ let work=null,exercise=''
+ const controls={pitch:0,bank:0,steer:0}
+ const renderFirst=firstPerson(land.workshop,engine.draw)
  const director=visions(land,zoo,crowd,engine,()=>t),{showAction}=director
  const id=it=>it===shelter?'shelter':it.type+'@'+it.root.toArray().map(n=>n.toFixed(2)).join(',')
  function snapshot(){
@@ -126,12 +133,14 @@ export async function create(opts,load,ui,audio){
   return {...state,arrows,x,z,yaw,pitch,fire,lamp,hour,ground:seated?0:floor,items:records,bike:[bikeAt.x,bikeAt.z,bikeAt.yaw],date:Date.now()}
  }
  function save(slot='auto'){
-  if(training||failed||opening)return false
+  if(training||exercise||failed||opening)return false
   const result=put(slot,snapshot())
   if(!result&&t-lastWarn>25){lastWarn=t;ui.notice('Не удалось записать сохранение. Экспортируй игру через меню.')}
   lastSave=t;return result
  }
  function restore(data=initial(),intro=false){
+  if(work)ui.station?.(null,'')
+  work=null;exercise=''
   director.resetAction();land.splashes=[]
   training='';report=null;ending=-1;view=opts.view==='third'?'third':'first'
   Object.assign(cam,{flying:false,dials:null,coast:0,storm:0,flash:0,under:false,air:1,roll:0,fov:68})
@@ -160,7 +169,7 @@ export async function create(opts,load,ui,audio){
   const was=chapter(state)
   state.flags[flag]=true;cam.revision=(cam.revision||0)+1
   if(note&&!training)ui.notice(note)
-  if(!training&&was!==chapter(state)){
+  if(!training&&!exercise&&was!==chapter(state)){
    audio.effect('card',.65)
    ui.chapter(['Пробуждение',names[1],names[2],'Аэродромы',names[13],names[16],names[19]][chapter(state)])
   }
@@ -268,6 +277,7 @@ export async function create(opts,load,ui,audio){
   state.berries--;state.food=min(100,state.food+28);ui.notice('Съедена порция ягод');save()
  }
  function turn(dx,dy){
+  if(work)return
   const scale=.0023*opts.sensitivity*(zoom?.54:1)
   if(seated&&fly.f.on){look.yaw=clamp(look.yaw+dx*scale,-1.7,1.7);look.pitch=clamp(look.pitch-dy*scale,-.9,.6);return}
   cam.yaw+=dx*scale;cam.pitch=clamp(cam.pitch-dy*scale,-1.536,1.536)
@@ -413,7 +423,7 @@ export async function create(opts,load,ui,audio){
   state.bike=[bikeAt.x,bikeAt.z,bikeAt.yaw];placeBike();save();inspect()
  }
  function interact(stash=false){
-  if(opening||failed||ending>=0||report)return
+  if(work||opening||failed||ending>=0||report)return
   const it=held||focus
   if(!it)return
   if(stash&&it.type==='log'){
@@ -524,7 +534,7 @@ export async function create(opts,load,ui,audio){
    if(q==='refuel'){
     const n=[0,1,2].filter(i=>state.flags['fuel'+i]).length
     if(n<3)return ui.notice('Канистр с бензином · '+n+' / 3. Подсказки в дневнике · J',2400)
-    showAction(q,null,1.95);mark('refuel');audio.effect('splash',.4);save();ui.read('«Аврора»',pages.refuel);return
+    return beginService(q)
    }
    if(q==='pack'){
     const food=state.berries+state.fish+state.meat
@@ -536,8 +546,7 @@ export async function create(opts,load,ui,audio){
     if(state.flags.repair)return ui.notice('Детали уже на месте')
     const miss=parts.filter(([f])=>!state.flags[f]).map(a=>a[1])
     if(miss.length)return ui.notice('Не хватает: '+miss.join(', ')+'. Подсказки в дневнике · J')
-    showAction(q,null,1.65);mark('repair');for(const it of items)if(it.fixture==='repair')it.active=true
-    audio.effect('wood',.8);save();ui.read('«Аврора»',pages.repair);return
+    return beginService(q)
    }
    if(q==='van'||q==='aurora'){mark(q);save();ui.read(it.name,pages[q]);return}
    if(q==='fire'){
@@ -859,6 +868,120 @@ export async function create(opts,load,ui,audio){
  }
  // Taxi, take-off, flight and landing. Physics is in flight.js; here are the controls, the
  // cockpit camera, the chapter goals and what happens after a stop or a crash.
+ // Interactive starts. Never grant missing campaign requirements. A separate rehearsal
+ // restores its own copy of the world and cannot call the persistence layer.
+ function launch(key,data,force=false){
+  keys={};stick.x=stick.y=0
+  const test=force||rehearsal(key,data),s=test?exerciseData(key,data.hero):structuredClone(data)
+  if(['landing','arrive','circuit','flyover','depart'].includes(key)){
+   train(key==='landing'?'final':key==='arrive'?'wind':'roll')
+   exercise=key;view='first'
+   if(['circuit','flyover','depart'].includes(key)){
+    const east=key==='depart'
+    fly.configure({air:true,flown:true,x:east?198:75,y:key==='flyover'?56:110,z:key==='flyover'?-83:65,
+     rot:east?-Math.PI/2:Math.PI,u:35,throttle:.6,flaps:0,free:east})
+    state.flags.takeoff=true
+    if(east)Object.assign(state.flags,{refuel:true,pack:true,radio:true})
+    if(key==='flyover')state.flags.landing=true
+    seatEye(0);fly.pose(0)
+   }
+   return
+  }
+  restore(s)
+  exercise=test?key:''
+  const target=director.destination(key,state,cam)
+  const at=onFoot(key,target)
+  Object.assign(cam,at,{y:at.ground+1.64});height=floor=at.ground
+  if(key==='storm'||key==='cover')state.storm=STORM.build
+  if(key==='fish'){cam.pitch=-.17;cam.yaw=0}
+  if(key==='cook')cam.fire=true
+  if(key==='timber'&&target)cam.pitch=-.9
+  if(key==='strip'){cam.yaw=Math.PI/2;cam.pitch=-.1}
+  if(key==='night'||key==='rest'){cam.yaw=key==='night'?Math.PI/2:-Math.PI/2;cam.pitch=-.54}
+  if(key==='upper'){cam.yaw=Math.PI;cam.pitch=.16}
+  if(key==='reunite'||key==='survivors'){Object.assign(fly.f,{x:2703,z:100,y:1.5,rot:-Math.PI/2});fly.pose(0)}
+  view='first';move(0);inspect()
+  if(key==='repair'||key==='refuel')beginService(key)
+  else if(key==='takeoff'||key==='taxi')prepareStart(key)
+  else if(['radio','engine'].includes(key)){
+   seated=true;cam.yaw=.12;cam.pitch=-.35;move(0);inspect()
+  }
+  if(!test)save()
+ }
+ function beginService(kind){
+  if(held)release(false)
+  director.resetAction()
+  bowOut=drawing=false;zoom=false;speedX=speedZ=0;keys={};stick.x=stick.y=0
+  work=checklist(kind,state,kind=>audio.effect(kind,.65))
+  ui.station?.(work,exercise);ui.tip('',false)
+ }
+ function prepareStart(type){
+  seated=true;view='first';look.yaw=0;look.pitch=-.065
+  if(type==='takeoff')fly.configure({x:201,y:0,z:14,rot:Math.PI,flaps:1})
+  else fly.park()
+  fly.pose(0);seatEye(0)
+  beginService('start')
+  work.runway=type==='takeoff'
+ }
+ function closeService(){
+  if(!work)return
+  const abort=work.kind==='start'
+  work=null;keys={};stick.x=stick.y=0;ui.station?.(null,exercise)
+  cam.motor=0
+  if(abort){fly.park();seated=false;cam.flying=false;cam.x=156.3;cam.z=89.4;cam.yaw=-Math.PI/2;cam.pitch=-.07;move(0)}
+  inspect();save()
+ }
+ function proceed(taxi=false){
+  if(!work||!work.done)return
+  const kind=work.kind
+  if(!exercise)return closeService()
+  if(kind==='repair'){
+   Object.assign(state.flags,{fuel0:true,fuel1:true,fuel2:true})
+   beginService('refuel')
+  }else if(kind==='refuel'){
+   Object.assign(state.flags,{engine:true,repair:true,clear0:true,clear1:true,clear2:true})
+   tip.active=true
+   prepareStart(taxi?'taxi':'takeoff')
+  }
+ }
+ function operate(code,on){
+  if(!work)return
+  if(code==='KeyF'&&on){closeService();return}
+  if(code==='KeyT'&&on&&work.done&&work.kind==='refuel'){proceed(true);return}
+  if(code!=='KeyE'&&code!=='Space')return
+  if(work.done&&on&&!work.locked){proceed();return}
+  work.press(on)
+ }
+ function doService(dt){
+  const j=work,step=j.index
+  const input=(a,b)=>+(!!keys[a]||!!keys[b])
+  j.tick(dt,input('KeyD','ArrowRight')-input('KeyA','ArrowLeft')+stick.x,input('KeyW','ArrowUp')-input('KeyS','ArrowDown')-stick.y)
+  if(step!==j.index&&j.kind!=='start')save()
+  if(j.kind==='start'){
+   cam.motor=j.rpm/2850;cam.spin=(cam.spin+dt*j.rpm*.10472)%TAU
+   fly.pose(cam.spin)
+  }
+  if(j.done&&!j.committed){
+   j.committed=true
+   if(j.kind==='start'){
+    work=null;keys={};stick.x=stick.y=0
+    if(exercise)training=j.runway?'roll':'taxi'
+    fly.start();look.yaw=0;look.pitch=-.065;landed=false
+    if(j.runway)fly.configure({x:201,z:14,rot:Math.PI,flaps:1})
+    seatEye(0);fly.pose(cam.spin);ui.station?.(null,exercise);inspect()
+    ui.notice(j.runway?'Полоса 18 · Дай полный газ. На 90 км/ч плавно подними нос.':'Руление · Выведи «Аврору» из ангара и поверни направо.',3600)
+    return
+   }
+   if(j.kind==='repair'){mark('repair');tip.active=true}
+   else mark('refuel')
+   save()
+  }
+  audio.mix(cam,t)
+  renderFirst(cam,t,{job:j,flight:fly.f,controls})
+  ui.station?.(j,exercise)
+ }
+
+
  function startFlight(){
   fly.start();landed=false;look.yaw=0;look.pitch=-.06;cam.fov=68
   audio.effect('wood',.5)
@@ -954,6 +1077,7 @@ export async function create(opts,load,ui,audio){
   const input={throttle:(+!!keys.KeyW-!!keys.KeyS),steer:(+!!keys.KeyA-!!keys.KeyD),
    pitch:(+!!keys.ArrowDown-!!keys.ArrowUp)+stick.y,bank:(+!!keys.ArrowLeft-!!keys.ArrowRight)-(f.air?stick.x:0),brake:!!keys.Space}
   if(!f.air)input.steer-=stick.x
+  Object.assign(controls,input)
   input.wind=crosswind()?3.5*gust():0
   const was=f.air,event=fly.step(dt,input)
   if(event==='crash'){
@@ -975,7 +1099,7 @@ export async function create(opts,load,ui,audio){
   if(f.free&&f.air&&f.x>480&&f.x<MAIN.west){ending=0;look.yaw=0;audio.effect('card',.4);ui.notice('121,5: «Аврора», слышу вас. Курс девяносто, берег прямо по курсу',4200);return}
   if(!training&&!f.air&&onRunway(f.x,f.z)&&abs(f.x-RUNWAY.x)<6)mark('taxi','На осевой линии полосы. Разверни нос вдоль неё и дай полный газ')
   if(f.air&&fly.height()>15)mark('takeoff','Взлёт! ↓ поднимает нос, ← → дают крен')
-  if(!training&&f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
+  if((!training||exercise==='circuit')&&f.air&&state.flags.takeoff&&f.turned>=TAU)mark('circuit','Круг над островом. Теперь заходи на полосу и садись')
   if(event==='liftoff'){landed=false;if(training)state.flags.takeoff=true}
   if(event==='bounce')ui.notice('Отскок · удерживай небольшой тангаж',1700)
   if(event==='touchdown'){
@@ -1084,7 +1208,9 @@ export async function create(opts,load,ui,audio){
    if(!opening)ui.chapter('Пробуждение')
    frame=requestAnimationFrame(loop);return
   }
-  engine.timing?.(dt*1000);survive(dt);if(failed)return
+  engine.timing?.(dt*1000)
+  if(work){doService(dt);frame=requestAnimationFrame(loop);return}
+  survive(dt);if(failed)return
   motor(dt)
   for(let i=0,N=max(1,Math.ceil(dt*85));i<N;i++){
    move(dt/N);flyArrows(dt/N);for(let it of items)if(!it.asleep){stepItem(it,dt/N);if(!it.hunted&&(it.type==='rock'||it.type==='log')&&it.vel.lengthSq()>9)hunt(it)}
@@ -1098,16 +1224,20 @@ export async function create(opts,load,ui,audio){
    const want=close?Math.atan2(cam.x-c.x,-(cam.z-c.z)):Math.atan2(MAIN.camp.x-c.x,-(MAIN.camp.z-c.z))
    c.yaw+=(((want-c.yaw+Math.PI)%TAU+TAU)%TAU-Math.PI)*min(1,dt*3)
   }
-  cam.flying=seated&&fly.f.on;cam.dials=cam.flying&&view!=='third'&&ending<0?fly.f:null;fly.pose(cam.spin);holdBow(dt);inspect();audio.mix(cam,t);const viewNow=viewCam(dt);director.drawAction(viewNow,eye,dir,up,right,t)
+  cam.flying=seated&&fly.f.on;cam.dials=cam.flying&&view!=='third'&&ending<0?fly.f:null;fly.pose(cam.spin);holdBow(dt);inspect();audio.mix(cam,t);const viewNow=viewCam(dt);director.drawAction(viewNow,eye,dir,up,right,t,(obj)=>{
+   const first=viewNow===cam&&ending<0
+   renderFirst(viewNow,t,{flight:first&&seated?fly.f:null,controls,held:first&&(held||obj),walking:first&&stance.run&&!riding&&!bowOut&&!seated&&grounded?pace:0})
+  })
   frames++;if(now-lastFrame>1000){fps=Math.round(1000*frames/(now-lastFrame));lastFrame=now;frames=0}
   ui.hud(state,cam,fps,engine.stats(),viewNow)
-  if(!training&&t>lastSave+12)save()
+  if(!training&&!exercise&&t>lastSave+12)save()
   frame=requestAnimationFrame(loop)
  }
- function pause(persist=true){active=false;audio.quiet?.();cancelAnimationFrame(frame);keys={};stick.x=stick.y=0;zoom=false;if(persist)save()}
+ function pause(persist=true){active=false;work?.press(false);audio.quiet?.();cancelAnimationFrame(frame);keys={};stick.x=stick.y=0;zoom=false;if(persist)save()}
  function play(){if(active)return;active=true;then=lastFrame=performance.now();frames=0;frame=requestAnimationFrame(loop)}
  function key(code,val){
   keys[code]=val
+  if(work){operate(code,val);return}
   if(code==='KeyZ')zoom=val
   if(!val)return
   if(opening){if(code==='Space'||code==='Escape')skip();return}
@@ -1140,5 +1270,5 @@ export async function create(opts,load,ui,audio){
  }
  function refresh(){engine.update();if(!active)engine.draw(viewCam(0),t)}
  move(0);cam.y=height+1.64;inspect();engine.draw(cam,0)
- return {scene:director.scene,destination:director.destination,zoo,train,get training(){return training},get report(){return report},flight:()=>fly,riding:()=>riding,bikeAt,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(viewCam(0),t),view:()=>view,setView,bow:()=>bowOut,drawing:()=>drawing,pull,craft,setHero:k=>{state.hero=k;save()},cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
+ return {launch,get work(){return work},get exercise(){return exercise},scene:director.scene,destination:director.destination,zoo,train,get training(){return training},get report(){return report},flight:()=>fly,riding:()=>riding,bikeAt,fishing:()=>fishing,seated:()=>seated,restore,snapshot,preview,save,skip,opening:()=>opening,eat,get state(){return state},wheel:delta=>reach=clamp(reach-delta*.00092,.51,1.87),play,pause,turn,stick,interact,release,key,jump,cam,places,land,refresh,photo:()=>engine.photo(viewCam(0),t),view:()=>view,setView,bow:()=>bowOut,drawing:()=>drawing,pull,craft,setHero:k=>{state.hero=k;save()},cpu:engine.cpu,aim:v=>zoom=v,held:()=>!!held}
 }
