@@ -60,6 +60,18 @@ export async function textures(progress){
  tex.dashOff=canvas(1536,512,c=>dashboard(c,false))
  tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.pool=canvas(2,2,c=>{c.fillStyle='#24302d';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
  tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas)
+ // Corrugated steel cladding for hangar walls: one tile is 1.2 m square, six ribs across it.
+ // Paint in a chalky grey-green, darker in the valleys, with dirt running down the sheet.
+ {
+  const N=512,P=N/6,seed=(()=>{let s=91;return()=>(s=(s*16807)%2147483647)/2147483647})()
+  tex.clad=canvas(N,N,c=>{
+   for(let x=0;x<N;x++){const f=.5+.5*cos(TAU*x/P),l=Math.round(150+44*f);c.fillStyle=`rgb(${l+6},${l+4},${l-6})`;c.fillRect(x,0,1,N)}
+   for(let i=0;i<260;i++){const x=seed()*N,y=seed()*N,len=(.1+seed()*.5)*N,g=c.createLinearGradient(0,y,0,y+len);g.addColorStop(0,`rgba(70,62,48,${.05+seed()*.12})`);g.addColorStop(1,'rgba(70,62,48,0)');c.fillStyle=g;c.fillRect(x,y,1+seed()*4,len);c.fillRect(x,y-N,1+seed()*4,len)}
+   for(let i=0;i<40;i++){c.fillStyle=seed()<.6?`rgba(120,96,64,${.04+seed()*.07})`:`rgba(240,240,230,${.04+seed()*.06})`;c.beginPath();c.ellipse(seed()*N,seed()*N,20+seed()*90,10+seed()*50,0,0,TAU);c.fill()}
+   for(let i=0;i<22;i++){c.fillStyle=`rgba(130,70,35,${.15+seed()*.25})`;c.beginPath();c.ellipse(seed()*N,seed()*N,2+seed()*7,2+seed()*12,0,0,TAU);c.fill()}
+  })
+  tex.cladN=canvas(N,N,c=>{for(let x=0;x<N;x++){const sl=sin(TAU*x/P),r=Math.round(128+105*sl),b=Math.round(128+127*Math.sqrt(max(0,1-(.82*sl)**2)));c.fillStyle=`rgb(${r},128,${b})`;c.fillRect(x,0,1,N)}})
+ }
  for(let [k,w,h] of [['fern',128,512],['branch',256,256]])tex[k]=canvas(w,h,c=>c.drawImage(tex[k],0,0,w,h))
  // Needle sprays, distant firs, broadleaf clusters, shrubs and grass are cards rendered
  // from full-detail Poly Haven scans by tools/bake.py.
@@ -199,7 +211,8 @@ export function world(tex,progress){
  function box(x,y,z,w,h,d,col=timber,mat='wood',block=false){
   const a=x-w/2,b=x+w/2,l=y-h/2,r=y+h/2,f=z+d/2,k=z-d/2
   const p=pt(a,l,f),q=pt(b,l,f),o=pt(b,r,f),n=pt(a,r,f),P=pt(a,l,k),Q=pt(b,l,k),O=pt(b,r,k),N=pt(a,r,k)
-  const panel=(p,q,o,n,W,H)=>face(mat,p,q,o,n,col,min(W,H)*.6,max(W,H)*.48,null,W>H&&mat!=='planks')
+  // Cladding keeps its ribs upright on every wall: u runs across the face, v up it, 1.2 m a tile.
+  const panel=(p,q,o,n,W,H)=>mat==='clad'?face(mat,p,q,o,n,col,W/1.2,H/1.2):face(mat,p,q,o,n,col,min(W,H)*.6,max(W,H)*.48,null,W>H&&mat!=='planks')
   panel(p,q,o,n,w,h);panel(Q,P,N,O,w,h);panel(q,Q,O,o,d,h);panel(P,p,n,N,d,h);panel(n,o,O,N,w,d);panel(P,Q,q,p,w,d)
   if(block)collide(x,y,z,w,h,d,block===2)
  }
@@ -1210,14 +1223,14 @@ export function world(tex,progress){
   box(T0.x,Y+1.3,T0.z-2.8,1.6,2.6,.15,[.35,.3,.26],'wood')
   // Hangar: steel frame, corrugated walls, an open door to the south. Inside, crates and a work bench.
   const H=MAIN.hangar,hx0=H.x-H.w/2,hx1=H.x+H.w/2,hz0=H.z-H.d/2,hz1=H.z+H.d/2,wall=[.82,.86,.86]
-  box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'tin',true)
-  for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'tin',true)
+  box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'clad',true)
+  for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'clad',true)
   // Steel columns at the corners and along the sides, rust streaks where the paint has gone.
   for(const x of [hx0+.25,hx1-.25])for(let z=hz0;z<=hz1+.01;z+=H.d/4)box(x,Y+H.h/2,z,.35,H.h,.35,[.7,.66,.6],'rust')
   for(let i=1;i<H.w/4;i++)for(const z of [hz1-.17,hz1+.17])plain(hx0+i*4,Y+H.h/2,z,.12,H.h,.04,[.62,.66,.66])
   const ry=Y+H.h+.05;face('roof',[hx0,ry,hz1],[hx1,ry,hz1],[hx1,ry,hz0],[hx0,ry,hz0],[1.1,1.1,1.1],H.w/4,H.d/4,[0,1,0]);face('roof',[hx0,ry,hz0],[hx1,ry,hz0],[hx1,ry,hz1],[hx0,ry,hz1],[.7,.7,.7],H.w/4,H.d/4,[0,-1,0])
-  box(H.x,Y+H.h-1,hz0,H.w,2,.3,wall,'tin',true)
-  for(const x of [hx0+3,hx1-3])box(x,Y+(H.h-2)/2,hz0-.2,6,H.h-2,.25,[.86,.9,.9],'tin',true)
+  box(H.x,Y+H.h-1,hz0,H.w,2,.3,wall,'clad',true)
+  for(const x of [hx0+3,hx1-3])box(x,Y+(H.h-2)/2,hz0-.2,6,H.h-2,.25,[.86,.9,.9],'clad',true)
   for(let i=0;i<6;i++)plain(hx0+5+i*6,Y+H.h-.4,H.z,.3,.4,H.d-1,[.45,.47,.48])
   for(let i=0;i<3;i++)box(hx1-4-i*1.6,Y+.6,hz1-2.5,1.4,1.2,1.4,[.58,.48,.34],'wood',true)
   box(hx0+5,Y+.45,hz1-1.4,4,.9,1.1,[.78,.8,.82],'tin',true)

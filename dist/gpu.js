@@ -163,6 +163,7 @@ export function graphics(g){
   const t=new T.Texture(img);t.flipY=false;t.wrapS=T.RepeatWrapping;t.wrapT=name==='sky'?T.ClampToEdgeWrapping:T.RepeatWrapping
   t.anisotropy=min(8,gl.capabilities.getMaxAnisotropy());t.needsUpdate=true;maps[name]=t
  }
+ if(maps.cladN)normalMaps.clad=maps.cladN
  const contact=new T.CanvasTexture(g.ao);contact.flipY=false
  const blank=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);blank.needsUpdate=true
  // Photoscanned ground layers and HDRI skies (tools/fetch-assets.py), loaded in the background.
@@ -229,7 +230,7 @@ export function graphics(g){
  const sky=new T.Mesh(new T.SphereGeometry(460,48,24),skymat);sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky)
 
  const surface=(group,o={})=>{
-  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|asphalt|slab|paint|livery/.test(mat)?1:0,coat=/paint|livery/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
+  const mat=group.mat,leaves=group.leaves?1:0,metal=/tin|rust|clad|asphalt|slab|paint|livery/.test(mat)?1:0,coat=/paint|livery/.test(mat)?1:0,bump=o.normal||normalMaps[mat]
   const defines={...(/slab|asphalt/.test(mat)?{PAVEMENT:1}:{}),...(mat==='pool'?{POOL:1}:{}),...(mat==='dashOn'?{PANEL:1}:{}),...(group.ground?{GROUND:1}:{}),...(o.defines||{})}
   return new T.ShaderMaterial({defines,uniforms:{...uni,...layers,bumpMap:{value:bump||blank},strength:{value:bump?1:0},albedo:{value:o.map||maps[mat]||blank},plant:{value:group.fine&&!o.map?1:0},leaf:{value:leaves},metal:{value:metal},coat:{value:coat},soil:{value:/soil|sand/.test(mat)?1:0},fur:{value:mat==='fur'?1:0},cutoff:{value:o.cutoff||.32}},side:T.DoubleSide,
   vertexShader:HEAD+`
