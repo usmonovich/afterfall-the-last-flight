@@ -162,7 +162,7 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   const sky=[.8,.81,.8],flap=[.66,.67,.67],edge=[.76,.76,.76],under=[.68,.69,.68],navy=[.13,.21,.31]
   // Smooth painted hull: the livery carries the windows, doors, cheatline and titles.
   hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'livery',cut:hatch})
-  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'white',col:[.82,.8,.74],inset:.05,cut:hatch})
+  hull(face,pt,rings(airlinerKeys,4),{N:72,mat:'cabin',col:[.86,.85,.82],inset:.05,cut:hatch})
   // Glass seen from the flight deck, just inside the lining.
   const AR=rings(airlinerKeys,4)
   for(const s of [-1,1])for(const [z0,z1,b0,t0,b1,t1] of flightDeck){

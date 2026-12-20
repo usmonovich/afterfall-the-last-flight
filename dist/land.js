@@ -1,7 +1,7 @@
 import {buildWorkshop} from './workshop.js'
 import {dashboard} from './instruments.js'
 import {airport} from './airport.js'
-import {airlinerLivery,auroraLivery,foil} from './craft.js'
+import {airlinerLivery,auroraLivery,cabinLining,foil} from './craft.js'
 import * as T from './three.js'
 import {MAIN,coastX,mainlandHeight,survivors} from './mainland.js'
 export const TAU=2*Math.PI,sin=Math.sin,cos=Math.cos,max=Math.max,min=Math.min,abs=Math.abs,hyp=Math.hypot,clamp=(x,l=0,h=1)=>max(l,min(x,h))
@@ -59,7 +59,7 @@ export async function textures(progress){
  tex.dashOn=canvas(1536,512,c=>dashboard(c,true))
  tex.dashOff=canvas(1536,512,c=>dashboard(c,false))
  tex.white=canvas(2,2,c=>{c.fillStyle='white';c.fillRect(0,0,2,2)});tex.pool=canvas(2,2,c=>{c.fillStyle='#24302d';c.fillRect(0,0,2,2)});tex.fur=tex.white;tex.paint=tex.white
- tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas)
+ tex.livery=airlinerLivery(canvas);tex.livery2=auroraLivery(canvas);tex.cabin=cabinLining(canvas)
  // Corrugated steel cladding for hangar walls: one tile is 1.2 m square, six ribs across it.
  // Paint in a chalky grey-green, darker in the valleys, with dirt running down the sheet.
  {
@@ -358,7 +358,11 @@ export function world(tex,progress){
   }
   else if(type==='case'){
    // A waterproof orange case with two black latches, grown over a little on the sea floor.
-   radius=.2;plain(0,0,0,.46,.18,.3,0xc8621f);plain(0,.092,0,.4,.012,.24,0xa9541c)
+   // Body and lid in sun-faded orange plastic with a darker seam, raised ribs at the corners,
+   // patches of green-brown growth and silt on top, latches and a carry handle.
+   radius=.2;plain(0,0,0,.46,.18,.3,0xa4511d);plain(0,.092,0,.42,.014,.26,0x8a4419);plain(0,.04,0,.47,.012,.31,0x6e3614)
+   for(const x of [-.215,.215])for(const z of [-.135,.135])plain(x,0,z,.035,.185,.035,0x8f4719)
+   for(const [x,z,w,d,c] of [[-.1,.04,.14,.1,0x5f6a36],[.08,-.06,.12,.08,0x6b6a45],[.13,.07,.07,.06,0x55603a],[-.02,-.09,.2,.05,0x7d765a]])plain(x,.1,z,w,.006,d,c)
    for(const k of [-.12,.12])plain(k,.03,.152,.05,.07,.012,0x23262a);rod([-.08,.1,0],[.08,.1,0],.012,0x23262a)
   }
   else if(type==='note'){radius=.03;plain(0,0,0,.15,.006,.2,0xf0ead8);for(let j=0;j<5;j++)plain(-.01,.004,-.06+j*.03,.11,.001,.005,0x2f3d6a)}

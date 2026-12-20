@@ -212,6 +212,28 @@ export function airlinerLivery(canvas){
  })
 }
 
+// Cabin lining of the airliner, on the same layout as its livery: u along the hull, v round it
+// from the crown. Cream panels with seams between window pairs, a dado line under the windows,
+// scuffed lower sidewalls, water stains from the window frames and dust years deep.
+export function cabinLining(canvas){
+ const W=4096,H=1024,R=rings(airlinerKeys),rnd=noise(77)
+ return canvas(W,H,c=>{
+  const Z0=R[0][0],U=z=>(z-Z0)/(R[R.length-1][0]-Z0)*W
+  c.fillStyle='#e2dccd';c.fillRect(0,0,W,H)
+  for(const [v0,v1,col] of [[.29,.47,'rgba(150,140,120,.22)'],[.53,.71,'rgba(150,140,120,.22)']]){c.fillStyle=col;c.fillRect(0,v0*H,W,(v1-v0)*H)}
+  c.fillStyle='rgba(80,74,64,.35)'
+  for(let z=-25+.345;z<23;z+=2.07)c.fillRect(U(z)-1,0,2,H)
+  for(const v of [.19,.3,.7,.81,.1,.9])c.fillRect(0,v*H-1,W,2)
+  for(let i=0;i<900;i++){
+   const side=rnd()<.5,v=(side?.25:.75)+(rnd()-.5)*.02,x=rnd()*W,len=(.03+rnd()*.12)*H
+   const g=c.createLinearGradient(0,v*H,0,v*H+(side?len:-len));g.addColorStop(0,`rgba(120,98,64,${.04+rnd()*.1})`);g.addColorStop(1,'rgba(120,98,64,0)')
+   c.fillStyle=g;c.fillRect(x,side?v*H:v*H-len,1+rnd()*3,len)
+  }
+  for(let i=0;i<500;i++){c.fillStyle=rnd()<.7?`rgba(110,100,80,${.03+rnd()*.06})`:`rgba(70,80,60,${.04+rnd()*.06})`;c.beginPath();c.ellipse(rnd()*W,(rnd()<.5?.33+rnd()*.14:.53+rnd()*.14)*H,6+rnd()*40,3+rnd()*16,0,0,TAU);c.fill()}
+  for(let i=0;i<160;i++){c.fillStyle=`rgba(60,56,50,${.05+rnd()*.08})`;c.fillRect(rnd()*W,(rnd()<.5?.4+rnd()*.06:.54+rnd()*.06)*H,4+rnd()*30,1+rnd()*3)}
+ })
+}
+
 export function auroraLivery(canvas){
  const W=2048,H=512,R=rings(auroraKeys),rnd=noise(2)
  return canvas(W,H,c=>{
