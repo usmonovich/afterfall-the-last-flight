@@ -213,6 +213,15 @@ export function airport({section,variant,pt,box,plain,beam,rod,face,collide,ston
   collide(0,3.68,-12.5,6.4,3.19,41);collide(0,3.68,22.65,6.4,3.19,7.3);cargoHold();plate(0,5.19,-4.76,5.8,.17,54.92,steel)
   plane('blanket',0,-4.26,6.58,56.61,5.282,[.35,.39,.42],2)
   plate(0,7.82,2.89,5.95,.16,44.22,[.69,.67,.62],true);plain(0,7.735,2.89,5.9,.012,44.2,[.84,.83,.79])
+  // Lower-deck ceiling: panels with seams every 1.54 m, a dark light strip down each side of the
+  // centre, air outlets, and water stains and dust where the roof has leaked for years.
+  for(let j=0;j<=28;j++)plain(0,7.727,-19.2+j*1.54,5.9,.006,.03,0x86837a)
+  for(let j=0;j<28;j++){
+   const z=-18.43+j*1.54,h=Math.abs(Math.sin(j*12.9898)*43758.5453)%1
+   for(const s of [-1,1]){plain(s*.95,7.725,z,.14,.008,1.3,0xc9c6ba);plain(s*.95,7.722,z,.1,.004,1.24,0x9a978d)}
+   if(j%2===0)for(const s of [-1,1])plain(s*2.05,7.725,z,.22,.008,.12,0x55554f)
+   if(h<.45)plain((h-.22)*8,7.726,z+(h-.2)*2,.6+h*1.4,.004,.4+h,h<.2?0xa79e86:0xb3ad9a)
+  }
   for(let s of [-1,1])plate(s*1.94,7.82,-24,2.01,.16,9.85,paint,true)
   for(let j=0;j<15;j++)plate(0,5.28+.1746*(j+.5),-23.925+j*.3333,1.64,.175,.335,steel,2)
   for(let j=0;j<30;j++){
