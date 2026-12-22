@@ -1226,7 +1226,7 @@ export function world(tex,progress){
   plain(T0.x,Y+18.75,T0.z,.7,.8,.7,[2.4,2.6,2.2])
   box(T0.x,Y+1.3,T0.z-2.8,1.6,2.6,.15,[.35,.3,.26],'wood')
   // Hangar: steel frame, corrugated walls, an open door to the south. Inside, crates and a work bench.
-  const H=MAIN.hangar,hx0=H.x-H.w/2,hx1=H.x+H.w/2,hz0=H.z-H.d/2,hz1=H.z+H.d/2,wall=[.82,.86,.86]
+  const H=MAIN.hangar,hx0=H.x-H.w/2,hx1=H.x+H.w/2,hz0=H.z-H.d/2,hz1=H.z+H.d/2,wall=[.86,.86,.8]
   box(H.x,Y+H.h/2,hz1,H.w,H.h,.3,wall,'clad',true)
   for(const x of [hx0,hx1])box(x,Y+H.h/2,H.z,.3,H.h,H.d,wall,'clad',true)
   // Steel columns at the corners and along the sides, rust streaks where the paint has gone.
@@ -1268,11 +1268,12 @@ export function world(tex,progress){
   tent(C.x-10,C.z+7,.3,[.95,.92,.72]);tent(C.x+1,C.z+11,-.1,[.78,.82,.64]);tent(C.x+11,C.z+6,-.5,[1,.94,.76])
   // Fire ring of scanned field stones, the same kind as the camp on the island, half sunk in the ground.
   proxy='scan'
-  for(let j=0;j<13;j++){const a=j*TAU/13+.2*hash(j,C.x),r=.95+.08*hash(C.z,j);stone(C.x+cos(a)*r,Y+.12,C.z+sin(a)*r,.22,.2,.2,white);rock(C.x+cos(a)*r,Y+.01,C.z+sin(a)*r,.2,.18)}
+  for(let j=0;j<13;j++){const a=j*TAU/13+.2*hash(j,C.x),r=.95+.08*hash(C.z,j);stone(C.x+cos(a)*r,Y+.12,C.z+sin(a)*r,.22,.2,.2,[.6,.58,.53],'rock');rock(C.x+cos(a)*r,Y+.01,C.z+sin(a)*r,.2,.18)}
   proxy=''
   for(let j=0;j<4;j++){const a=j*1.6;beam([C.x+cos(a)*.6,Y+.1,C.z+sin(a)*.6],[C.x-cos(a)*.15,Y+.35,C.z-sin(a)*.15],.07,[.3,.22,.16],'log',5)}
   plain(C.x,Y+.3,C.z,.5,.28,.5,[2.8,1.35,.35]);plain(C.x,Y+.55,C.z,.28,.3,.28,[3,1.8,.6])
-  for(const [x,z] of [[C.x-3.2,C.z-2.5],[C.x+3.4,C.z-2.2]])box(x,Y+.22,z,1.8,.22,.4,[.5,.4,.3],'log',true)
+  // Two felled pine logs to sit on, round and barked, not square planks.
+  for(const [x,z] of [[C.x-3.2,C.z-2.5],[C.x+3.4,C.z-2.2]]){beam([x-.95,Y+.21,z],[x+.95,Y+.23,z],.21,[.66,.56,.46],'log',9,.19);collide(x,Y+.22,z,1.9,.42,.42)}
   box(C.x-6,Y+.75,C.z-1,2,.08,1,[.62,.5,.36],'wood',true);for(const dx of [-.9,.9])for(const dz of [-.4,.4])plain(C.x-6+dx,Y+.37,C.z-1+dz,.06,.74,.06,0x4a3a2a)
   rod([C.x+6,Y,C.z-6],[C.x+6,Y+8,C.z-6],.06,[.75,.75,.75]);face('white',[C.x+6,Y+7.9,C.z-6],[C.x+8.4,Y+7.8,C.z-6.3],[C.x+8.4,Y+6.4,C.z-6.3],[C.x+6,Y+6.5,C.z-6],[.9,.4,.16]);face('white',[C.x+8.4,Y+7.8,C.z-6.3],[C.x+6,Y+7.9,C.z-6],[C.x+6,Y+6.5,C.z-6],[C.x+8.4,Y+6.4,C.z-6.3],[.9,.4,.16])
   // Fuel truck: cab and tank.
@@ -1301,6 +1302,12 @@ export function world(tex,progress){
    const y=h(x,z),a=rand()*TAU,w=range(.5,1),hh=range(.35,.75)
    for(let i=0;i<2;i++)sprout('grass',x,y-.03,z,w,hh,a+i*1.57,mul([.86,1.02,.6],range(.8,1.1)))
   }
+  // Around the camp: denser grass, bushes along the edge of the clearing, and field stones half
+  // sunk in the turf, so the last stop of the story is not a bare lawn.
+  const clear=(x,z)=>onMain(x,z)||x<coastX(z)+14||abs(x-MAIN.hangar.x)<MAIN.hangar.w/2+4&&abs(z-MAIN.hangar.z)<MAIN.hangar.d/2+4||hyp(x-2760,z-160)<7
+  for(let j=0;j<700;j++){const a=rand()*TAU,r=14+rand()*70,x=C.x+cos(a)*r,z=C.z+sin(a)*r;if(clear(x,z))continue;const y=h(x,z),w=range(.4,.9),hh=range(.3,.8);for(let i=0;i<2;i++)sprout('grass',x,y-.03,z,w,hh,a+i*1.57,mul([.95,1.08,.66],range(.85,1.1)))}
+  for(let j=0;j<70;j++){const a=rand()*TAU,r=22+rand()*80,x=C.x+cos(a)*r,z=C.z+sin(a)*r;if(clear(x,z))continue;bush(x,z)}
+  for(let j=0;j<40;j++){const a=rand()*TAU,r=12+rand()*70,x=C.x+cos(a)*r,z=C.z+sin(a)*r;if(clear(x,z))continue;const s=range(.2,.7),y=h(x,z);proxy='scan';stone(x,y+s*.2,z,s,s*.6,s*.8,[.6,.58,.53],'rock');proxy='';rock(x,y-s*.1,z,s,s*.9)}
   map=batches
   for(const [k,g] of own){g.mainland=true;batches.set('mainland:'+k,g)}
   prop('Ветроуказатель «Маяка»',R.x0+80,Y+5.15,R.z+R.w/2+22,'sock')
