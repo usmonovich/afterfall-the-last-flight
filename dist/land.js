@@ -568,8 +568,8 @@ export function world(tex,progress){
  set()
  prop('Полено',-5.6,.09,-.38,'log');prop('Полено',-5.7,.09,-.14,'log')
  // Freshwater spring, blueberry thicket, eroded granite and salvaged timber.
- proxy='scan';stone(-3.93,1.15,4.52,2.91,2.94,2.59,[.79,1.07,.67],'rock',1);proxy=''
- scan('rock',-3.9,.25,4.6,5.1,.4,3)
+ proxy='scan';stone(-3.93,1.15,4.52,2.91,2.94,2.59,[.6,.6,.54],'rock',1);proxy=''
+ scan('rock',-3.9,.25,4.6,5.1,.4,11,{sy:2.7})
  collide(-4,1.36,4.52,4.95,3.62,4.43)
  for(let j=0;j<12;j++){
   let a=j*TAU/12
