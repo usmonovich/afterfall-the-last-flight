@@ -581,9 +581,12 @@ export function world(tex,progress){
  for(let x of [-3.1,-4.35,-5.6]){
    for(let j=0;j<9;j++){
     const a=j*2.4, y=range(.51,1.15),X=x+.48*cos(a),Z=-4+.5*sin(a)
-    beam([x,0,-4],[X,y,Z],.021,timber,'log',3)
-    stone(X,y*.73,Z,.32,.18,.34,[.44,.78,.34],'soil')
-    for(let i=0;i<4;i++)stone(X+.09*sin(i*2),y-.08,Z+.07*cos(i*2),.038,.043,.037,0x912b32,'white')
+    beam([x,0,-4],[X,y*.8,Z],.011,[.34,.28,.22],'log',3)
+    // Leafy shrub cards round each stem instead of a green faceted blob, with small dark-red
+    // berries hanging in the outer leaves.
+    for(let i=0;i<3;i++){const g=a+i*1.05,w=.95,hh=.78,dx=cos(g)*w/2,dz=sin(g)*w/2,b=max(0,y*.73-.42),c=[.62,.74,.48]
+     face('shrub'+(j%2),[X-dx,b,Z-dz],[X+dx,b,Z+dz],[X+dx,b+hh,Z+dz],[X-dx,b+hh,Z-dz],[mul(c,.55),mul(c,.55),c,c],1,1,[.05,1,.1])}
+    for(let i=0;i<7;i++){const g=i*2.3+j,r=.17+.06*(i%3);stone(X+r*cos(g),y*.73-.05+.07*sin(i*1.7),Z+r*sin(g),.02,.022,.02,0x7e1c26,'white')}
    }
  }
  for(let j=0;j<16;j++){let x=j%2?1.7:-1.53,z=4+j*.94;prop('Сухая ветка',x,.09,z,'log')}
